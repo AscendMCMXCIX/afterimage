@@ -83,11 +83,16 @@ async function processJob(job: JobRow, workerId: string): Promise<"succeeded" | 
   return "failed";
 }
 
+/** How long past the budget a claimed job's lease lasts: room for the last job to finish. */
+const JOB_LEASE_MARGIN_S = 120;
+
 export async function processJobs(budgetMs: number, workerId = `w_${randomToken(6)}`, opts: { onlyJobId?: string } = {}): Promise<Omit<TickResult, "scheduled">> {
   const started = Date.now();
   const result = { processed: 0, succeeded: 0, failed: 0, retried: 0 };
+  // One job at a time, and a new one only while the budget lasts: a claimed batch could otherwise
+  // start a refresh near the function's time limit and be cut off half-way.
   while (Date.now() - started < budgetMs) {
-    const jobs = await claim(workerId, opts.onlyJobId ? 1 : 3, Math.ceil(budgetMs / 1000) + 60, opts.onlyJobId);
+    const jobs = await claim(workerId, 1, Math.ceil(budgetMs / 1000) + JOB_LEASE_MARGIN_S, opts.onlyJobId);
     if (jobs.length === 0) break;
     for (const job of jobs) {
       try {
@@ -112,7 +117,7 @@ export async function tick(opts: { budgetMs?: number } = {}): Promise<TickResult
     .set({ status: "failed", message: "The refresh was interrupted and will be retried.", finishedAt: new Date() })
     .where(and(eq(schema.refreshRuns.status, "running"), lt(schema.refreshRuns.startedAt, sql`now() - interval '20 minutes'`)));
   const scheduled = await scheduleDue();
-  const processed = await processJobs(opts.budgetMs ?? 45_000);
+  const processed = await processJobs(opts.budgetMs ?? 150_000);
   // Housekeeping roughly once an hour (cheap; safe to run concurrently).
   if (new Date().getUTCMinutes() < 6) {
     const [, , , rekey, inactive] = await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeExpiredRecords(), reencryptStaleTokens(), processInactiveAccounts(), checkErrorSpike()]);

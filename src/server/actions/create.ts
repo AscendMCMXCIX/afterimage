@@ -3,7 +3,7 @@
 import "server-only";
 import { z } from "zod";
 import type { PlaylistDraft, PlaylistItem, Reference } from "@/lib/playlist-types";
-import { generationRequestSchema, identitySchema, itemsSchema } from "@/lib/validation";
+import { generationRequestSchema, identitySchema, itemsSchema, MAX_ITEMS, targetDurationSchema } from "@/lib/validation";
 import { GenerationInputError, generatePlaylist, replacementsFor } from "@/engine/pipeline";
 import { getCurrentUser } from "../auth/session";
 import { currentPreviewPass, passStillValid } from "../auth/preview";
@@ -17,6 +17,10 @@ import { getOwnedPlaylist, userFeedback } from "../playlists";
 import { guestKey } from "../guest";
 import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
+import { once } from "../idempotency";
+
+/** One press of Generate: a retry with the same key collects the first result (src/server/idempotency.ts). */
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional();
 import { curationStateSchema } from "@/lib/curation-state";
 import { generateV2, metadataProvider, replacementsV2 } from "../curation/engine";
 import type { Track } from "@/lib/playlist-types";
@@ -120,23 +124,35 @@ export async function generateAction(input: unknown, onStage?: unknown): Promise
     const request = generationRequestSchema.parse(input);
     const allowance = await allowanceFor(who.user);
     if (request.targetDurationMs > allowance.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(allowance.limits.maxDurationMinutes / 60)} hours long.`);
-    const flags = await getFeatureFlags();
-    const draft = await withAllowance(allowance, who.subject, "generate", async () => {
-      const source = await catalogFor(who.user?.id ?? null);
-      // Curation engine v2 (docs/CURATION_ENGINE.md): independent data chooses, Spotify only matches.
-      if (flags.curationV2) return generateV2({ source, userId: who.user?.id ?? null, flags }, request, report);
-      let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
-      if (who.user && request.references.some((r) => r.kind === "playlist")) {
-        const lib = await libraryFor(who.user.id).catch(() => null);
-        if (lib) playlistTracks = (id) => lib.getPlaylistTracks(id);
-      }
-      const feedback = who.user ? await userFeedback(who.user.id) : undefined;
-      return (await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60, onStage: report }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) })).draft;
-    });
-    report?.("finish");
-    if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
-    return draft;
+    /*
+      A signed-in person's result is kept under the request's key for a day: when the browser loses
+      the stream (iOS suspends a page in the background), asking again with the same key collects
+      this result, or waits for it while it is still being made, instead of generating again and
+      using another of the day's generations.
+    */
+    const key = idempotencyKey.safeParse((input as { idempotencyKey?: unknown } | null)?.idempotencyKey);
+    if (who.user && key.success && key.data) return once(who.user.id, key.data, "generate", () => generateOnce(who, allowance, request, report), { request, waitMs: 100_000 });
+    return generateOnce(who, allowance, request, report);
   });
+}
+
+async function generateOnce(who: Awaited<ReturnType<typeof caller>>, allowance: Awaited<ReturnType<typeof allowanceFor>>, request: z.infer<typeof generationRequestSchema>, report: StageReporter | undefined): Promise<PlaylistDraft> {
+  const flags = await getFeatureFlags();
+  const draft = await withAllowance(allowance, who.subject, "generate", async () => {
+    const source = await catalogFor(who.user?.id ?? null);
+    // Curation engine v2 (docs/CURATION_ENGINE.md): independent data chooses, Spotify only matches.
+    if (flags.curationV2) return generateV2({ source, userId: who.user?.id ?? null, flags }, request, report);
+    let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
+    if (who.user && request.references.some((r) => r.kind === "playlist")) {
+      const lib = await libraryFor(who.user.id).catch(() => null);
+      if (lib) playlistTracks = (id) => lib.getPlaylistTracks(id);
+    }
+    const feedback = who.user ? await userFeedback(who.user.id) : undefined;
+    return (await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60, onStage: report }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) })).draft;
+  });
+  report?.("finish");
+  if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
+  return draft;
 }
 
 const chatGptInput = z.object({ request: generationRequestSchema.omit({ curation: true }), answer: z.string().max(MAX_ANSWER_CHARS) });
@@ -161,7 +177,7 @@ export async function importChatGptAnswerAction(input: unknown): Promise<ActionR
   });
 }
 
-const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000), curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional() });
+const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(MAX_ITEMS - 1), identity: identitySchema, targetDurationMs: targetDurationSchema, curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional() });
 
 export interface Suggestion {
   item: PlaylistItem;

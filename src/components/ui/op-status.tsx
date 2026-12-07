@@ -66,7 +66,7 @@ export function ErrorLine({ error, onRetry, className }: { error: AppError; onRe
       {error.fix || onRetry ? (
         <div className="flex shrink-0 items-center gap-2 self-center">
           {error.fix ? (
-            error.fix.href.startsWith("/api/") ? (
+            error.fix.href.startsWith("/api/") || error.fix.reload ? (
               <a href={error.fix.href} className="font-medium text-accent underline-offset-2 hover:underline">
                 {error.fix.label}
               </a>

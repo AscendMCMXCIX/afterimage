@@ -1,0 +1,100 @@
+{
+  "at": "2026-12-07T21:33:26.858Z",
+  "label": "production-before",
+  "base": "https://afterimage-phi.vercel.app",
+  "runs": 5,
+  "conditions": {
+    "chromium-mobile": "iPhone 13, 150 ms RTT, 1.6 Mbit/s down, 0.75 up, CPU x4",
+    "webkit": "iPhone 13 profile, WebKit, unthrottled"
+  },
+  "results": {
+    "chromium-mobile": [
+      {
+        "path": "/",
+        "finalPath": "/preview",
+        "status": 200,
+        "p75": {
+          "ttfb": 1378.3,
+          "fcp": 2264,
+          "lcp": 2264,
+          "cls": 0,
+          "inp": 64,
+          "wall": 6131
+        },
+        "dom": 66,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/legal/privacy",
+        "finalPath": "/legal/privacy",
+        "status": 200,
+        "p75": {
+          "ttfb": 305.6,
+          "fcp": 1360,
+          "lcp": 1360,
+          "cls": 0,
+          "inp": 96,
+          "wall": 5175
+        },
+        "dom": 381,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      }
+    ],
+    "webkit": [
+      {
+        "path": "/",
+        "finalPath": "/preview",
+        "status": 200,
+        "p75": {
+          "ttfb": 0,
+          "fcp": 485,
+          "lcp": 485,
+          "cls": null,
+          "inp": 16,
+          "wall": 4378
+        },
+        "dom": 66,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/legal/privacy",
+        "finalPath": "/legal/privacy",
+        "status": 200,
+        "p75": {
+          "ttfb": 382,
+          "fcp": 941,
+          "lcp": 941,
+          "cls": null,
+          "inp": 16,
+          "wall": 4167
+        },
+        "dom": 381,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      }
+    ]
+  }
+}

@@ -31,7 +31,7 @@ vi.mock("next/cache", async () => {
 });
 vi.mock("next/navigation", async () => {
   const m = await import("./next-mocks");
-  return { redirect: m.redirect, notFound: m.notFound };
+  return { redirect: m.redirect, notFound: m.notFound, unstable_rethrow: m.unstableRethrow };
 });
 
 beforeAll(async () => {

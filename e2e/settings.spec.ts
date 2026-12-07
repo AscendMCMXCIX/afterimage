@@ -7,6 +7,8 @@ test("preferences are saved and come back after a reload", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings");
   const prefs = page.getByRole("region", { name: "Preferences" });
+  // Selects take a choice once the page has hydrated (src/components/ui/field.tsx).
+  await expect(prefs.getByLabel("Default length for new playlists")).toHaveAttribute("data-hydrated", "");
   await prefs.getByLabel("Default length for new playlists").selectOption(String(90 * 60_000));
   await prefs.getByRole("radiogroup", { name: "Explicit tracks" }).getByRole("radio", { name: "Avoid" }).click();
   await prefs.getByLabel("Default share swapped per refresh").fill("30");

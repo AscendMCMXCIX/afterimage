@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ProviderError } from "@/providers/types";
 import { db, schema } from "../db";
 import { log } from "../log";
@@ -30,25 +30,70 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /*
   At most MAX_CONCURRENT calls to Spotify at once per server instance. Callers (playlist
   generation above all) start lookups in parallel so that a hundred-odd single-item reads don't run
-  one after another; this cap keeps the burst gentle on Spotify's rolling rate limit. A 429's
-  inline wait holds its slot, which slows the rest down too.
+  one after another; this cap keeps the burst gentle on Spotify's rolling rate limit.
+
+  Two lanes share the slots. "interactive" calls (a search someone is typing, reading a playlist to
+  import it, writes) go before "bulk" ones (the many lookups of a generation), and bulk work never
+  takes the last slot, so a search or an import isn't stuck behind a generation's hundred lookups.
+  A call that has waited QUEUE_TIMEOUT_MS for a slot gives up with a "busy" error instead of
+  waiting without end.
 */
 export const MAX_CONCURRENT = 5;
+const BULK_MAX = MAX_CONCURRENT - 1;
+export const QUEUE_TIMEOUT_MS = 25_000;
+export type Lane = "interactive" | "bulk";
 let active = 0;
-const waiting: (() => void)[] = [];
+let activeBulk = 0;
+interface Waiter {
+  lane: Lane;
+  resolve: () => void;
+}
+const waiting: Waiter[] = [];
 
-async function acquire(): Promise<void> {
-  if (active < MAX_CONCURRENT) {
-    active++;
-    return;
-  }
-  await new Promise<void>((resolve) => waiting.push(resolve));
+function canStart(lane: Lane): boolean {
+  return active < MAX_CONCURRENT && (lane === "interactive" || activeBulk < BULK_MAX);
 }
 
-function release(): void {
-  const next = waiting.shift();
-  if (next) next();
-  else active--;
+function start(lane: Lane): void {
+  active++;
+  if (lane === "bulk") activeBulk++;
+}
+
+async function acquire(lane: Lane): Promise<void> {
+  if (canStart(lane) && !waiting.some((w) => w.lane === "interactive" || lane === "bulk")) {
+    start(lane);
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const w: Waiter = { lane, resolve: () => {
+      clearTimeout(timer);
+      resolve();
+    } };
+    const timer = setTimeout(() => {
+      const i = waiting.indexOf(w);
+      if (i >= 0) waiting.splice(i, 1);
+      reject(new ProviderError("AFTERIMAGE is busy talking to Spotify. Please try again in a moment.", "unavailable"));
+    }, QUEUE_TIMEOUT_MS);
+    waiting.push(w);
+  });
+}
+
+/** Starts the next waiting call that may run: interactive first, bulk only within its share. */
+function pump(): void {
+  for (;;) {
+    const i = waiting.findIndex((w) => w.lane === "interactive" && canStart("interactive"));
+    const j = i >= 0 ? i : waiting.findIndex((w) => w.lane === "bulk" && canStart("bulk"));
+    if (j < 0) return;
+    const [w] = waiting.splice(j, 1);
+    start(w!.lane);
+    w!.resolve();
+  }
+}
+
+function release(lane: Lane): void {
+  active--;
+  if (lane === "bulk") activeBulk--;
+  pump();
 }
 
 /** For tests: calls in flight and queued. */
@@ -56,7 +101,72 @@ export function spotifyQueueState() {
   return { active, waiting: waiting.length };
 }
 
+/*
+  Cooldown. When Spotify answers 429 with a wait longer than MAX_INLINE_WAIT_S, every call until
+  then would only be refused again (and keeping on calling during a ban can lengthen it). So the
+  wait is remembered, in this instance and in app_settings for the others, and calls made before
+  it ends fail at once with how long is left, without reaching Spotify.
+*/
+const COOLDOWN_KEY = "spotify_cooldown";
+const COOLDOWN_READ_EVERY_MS = 15_000;
+let cooldownUntil = 0;
+let cooldownReadAt = 0;
+
+export function spotifyCooldownLeftS(now = Date.now()): number {
+  return Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+}
+
+/** For tests. */
+export function resetSpotifyCooldown(): void {
+  cooldownUntil = 0;
+  cooldownReadAt = 0;
+}
+
+async function readSharedCooldown(): Promise<void> {
+  const now = Date.now();
+  if (now - cooldownReadAt < COOLDOWN_READ_EVERY_MS) return;
+  cooldownReadAt = now;
+  try {
+    const [row] = await db().select({ value: schema.appSettings.value }).from(schema.appSettings).where(eq(schema.appSettings.key, COOLDOWN_KEY)).limit(1);
+    const until = Date.parse(String((row?.value as { until?: string } | undefined)?.until ?? ""));
+    if (Number.isFinite(until) && until > cooldownUntil) cooldownUntil = until;
+  } catch {
+    // The shared value is a courtesy; this instance's own memory still applies.
+  }
+}
+
+/** Exported for tests. */
+export function startCooldown(seconds: number): void {
+  const until = Date.now() + Math.min(seconds, 24 * 60 * 60) * 1000;
+  if (until <= cooldownUntil) return;
+  cooldownUntil = until;
+  inBackground(() =>
+    db()
+      .insert(schema.appSettings)
+      .values({ key: COOLDOWN_KEY, value: { until: new Date(until).toISOString() } })
+      // Only ever lengthened: a short Retry-After seen by an instance that hasn't read the shared
+      // value yet must not cut short a longer ban another instance stored.
+      .onConflictDoUpdate({
+        target: schema.appSettings.key,
+        set: { value: { until: new Date(until).toISOString() }, updatedAt: new Date() },
+        setWhere: sql`coalesce((${schema.appSettings.value}->>'until')::timestamptz, '-infinity') < ${new Date(until).toISOString()}::timestamptz`,
+      }),
+  );
+}
+
+function waitWords(s: number): string {
+  if (s < 90) return `about ${Math.max(1, s)} seconds`;
+  if (s < 90 * 60) return `about ${Math.round(s / 60)} minutes`;
+  return `about ${Math.round(s / 3600)} hours`;
+}
+
+export function rateLimitedError(retryAfterS: number): ProviderError {
+  return new ProviderError(`Spotify is limiting requests right now. Try again in ${waitWords(retryAfterS)}.`, "rate_limited", retryAfterS);
+}
+
 export interface CallOptions {
+  /** "bulk" for the many lookups of a generation; everything else is "interactive". */
+  lane?: Lane;
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   operation: string;
@@ -65,26 +175,58 @@ export interface CallOptions {
   onUnauthorized?: () => Promise<string>;
 }
 
-function countUsage(operation: string, kind: "call" | "error" | "rate") {
-  const day = new Date().toISOString().slice(0, 10);
-  const inc = { calls: kind === "call" ? 1 : 0, errors: kind === "error" ? 1 : 0, rateLimited: kind === "rate" ? 1 : 0 };
-  inBackground(() =>
-    db()
+/*
+  Usage counters: added up in memory and written in one go a moment later (one upsert per
+  operation instead of one per call; a generation makes a hundred-odd calls).
+*/
+const pending = new Map<string, { operation: string; day: string; calls: number; errors: number; rateLimited: number }>();
+let flushScheduled = false;
+const FLUSH_DELAY_MS = 750;
+
+async function flushUsage(): Promise<void> {
+  flushScheduled = false;
+  const rows = [...pending.values()];
+  pending.clear();
+  for (const r of rows) {
+    await db()
       .insert(schema.apiUsage)
-      .values({ provider: "spotify", operation, day, ...inc })
+      .values({ provider: "spotify", operation: r.operation, day: r.day, calls: r.calls, errors: r.errors, rateLimited: r.rateLimited })
       .onConflictDoUpdate({
         target: [schema.apiUsage.provider, schema.apiUsage.operation, schema.apiUsage.day],
-        set: { calls: sql`${schema.apiUsage.calls} + ${inc.calls}`, errors: sql`${schema.apiUsage.errors} + ${inc.errors}`, rateLimited: sql`${schema.apiUsage.rateLimited} + ${inc.rateLimited}` },
-      }),
-  );
+        set: { calls: sql`${schema.apiUsage.calls} + ${r.calls}`, errors: sql`${schema.apiUsage.errors} + ${r.errors}`, rateLimited: sql`${schema.apiUsage.rateLimited} + ${r.rateLimited}` },
+      });
+  }
+}
+
+function countUsage(operation: string, kind: "call" | "error" | "rate") {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${operation}|${day}`;
+  const row = pending.get(key) ?? { operation, day, calls: 0, errors: 0, rateLimited: 0 };
+  if (kind === "call") row.calls++;
+  else if (kind === "error") row.errors++;
+  else row.rateLimited++;
+  pending.set(key, row);
+  if (flushScheduled) return;
+  flushScheduled = true;
+  inBackground(async () => {
+    await sleep(FLUSH_DELAY_MS);
+    await flushUsage();
+  });
 }
 
 export async function spotifyFetch<T>(path: string, opts: CallOptions): Promise<T> {
-  await acquire();
+  await readSharedCooldown();
+  const left = spotifyCooldownLeftS();
+  if (left > 0) throw rateLimitedError(left);
+  const lane = opts.lane ?? "interactive";
+  await acquire(lane);
   try {
+    // The cooldown may have started while this call waited for its slot.
+    const leftNow = spotifyCooldownLeftS();
+    if (leftNow > 0) throw rateLimitedError(leftNow);
     return await call<T>(path, opts);
   } finally {
-    release();
+    release(lane);
   }
 }
 
@@ -127,12 +269,16 @@ async function call<T>(path: string, opts: CallOptions): Promise<T> {
       countUsage(opts.operation, "rate");
       const retryAfter = Number(res.headers.get("retry-after") ?? "5") || 5;
       const body = await res.text().catch(() => "");
-      if (body.includes("QUOTA_EXCEEDED")) throw new ProviderError("Spotify's usage quota for AFTERIMAGE is used up for now.", "quota", retryAfter);
+      if (body.includes("QUOTA_EXCEEDED")) {
+        startCooldown(retryAfter);
+        throw new ProviderError("Spotify's usage quota for AFTERIMAGE is used up for now.", "quota", retryAfter);
+      }
       if (retryAfter <= MAX_INLINE_WAIT_S && attempt < 2) {
         await sleep(retryAfter * 1000 + jittered(250));
         continue;
       }
-      throw new ProviderError("Spotify is limiting requests right now. Please try again in a moment.", "rate_limited", retryAfter);
+      startCooldown(retryAfter);
+      throw rateLimitedError(retryAfter);
     }
     countUsage(opts.operation, "error");
     if (res.status >= 500 && attempt < 1 && repeatable) {

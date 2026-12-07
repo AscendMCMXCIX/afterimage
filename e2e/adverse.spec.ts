@@ -107,10 +107,19 @@ test("generation shows its real stages, and a server failure keeps the form with
   await signIn(page);
   await fillCreateForm(page, { genres: ["melodic bass"], moods: ["energetic"], minutes: 30 });
   let mode: "error" | "cut" | "real" = "error";
+  const cutKeys: string[] = [];
+  const stages: string[] = [];
   await page.route("**/api/generate", async (route) => {
     if (mode === "error") return route.fulfill({ status: 503, contentType: "text/html", body: "<html>Service Unavailable</html>" });
-    if (mode === "cut") return route.fulfill({ status: 200, contentType: "application/x-ndjson", body: '{"stage":"understand"}\n{"stage":"find"}\n' });
-    return route.continue();
+    if (mode === "cut") {
+      cutKeys.push((route.request().postDataJSON() as { idempotencyKey: string }).idempotencyKey);
+      return route.fulfill({ status: 200, contentType: "application/x-ndjson", body: '{"stage":"understand"}\n{"stage":"find"}\n' });
+    }
+    // Read the real answer here, so the stages are recorded however the request was started.
+    const response = await route.fetch();
+    const body = await response.text();
+    for (const line of body.split("\n")) if (line.includes('"stage"')) stages.push(JSON.parse(line).stage);
+    return route.fulfill({ response, body });
   });
   await page.getByTestId("generate").click();
   await expect(page.getByRole("alert").filter({ hasText: "Something went wrong" })).toBeVisible();
@@ -122,12 +131,12 @@ test("generation shows its real stages, and a server failure keeps the form with
   mode = "cut";
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This took too long" })).toBeVisible();
+  // Before saying so, a signed-in person's cut-short generation was asked for again with the same
+  // key (the server may have finished it and kept the result), twice.
+  expect(cutKeys).toHaveLength(3);
+  expect(new Set(cutKeys).size).toBe(1);
 
   mode = "real";
-  const stages: string[] = [];
-  page.on("response", async (res) => {
-    if (res.url().endsWith("/api/generate")) for (const line of (await res.text().catch(() => "")).split("\n")) if (line.includes('"stage"')) stages.push(JSON.parse(line).stage);
-  });
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("region", { name: "Playlist editor" })).toBeVisible({ timeout: 60_000 });
   // The server reported the stages it actually went through, in order.

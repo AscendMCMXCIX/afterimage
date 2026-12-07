@@ -3,7 +3,7 @@ import type { Track } from "@/lib/playlist-types";
 import { genreById } from "@/engine/genres";
 import type { AlbumInfo, ArtistInfo, CatalogSource, SearchResults } from "@/providers/types";
 import { TtlCache } from "./cache";
-import { spotifyFetch } from "./http";
+import { spotifyFetch, type Lane } from "./http";
 import { mapAlbum, mapArtist, mapTrack, type SpAlbum, type SpArtist, type SpTrack } from "./map";
 
 /*
@@ -47,8 +47,8 @@ export class SpotifyCatalog implements CatalogSource {
     return value;
   };
 
-  private async get<T>(path: string, operation: string): Promise<T> {
-    return spotifyFetch<T>(path, { token: await this.currentToken(), operation, onUnauthorized: this.onUnauthorized ? this.refreshToken : undefined });
+  private async get<T>(path: string, operation: string, lane: Lane = "interactive"): Promise<T> {
+    return spotifyFetch<T>(path, { token: await this.currentToken(), operation, lane, onUnauthorized: this.onUnauthorized ? this.refreshToken : undefined });
   }
 
   async search(query: string, types: ("track" | "artist" | "album")[], opts: { limit?: number; offset?: number } = {}): Promise<SearchResults> {
@@ -83,7 +83,7 @@ export class SpotifyCatalog implements CatalogSource {
   async getArtist(id: string): Promise<ArtistInfo | null> {
     const hit = artistCache.get(id);
     if (hit) return hit;
-    const a = mapArtist(await this.get<SpArtist>(`/artists/${encodeURIComponent(id)}`, "artist"));
+    const a = mapArtist(await this.get<SpArtist>(`/artists/${encodeURIComponent(id)}`, "artist", "bulk"));
     artistCache.set(id, a, 12 * H);
     return a;
   }
@@ -96,7 +96,7 @@ export class SpotifyCatalog implements CatalogSource {
     const pages = Math.min(2, Math.ceil((opts.limit ?? 20) / 10));
     for (let p = 0; p < pages; p++) {
       const params = new URLSearchParams({ include_groups: "album,single", limit: "10", offset: String(p * 10) });
-      const json = await this.get<{ items: SpAlbum[]; next: string | null }>(`/artists/${encodeURIComponent(id)}/albums?${params}`, "artist_albums");
+      const json = await this.get<{ items: SpAlbum[]; next: string | null }>(`/artists/${encodeURIComponent(id)}/albums?${params}`, "artist_albums", "bulk");
       out.push(...json.items.map(mapAlbum));
       if (!json.next) break;
     }
@@ -107,7 +107,7 @@ export class SpotifyCatalog implements CatalogSource {
   async getAlbumTracks(id: string): Promise<Track[]> {
     const hit = albumTracksCache.get(id);
     if (hit) return hit;
-    const album = await this.get<SpAlbum>(`/albums/${encodeURIComponent(id)}`, "album");
+    const album = await this.get<SpAlbum>(`/albums/${encodeURIComponent(id)}`, "album", "bulk");
     const tracks = (album.tracks?.items ?? []).map((t) => mapTrack(t, album)).filter((t): t is Track => !!t);
     albumTracksCache.set(id, tracks, 12 * H);
     return tracks;
@@ -121,18 +121,10 @@ export class SpotifyCatalog implements CatalogSource {
   }
 
   async enrichGenres(tracks: Track[]): Promise<Track[]> {
-    // The first 25 distinct primary artists without genres, looked up in parallel (cached).
-    const ids: string[] = [];
-    for (const t of tracks) {
-      const aid = t.artists[0]?.id;
-      if (!t.genres.length && aid && !ids.includes(aid) && ids.length < 25) ids.push(aid);
-    }
-    const found = await Promise.all(ids.map((id) => this.getArtist(id).catch(() => null)));
-    const lookups = new Map(ids.map((id, i) => [id, found[i]] as const));
-    return tracks.map((t) => {
-      if (t.genres.length) return t;
-      const genres = lookups.get(t.artists[0]?.id ?? "")?.genres ?? [];
-      return genres.length ? { ...t, genres, genreSource: "artist" as const } : t;
-    });
+    // Spotify's artist genres come back empty for apps in development mode: in production, artist
+    // lookups gave none of 1,440 imported tracks a genre, while costing up to 25 calls per playlist
+    // and most of the 429s. So no lookups are made; the engine works from the request's genres,
+    // the open-data sources and the tracks themselves.
+    return tracks;
   }
 }

@@ -87,8 +87,10 @@ export function Callout({ title, children }: { title?: string; children: React.R
 }
 
 export function Table({ caption, head, rows }: { caption: string; head: string[]; rows: React.ReactNode[][] }) {
+  // relative: the table's screen-reader-only labels are absolutely positioned; without it they
+  // escape this scroll box and widen the whole page on phones.
   return (
-    <div className="panel-inset overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
+    <div className="panel-inset relative overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

@@ -69,7 +69,7 @@ export class DemoLibrary implements UserLibrary {
   }
 }
 
-/** Seeds a couple of demo playlists the first time a demo account signs in (to try importing). */
+/** Seeds a few demo playlists the first time a demo account signs in (to try importing, several at once). */
 export async function seedDemoLibrary(demoUserId: string): Promise<void> {
   const existing = await db().select({ id: schema.demoRemotePlaylists.id }).from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.ownerProviderUserId, demoUserId)).limit(1);
   if (existing.length) return;
@@ -78,5 +78,6 @@ export async function seedDemoLibrary(demoUserId: string): Promise<void> {
   await db().insert(schema.demoRemotePlaylists).values([
     { id: `dpl_${randomToken(9)}`, ownerProviderUserId: demoUserId, name: "Late night bass", description: "Demo playlist", trackIds: [...pick("melodic bass", 9), ...pick("future bass", 6)] },
     { id: `dpl_${randomToken(9)}`, ownerProviderUserId: demoUserId, name: "Desk focus", description: "Demo playlist", trackIds: [...pick("lo-fi", 8), ...pick("chillhop", 6)] },
+    { id: `dpl_${randomToken(9)}`, ownerProviderUserId: demoUserId, name: "Sunday house", description: "Demo playlist", trackIds: [...pick("deep house", 7), ...pick("melodic house", 5)] },
   ]);
 }

@@ -85,6 +85,11 @@ export function redirect(url: string): never {
   throw new RedirectError(url);
 }
 
+/** Like Next's: rethrows its own control-flow errors (redirect, notFound), ignores the rest. */
+export function unstableRethrow(err: unknown): void {
+  if (err instanceof RedirectError || (err instanceof Error && err.message === "NEXT_NOT_FOUND")) throw err;
+}
+
 export function notFound(): never {
   throw new Error("NEXT_NOT_FOUND");
 }

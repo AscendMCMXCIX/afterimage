@@ -2,7 +2,9 @@ import "server-only";
 import type { Track } from "@/lib/playlist-types";
 import type { PlaylistInfo, UserLibrary, WriteResult } from "@/providers/types";
 import { ProviderError } from "@/providers/types";
+import { MAX_ITEMS } from "@/lib/validation";
 import { spotifyFetch } from "./http";
+import { TtlCache } from "./cache";
 import { mapPlaylist, mapTrack, type SpPlaylist, type SpTrack } from "./map";
 
 /*
@@ -11,7 +13,10 @@ import { mapPlaylist, mapTrack, type SpPlaylist, type SpTrack } from "./map";
   read as a fallback), PUT /playlists/{id}. A development-mode app can read items only of playlists
   the user owns or collaborates on.
 */
-const MAX_PLAYLIST_ITEMS = 2000;
+// One more than AFTERIMAGE can hold, so a longer playlist is recognised and refused, not cut.
+const MAX_PLAYLIST_ITEMS = MAX_ITEMS + 1;
+const PLAYLIST_LIST_TTL_MS = 60_000;
+const playlistListCache = new TtlCache<Promise<{ items: PlaylistInfo[]; total: number }>>(200);
 
 export class SpotifyLibrary implements UserLibrary {
   readonly id = "spotify" as const;
@@ -23,8 +28,19 @@ export class SpotifyLibrary implements UserLibrary {
 
   async listPlaylists(opts: { limit?: number; offset?: number } = {}) {
     const params = new URLSearchParams({ limit: String(Math.min(50, opts.limit ?? 50)), offset: String(opts.offset ?? 0) });
-    const json = await this.call<{ items: SpPlaylist[]; total: number }>(`/me/playlists?${params}`, "me_playlists");
-    return { items: json.items.filter(Boolean).map((p) => mapPlaylist(p, this.spotifyUserId)), total: json.total };
+    // The Import page asks for this on every visit and again after each import (the action's
+    // revalidation re-renders it). A short cache, shared by calls already in flight, keeps several
+    // imports in a row from reading the same list from Spotify each time.
+    const key = `${this.spotifyUserId}|${params}`;
+    const hit = playlistListCache.get(key);
+    if (hit) return hit;
+    const load = (async () => {
+      const json = await this.call<{ items: SpPlaylist[]; total: number }>(`/me/playlists?${params}`, "me_playlists");
+      return { items: json.items.filter(Boolean).map((p) => mapPlaylist(p, this.spotifyUserId)), total: json.total };
+    })();
+    playlistListCache.set(key, load, PLAYLIST_LIST_TTL_MS);
+    load.catch(() => playlistListCache.delete(key));
+    return load;
   }
 
   async getPlaylist(id: string): Promise<PlaylistInfo | null> {

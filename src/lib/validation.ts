@@ -60,7 +60,19 @@ export const itemSchema = z.object({
   reason: text(300).optional(),
 });
 
-export const MAX_ITEMS = 500;
+/*
+  The most tracks one playlist can hold in AFTERIMAGE. Imports refuse a longer Spotify playlist
+  rather than cut it (a cut list pushed back would delete the rest on Spotify). It also sets the
+  server-action body limit in next.config.ts (about 650 bytes a track).
+*/
+export const MAX_ITEMS = 1000;
+/*
+  A saved playlist's target length. New generations are capped by the allowance (10 hours), but an
+  imported playlist keeps its own length as its target, and refreshes keep that length, so a long
+  import (production holds one of 22 hours) must still save. 1,000 tracks of 12 minutes = 200 h.
+*/
+export const MAX_TARGET_MS = 200 * 60 * 60_000;
+export const targetDurationSchema = z.number().int().min(60_000).max(MAX_TARGET_MS);
 export const itemsSchema = z.array(itemSchema).max(MAX_ITEMS);
 
 export const referenceSchema = z.object({

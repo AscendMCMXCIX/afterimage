@@ -42,7 +42,7 @@ export default async function AdminDiagnosticsPage({ searchParams }: { searchPar
             <label htmlFor="ref" className="sr-only">
               Reference
             </label>
-            <input id="ref" name="ref" defaultValue={reference} maxLength={16} placeholder="e.g. 3fa9c01b2d" autoComplete="off" spellCheck={false} className="h-10 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-3 font-mono text-sm text-fg" />
+            <input id="ref" name="ref" defaultValue={reference} maxLength={16} placeholder="e.g. 3fa9c01b2d" autoComplete="off" spellCheck={false} className="h-10 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-3 font-mono text-base text-fg sm:text-sm" />
             <button type="submit" className="h-10 rounded-md border border-border-strong px-4 text-sm text-fg hover:bg-surface-2 active:bg-surface-3">
               Find
             </button>

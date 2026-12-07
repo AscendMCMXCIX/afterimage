@@ -1,4 +1,5 @@
 import { reportReachable, reportUnreachable } from "./connectivity";
+import { markUpdateAvailable } from "./app-version";
 
 /*
   Calls a server action (or any request that resolves to an ActionResult) so that it always
@@ -50,6 +51,13 @@ export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeou
             reportReachable();
             return { ok: false, code: "internal", error: "Something went wrong on our side. Please try again.", ref: digest.slice(0, 12) };
           }
+          // A page from an older deployment calling an action the new one doesn't have (Next's
+          // UnrecognizedActionError). The server answered; only a reload helps.
+          if (isUnrecognizedAction(err)) {
+            reportReachable();
+            markUpdateAvailable();
+            return { ok: false, code: "stale_version", error: "AFTERIMAGE was updated." };
+          }
           const offline = typeof navigator !== "undefined" && !navigator.onLine;
           if (!offline) reportUnreachable();
           return { ok: false, code: offline ? "offline" : "network", error: offline ? "You're offline." : "Couldn't reach AFTERIMAGE." };
@@ -61,6 +69,12 @@ export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeou
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Next.js's error for a server action the server doesn't know (it names the class, so this survives minification). */
+export function isUnrecognizedAction(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return err.name === "UnrecognizedActionError" || /Server Action "[^"]*" was not found on the server/.test(err.message);
 }
 
 /** A random key for one user intent (one click of Save), sent with writes so a retry can't repeat them. */

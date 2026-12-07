@@ -62,3 +62,34 @@ describe("callAction: rejections that are not lost connections", () => {
     expect(await callAction(() => Promise.reject(thrown))).toMatchObject({ ok: false, code: "internal", ref: "3141592653" });
   });
 });
+
+/*
+  Regression: after a deployment, a page left open (a Home Screen app) called actions the new
+  server doesn't have. Next throws UnrecognizedActionError with no digest, which read as "Couldn't
+  reach AFTERIMAGE" with a flashing "Back online", and every retry failed the same way.
+*/
+describe("callAction on a page from an older deployment", () => {
+  it("reports stale_version, marks an update as available and doesn't blame the connection", async () => {
+    const { getUpdateAvailable } = await import("./app-version");
+    const { describeError } = await import("./errors");
+    vi.stubGlobal("navigator", { onLine: true });
+    class UnrecognizedActionError extends Error {
+      constructor(m: string) {
+        super(m);
+        this.name = "UnrecognizedActionError";
+      }
+    }
+    const res = await callAction(() => Promise.reject(new UnrecognizedActionError('Server Action "7f3a" was not found on the server. \nRead more: …')));
+    expect(res).toMatchObject({ ok: false, code: "stale_version" });
+    expect(getConnectivity()).toBe("online");
+    expect(getUpdateAvailable()).toBe(true);
+    const shown = describeError(res as { ok: false; error: string; code: string }, { write: true });
+    expect(shown).toMatchObject({ kind: "updated", retryable: false, fix: { label: "Reload", reload: true } });
+  });
+
+  it("recognises the message alone too (a renamed class after minification)", async () => {
+    const { isUnrecognizedAction } = await import("./call-action");
+    expect(isUnrecognizedAction(new Error('Server Action "abc123" was not found on the server.'))).toBe(true);
+    expect(isUnrecognizedAction(new TypeError("Failed to fetch"))).toBe(false);
+  });
+});
