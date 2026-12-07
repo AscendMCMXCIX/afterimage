@@ -56,5 +56,5 @@ function localOnly(env: Record<string, string | undefined>): boolean {
 }
 
 export const config = {
-  matcher: [{ source: "/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$).*)" }],
+  matcher: [{ source: "/((?!_next/static|_next/image|favicon\\.ico$|icon\\.png$).*)" }],
 };

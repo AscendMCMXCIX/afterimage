@@ -23,7 +23,7 @@ export function previewPrivate(e: EnvLike): boolean {
 // "/signin" is open so the owner and existing members can sign in without an invite code; whether a
 // Spotify account may join is decided at sign-in (src/server/auth/signin.ts: owner, member or invite).
 const OPEN_PREFIXES = ["/preview", "/signin", "/api/preview", "/api/auth/", "/api/health", "/api/cron/", "/legal", "/_next/", "/brand/"];
-const OPEN_EXACT = new Set(["/robots.txt", "/favicon.ico", "/icon.svg", "/manifest.webmanifest", "/apple-icon.png"]);
+const OPEN_EXACT = new Set(["/robots.txt", "/favicon.ico", "/icon.png", "/manifest.webmanifest", "/apple-icon.png"]);
 
 export function isOpenPath(pathname: string): boolean {
   if (OPEN_EXACT.has(pathname)) return true;

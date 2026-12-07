@@ -722,7 +722,7 @@ export function Editor(props: EditorProps) {
               type="checkbox"
               checked={showReasons}
               onChange={(e) => setShowReasons(e.target.checked)}
-              className="accent-[var(--color-accent)]"
+              className="accent-[var(--color-accent-fill)]"
             />
             Why each track
           </label>

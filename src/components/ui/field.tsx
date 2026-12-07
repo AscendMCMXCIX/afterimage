@@ -45,7 +45,7 @@ export function Switch({ checked, onChange, label, description, id, disabled }: 
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cn("relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors", checked ? "border-accent bg-accent" : "border-border-control bg-surface-3", disabled && "opacity-50")}
+        className={cn("relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors", checked ? "border-accent bg-accent-fill" : "border-border-control bg-surface-3", disabled && "opacity-50")}
       >
         <span className={cn("inline-block h-4 w-4 rounded-full transition-transform", checked ? "translate-x-5 bg-accent-ink" : "translate-x-1 bg-fg-muted")} />
       </button>
@@ -59,7 +59,7 @@ export function Range({ id, value, onChange, min, max, step = 1, label, display,
       <Label htmlFor={id} hint={<span className="tabular text-fg-muted">{display}</span>}>
         {label}
       </Label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-valuetext={display} className="w-full accent-[var(--color-accent)]" />
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-valuetext={display} className="w-full accent-[var(--color-accent-fill)]" />
       {describe ? <p className="mt-1 text-xs text-fg-subtle">{describe}</p> : null}
     </div>
   );

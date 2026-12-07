@@ -101,7 +101,7 @@ export function SyncButton({ playlistId, linked, origin, disabled, providerName 
                 <legend className="sr-only">Where to save</legend>
                 {options.map((o) => (
                   <label key={o.value} className={cn("flex cursor-pointer gap-3 rounded-panel border p-3", target === o.value ? "border-accent bg-accent/5" : "border-border-strong")}>
-                    <input type="radio" name="target" value={o.value} checked={target === o.value} onChange={() => setTarget(o.value)} className="mt-1 accent-[var(--color-accent)]" />
+                    <input type="radio" name="target" value={o.value} checked={target === o.value} onChange={() => setTarget(o.value)} className="mt-1 accent-[var(--color-accent-fill)]" />
                     <span>
                       <span className="block text-sm font-medium text-fg">{o.title}</span>
                       <span className="block text-sm text-fg-subtle">{o.body}</span>
@@ -114,7 +114,7 @@ export function SyncButton({ playlistId, linked, origin, disabled, providerName 
             )}
             {target === "new" ? (
               <label className="flex items-center gap-2 text-sm text-fg-muted">
-                <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="accent-[var(--color-accent)]" />
+                <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="accent-[var(--color-accent-fill)]" />
                 Show on my public profile
               </label>
             ) : null}

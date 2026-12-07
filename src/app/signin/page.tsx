@@ -27,7 +27,7 @@ const ERRORS: Record<string, { title: string; body: string }> = {
 function AgeConfirm({ id }: { id: string }) {
   return (
     <label htmlFor={id} className="flex items-start gap-3 text-sm text-fg-muted">
-      <input id={id} type="checkbox" name="age" value="confirmed" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent)]" />
+      <input id={id} type="checkbox" name="age" value="confirmed" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent-fill)]" />
       <span>
         I&apos;m 16 or older, and I agree to the{" "}
         <Link href="/legal/terms" className="text-fg underline underline-offset-2">

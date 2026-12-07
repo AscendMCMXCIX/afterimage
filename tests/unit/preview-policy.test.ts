@@ -8,7 +8,7 @@ function sign(data: unknown, secret: string): string {
 }
 
 describe("isOpenPath", () => {
-  it.each(["/preview", "/preview/x", "/signin", "/api/auth/spotify", "/api/auth/callback/spotify", "/api/health", "/api/cron/tick", "/legal", "/legal/privacy", "/_next/static/a.js", "/robots.txt", "/icon.svg", "/favicon.ico"])("%s is open", (p) => {
+  it.each(["/preview", "/preview/x", "/signin", "/api/auth/spotify", "/api/auth/callback/spotify", "/api/health", "/api/cron/tick", "/legal", "/legal/privacy", "/_next/static/a.js", "/robots.txt", "/icon.png", "/apple-icon.png", "/manifest.webmanifest", "/favicon.ico", "/brand/afterimage-mark-48.png"])("%s is open", (p) => {
     expect(isOpenPath(p)).toBe(true);
   });
 

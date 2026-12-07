@@ -1,38 +1,66 @@
 @import "tailwindcss";
 
 /*
-  AFTERIMAGE design tokens (docs/DESIGN.md).
-  A neutral, slightly warm graphite in clear steps: the page, panels on it, raised rows and
-  controls, the selected or hovered. Text in four tiers: primary for titles, track names and
-  figures; secondary for labels and supporting text; tertiary for metadata; disabled for inactive
-  controls only. One accent, "ember", marks what can be pressed and what is chosen. Nothing else
-  is coloured except states (good / warn / bad / info). No gradients behind content.
+  AFTERIMAGE design tokens (docs/DESIGN.md, "Colour" and "Brand").
+
+  Three layers, so the brand can be refined or replaced without touching components:
+  1. Brand (:root, --brand-*): the colours taken from the logo (design/brand/). Change these to rebrand.
+  2. Roles (@theme, --color-*): what components use. Each points at a brand or neutral value and
+     says what it is for, with its contrast against the surfaces it sits on (WCAG 2.2 AA).
+  3. Effects (@theme, --shadow-*): the few controlled glows and shadows.
+
+  The interface is near-black, charcoal, ivory and neutral grey. Crimson is for what can be pressed,
+  what is chosen, focus and progress; never large areas. States (good / warn / bad / info) keep
+  their own hues, kept apart from the brand crimson (bad is coral, not crimson). No gradients behind content.
 */
+:root {
+  /* Brand: from the logo. */
+  --brand-crimson: #e50935; /* the logo's afterimages; decorative only (4.1:1 on bg as a graphic) */
+  --brand-crimson-light: #ff4f6b; /* crimson as text and lines: 4.8:1 on the lightest surface */
+  --brand-crimson-lighter: #ff7086; /* its hover */
+  --brand-crimson-deep: #c8102e; /* fills under ivory text: 5.3:1 */
+  --brand-crimson-deep-hover: #d81b3c; /* its hover: 4.6:1 */
+  --brand-burgundy: #251016; /* a crimson-tinted surface for chosen items */
+  --brand-ivory: #f5f3ef; /* the logo's ivory: primary text */
+  --brand-black: #0b0b0d; /* the page */
+}
+
 @theme {
-  --color-bg: #0b0b0d;
+  /* Surfaces: lighter steps for hierarchy, never bright. */
+  --color-bg: var(--brand-black);
   --color-chrome: #0f0f12;
-  --color-surface: #141417;
-  --color-surface-2: #1b1b1f;
-  --color-surface-3: #25252a;
+  --color-surface: #121215;
+  --color-surface-2: #1a1a1f;
+  --color-surface-3: #242429;
   --color-elevated: #1e1e23;
   --color-border: #28282e;
   --color-border-strong: #3a3a42;
-  --color-border-control: #6a6a75; /* 3:1 against page and panels (WCAG 1.4.11) */
+  --color-border-control: #71717b; /* 3:1 against every surface (WCAG 1.4.11) */
 
-  --color-fg: #f2f1ee; /* 16:1 on bg */
-  --color-fg-muted: #c9c7c1; /* 11:1 on surface-3 */
-  --color-fg-subtle: #a3a19b; /* 6.4:1 on surface-3 */
-  --color-fg-disabled: #74726d; /* disabled controls only */
+  /* Text: ivory, then neutral greys. */
+  --color-fg: var(--brand-ivory); /* 17.7:1 on bg, 13.9:1 on surface-3 */
+  --color-fg-muted: #c9c8cc; /* 9.3:1 on surface-3 */
+  --color-fg-subtle: #a1a1aa; /* 6.0:1 on surface-3 */
+  --color-fg-disabled: #71717a; /* disabled controls only */
 
-  --color-accent: #f2a365; /* ember: 9.6:1 on bg */
-  --color-accent-strong: #ffc597;
-  --color-accent-ink: #1c1109; /* text on an accent fill */
-  --color-accent-soft: color-mix(in srgb, #f2a365 14%, transparent);
+  /* Accent roles (crimson). */
+  --color-accent: var(--brand-crimson-light); /* text, lines, chosen icons, focus rings: 4.8:1+ everywhere */
+  --color-accent-strong: var(--brand-crimson-lighter); /* hover for accent text */
+  --color-accent-fill: var(--brand-crimson-deep); /* primary buttons, switches on, badges, checked boxes */
+  --color-accent-fill-hover: var(--brand-crimson-deep-hover);
+  --color-accent-ink: var(--brand-ivory); /* text on an accent fill */
+  --color-accent-soft: color-mix(in srgb, var(--brand-crimson) 12%, transparent); /* chosen rows and chips */
+  --color-brand: var(--brand-crimson); /* small decorative brand touches, never text */
+  --color-focus: var(--brand-crimson-light);
 
+  /* States: their own hues, apart from the brand crimson. */
   --color-good: #63cf94;
   --color-warn: #e8bb55;
-  --color-bad: #f2777f;
+  --color-bad: #ff8466; /* coral, so an error never reads as brand */
   --color-info: #80b9f2;
+
+  /* Effects: restrained. */
+  --shadow-glow: 0 0 18px -6px color-mix(in srgb, var(--brand-crimson) 60%, transparent);
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -53,6 +81,7 @@
 
 :root {
   color-scheme: dark;
+  accent-color: var(--color-accent-fill); /* native checkboxes, radios and ranges */
   --content-max: 72rem;
   --nav-width: 15rem;
   --tabbar-height: 3.5rem;
@@ -80,7 +109,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }

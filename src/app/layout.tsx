@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import { headers } from "next/headers";
 import { previewIsPrivate } from "@/server/env";
+import { BRAND } from "@/lib/brand";
 
 export async function generateMetadata(): Promise<Metadata> {
   const isPrivate = previewIsPrivate();
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b0d",
+  themeColor: BRAND.background,
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -32,7 +33,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await headers();
   return (
-    <html lang="en-AU" className="bg-bg">
+    <html lang="en-AU" className="bg-bg" style={{ backgroundColor: BRAND.background, colorScheme: "dark" }}>
       <body className="min-h-dvh bg-bg text-fg antialiased">{children}</body>
     </html>
   );

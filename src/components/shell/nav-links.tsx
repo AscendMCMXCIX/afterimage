@@ -17,7 +17,7 @@ export interface NavItem {
 function Count({ item, className }: { item: NavItem; className?: string }) {
   if (!item.badge) return null;
   return (
-    <span className={cn("tabular inline-flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-2xs font-semibold leading-4 text-accent-ink", className)}>
+    <span className={cn("tabular inline-flex min-w-4 items-center justify-center rounded-full bg-accent-fill px-1 text-2xs font-semibold leading-4 text-accent-ink", className)}>
       <span aria-hidden>{item.badge > 99 ? "99+" : item.badge}</span>
       <span className="sr-only">{item.badgeLabel ?? `${item.badge} new`}</span>
     </span>

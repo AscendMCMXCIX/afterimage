@@ -71,7 +71,7 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
         {MODES.map((m) => (
           <label key={m.id} className={cn("panel flex cursor-pointer flex-col gap-1.5 p-4 transition-colors", mode === m.id ? "border-accent" : "hover:border-border-strong")}>
             <span className="flex items-center gap-2">
-              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="accent-[var(--color-accent)]" />
+              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="accent-[var(--color-accent-fill)]" />
               <span className="text-sm font-semibold text-fg">{m.title}</span>
             </span>
             <span className="text-sm text-fg-subtle">{m.body}</span>

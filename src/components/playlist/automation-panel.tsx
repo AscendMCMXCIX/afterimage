@@ -182,7 +182,7 @@ export function AutomationPanel({ playlistId, linked, automation, plan, userTime
                 { v: "skip" as const, t: "Skip that refresh", b: "Nothing is changed until the next scheduled run." },
               ].map((o) => (
                 <label key={o.v} className={cn("flex cursor-pointer gap-3 rounded-panel border p-3", onExternal === o.v ? "border-accent bg-accent/5" : "border-border-strong")}>
-                  <input type="radio" name="external" checked={onExternal === o.v} onChange={() => setOnExternal(o.v)} className="mt-1 accent-[var(--color-accent)]" />
+                  <input type="radio" name="external" checked={onExternal === o.v} onChange={() => setOnExternal(o.v)} className="mt-1 accent-[var(--color-accent-fill)]" />
                   <span>
                     <span className="block text-sm font-medium text-fg">{o.t}</span>
                     <span className="block text-sm text-fg-subtle">{o.b}</span>

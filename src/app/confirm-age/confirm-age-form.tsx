@@ -39,7 +39,7 @@ export function ConfirmAgeForm({ next }: { next: string }) {
     <div className="mt-6 flex flex-col gap-5">
       <form onSubmit={confirm} className="flex flex-col gap-4">
         <label htmlFor="age-confirm" className="flex items-start gap-3 text-sm text-fg-muted">
-          <input id="age-confirm" type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} required className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent)]" />
+          <input id="age-confirm" type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} required className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent-fill)]" />
           <span>
             I&apos;m 16 or older, and I agree to the{" "}
             <Link href="/legal/terms" className="text-fg underline underline-offset-2">
