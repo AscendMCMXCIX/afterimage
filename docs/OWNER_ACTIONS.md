@@ -77,7 +77,7 @@ The new engine (docs/CURATION_ENGINE.md) is built and tested but **switched off*
 
 ### Before private testing with friends
 
-- [ ] **26. Optional: AI request reading.** *Optional; off by default; the engine works fully without it.* An AI model (Anthropic's Claude) helps read requests the built-in parser can't fully understand. It receives only the words typed into AFTERIMAGE, never Spotify data, and can't set years, exclusions or artists.
+- [x] **26. Superseded on 7 December 2026: don't do this.** AFTERIMAGE now uses no paid AI APIs (docs/CHATGPT.md); the AI request reading below is switched off in the code whatever the key or switch says. Kept for the record. ~~Optional: AI request reading.~~ *Optional; off by default; the engine works fully without it.* An AI model (Anthropic's Claude) helps read requests the built-in parser can't fully understand. It receives only the words typed into AFTERIMAGE, never Spotify data, and can't set years, exclusions or artists.
   - **Account:** an Anthropic Console account (console.anthropic.com). This is a business agreement under Anthropic's Commercial Terms. Accepting them is yours to do; the session will not accept them.
   - **Steps:**
     1. Console → Settings → Billing: add credit.
@@ -136,6 +136,17 @@ Nothing here needs a credential or money. Details in docs/RESPONSIVENESS.md.
 - [ ] **39. Check that Fluid compute is on** (Vercel → the project → Settings → Functions → Fluid Compute; it is the default for projects created since 2025). Playlist generation now uses the platform's default time limit, which with Fluid compute is 300 seconds on Hobby and without it only 10. Leave it on; it costs nothing on Hobby.
 - [ ] **40. After the deployment, open Owner → Diagnostics** once you've used the app a little: requests should be counted there. It is owner-only and shows anonymous counts.
 
+## ChatGPT (added 7 December 2026)
+
+ChatGPT, on your own ChatGPT Plus plan, is AFTERIMAGE's only creative AI. Details in docs/CHATGPT.md. The copy-and-paste handoff needs nothing from you. Sign in with ChatGPT, where AFTERIMAGE asks ChatGPT directly, needs OpenAI's approval, because AFTERIMAGE is a hosted website, not an app on your own computer. None of these steps costs money; don't add a payment method anywhere.
+
+- [ ] **41. Try the handoff on your iPhone** after the merge: Create → Use ChatGPT instead → Share → ChatGPT, then paste the answer and Build. This is also the first check of the matching against real Spotify search.
+- [ ] **42. Submit OpenAI's Sign in with ChatGPT interest form** (openai.com/form/sign-in-with-chatgpt-interest, from Safari). Say it is a personal, non-commercial, single-user website hosted on Vercel that wants ChatGPT plan usage for its owner's own ChatGPT Plus account. Read and accept any terms yourself; the session won't accept them for you. Then wait for OpenAI's answer: there is no other authorized way for a hosted site.
+- [ ] **43. Only if OpenAI approves:** follow their instructions to create (free) or use an OpenAI Platform organization and register an OAuth app (platform.openai.com → OAuth apps, if they enable it). Prefer a **public** client. Callback, exactly: `https://afterimage-phi.vercel.app/api/auth/chatgpt/callback`. Don't buy API credits or add billing: plan usage needs neither.
+- [ ] **44. Then set the variables in Vercel** (Settings → Environment Variables, Production): `CHATGPT_OAUTH_CLIENT_ID`, `CHATGPT_OAUTH_REDIRECT_URI` (the callback above), `CHATGPT_OAUTH_SCOPES` if OpenAI names specific scopes, `CHATGPT_OAUTH_CLIENT_SECRET` only for a confidential client (marked Sensitive), and `CHATGPT_PLAN_USAGE_APPROVED=1`. Never paste any of them into a chat, a file or a commit.
+- [ ] **45. Ask a session to finish the connection** (docs/CHATGPT.md, "Still to build after approval"): sign-in routes, encrypted token storage with a migration, the model picker and "Make with ChatGPT". It isn't working until a real request on the deployed site completes. The privacy policy is updated before it is switched on.
+- [ ] **46. Optional tidy-up:** if `ANTHROPIC_API_KEY` was ever added in Vercel, delete it. It is never used.
+
 ## Approvals needed before any spending
 
-None requested yet. Item 26 (AI request reading) is usage-billed and stays off unless you add a key. Anything in docs/COSTS.md's "launch stack" (Vercel Pro, Supabase Pro, a domain) needs your explicit approval first.
+None requested. AFTERIMAGE uses no paid AI APIs (`src/server/ai-policy.ts`). Anything in docs/COSTS.md's "launch stack" (Vercel Pro, Supabase Pro, a domain) needs your explicit approval first.

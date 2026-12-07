@@ -156,6 +156,8 @@ Every value carries `source`, `licence`, `confidence`, `status` and `fetchedAt` 
 
 ## 9. AI data flow and trust boundaries
 
+> **7 December 2026: the AI interpreter is off by policy.** AFTERIMAGE uses no paid AI APIs; `PAID_AI_APIS_ALLOWED = false` (`src/server/ai-policy.ts`) makes the engine use the deterministic parser only, whatever the flag or key. The design below is kept for the record. ChatGPT, on the owner's own plan, is the only AI, through the handoff in docs/CHATGPT.md, which follows the same boundary: only typed words, AFTERIMAGE's own genres and moods, and MusicBrainz artists ever go to it.
+
 ```
  Browser ──(typed words, genres, moods; MusicBrainz artist picks)──► Next.js server
                                                                         │

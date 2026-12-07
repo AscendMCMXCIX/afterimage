@@ -26,6 +26,8 @@ Every suite runs against the **demo provider**: a fictional catalogue and a simu
 
 Safari: the phone project renders an iPhone-sized touch screen in Chromium, because WebKit isn't installed in the development environment. Check on a real iPhone before launch.
 
+ChatGPT: `tests/unit/chatgpt-handoff.test.ts` (what the request may contain, the answer parser, matching and local rules), `tests/unit/chatgpt-siwc.test.ts` (Sign in with ChatGPT requests, stream reading and errors, against a fake `fetch`) and `e2e/chatgpt.spec.ts` (copy, paste, build, save and refresh on every screen size). No AI is called in any test: answers are written by the tests from the demo catalogue. The fake-`fetch` tests show the requests are built as OpenAI documents them, not that OpenAI accepts them (docs/CHATGPT.md).
+
 ## Adverse conditions and measurements
 
 `e2e/adverse.spec.ts` creates real failures in the browser by intercepting requests (slow and never-answering pages, lost connections, server errors, an expired session, Spotify's rate limit, double presses, reloads) and checks what a person sees. `scripts/perf/responsiveness.spec.ts` measures the interface against a production build (`PERF_LABEL=after PERF_RESULTS=docs/research/perf/responsiveness-after.json pnpm exec playwright test -c scripts/perf/playwright.perf.config.ts`); results and their method are in docs/RESPONSIVENESS.md.

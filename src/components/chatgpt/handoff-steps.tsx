@@ -163,6 +163,7 @@ export function HandoffSteps({ brief, storageKey, busy, disabledReason, submitLa
           {status}
         </li>
       </ol>
+      <p className="text-xs text-fg-subtle">Uses your own ChatGPT account and plan; AFTERIMAGE never sends anything to ChatGPT. Connecting ChatGPT directly, without copying, is waiting for OpenAI&rsquo;s approval.</p>
     </div>
   );
 }
