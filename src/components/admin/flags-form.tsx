@@ -49,7 +49,7 @@ export function FlagsForm({ initial }: { initial: FlagsValue }) {
       <Switch id="flag-accounts" checked={flags.newAccounts} onChange={(v) => set("newAccounts", v)} label="New accounts" description="New people can sign up. Existing members can always sign in." />
       <Switch id="flag-automation" checked={flags.automation} onChange={(v) => set("automation", v)} label="Scheduled refreshes" description="Global switch for automation. Off pauses every scheduled refresh; manual refreshes still work." />
       {!flags.automation ? <Notice tone="warn">Scheduled refreshes are paused for everyone while this is off.</Notice> : null}
-      <Switch id="flag-inactive" checked={flags.inactiveDeletion} onChange={(v) => set("inactiveDeletion", v)} label="Delete inactive accounts" description="Accounts unused for 12 months are scheduled for deletion and removed 30 days later unless used again (the published retention policy). Owners and Pro members are never removed." />
+      <Switch id="flag-inactive" checked={flags.inactiveDeletion} onChange={(v) => set("inactiveDeletion", v)} label="Delete inactive accounts" description="Accounts unused for 12 months are scheduled for deletion and removed 30 days later unless used again (the published retention policy). Owners and accounts with an automated playlist that is still refreshing are kept." />
       {!flags.inactiveDeletion ? <Notice tone="warn">The retention policy promises this deletion. Turn it off only briefly, for example while investigating a problem.</Notice> : null}
       <div>
         <Label htmlFor="flag-maintenance" hint={`${message.length}/280`}>

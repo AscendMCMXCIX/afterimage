@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, currentUserId, isDesktop, signIn, uniqueWho } from "./helpers";
+import { expect, test, isDesktop, signIn, uniqueWho } from "./helpers";
 
 /*
   The owner dashboard. The demo owner is one shared account (it is the owner because of how it

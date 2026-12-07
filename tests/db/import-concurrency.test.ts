@@ -34,7 +34,7 @@ describe("concurrent imports", () => {
     expect(imports).toHaveLength(1);
   });
 
-  it("one slot below the plan limit, parallel imports of one playlist all get the one copy", async () => {
+  it("one slot below the saved-playlist limit, parallel imports of one playlist all get the one copy", async () => {
     await resetUsageLimitOverrides(null);
     const account = await seedDemoUser("nearlimit");
     for (let i = 0; i < DEFAULT_LIMITS.member.savedPlaylists - 1; i++) await savePlaylist(account.user.id);
