@@ -4,6 +4,7 @@ import { SidebarLinks, TabBarLinks, type NavItem } from "./nav-links";
 import { Badge } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
+import { OpeningBoundary } from "@/components/playlist/opening-boundary";
 import { ConnectionStatus } from "./connection-status";
 
 export interface ShellUser {
@@ -69,7 +70,9 @@ export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, chi
       </header>
 
       <main id="main" className="min-w-0 px-4 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8" style={{ paddingBottom: "calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 1.5rem)" }}>
-        <div className="mx-auto w-full max-w-[var(--content-max)]">{children}</div>
+        <div className="mx-auto w-full max-w-[var(--content-max)]">
+          <OpeningBoundary>{children}</OpeningBoundary>
+        </div>
       </main>
 
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-chrome/95 backdrop-blur lg:hidden" style={{ height: "calc(var(--tabbar-height) + env(safe-area-inset-bottom))", paddingBottom: "env(safe-area-inset-bottom)" }}>

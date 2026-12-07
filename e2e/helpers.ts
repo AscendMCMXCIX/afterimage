@@ -79,7 +79,7 @@ export interface DraftOptions {
 export async function fillCreateForm(page: Page, opts: DraftOptions): Promise<void> {
   if (!page.url().includes("/create")) await page.goto("/create");
   await expect(page.getByRole("heading", { name: "Create a playlist" })).toBeVisible();
-  if (opts.name) await page.getByLabel("Name", { exact: true }).fill(opts.name);
+  if (opts.name) await page.locator("#name").fill(opts.name);
   if (opts.minutes) await page.locator("#duration").selectOption(String(opts.minutes * 60_000));
   for (const g of opts.genres ?? []) {
     await page.locator("#genre").fill(g);

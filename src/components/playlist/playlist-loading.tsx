@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { getOpening, getServerOpening, subscribeOpening } from "./opening";
+import { getOpening, getServerOpening, subscribeOpening, type Opening } from "./opening";
 import { Bar, LoadingRegion } from "@/components/ui/skeletons";
 
 /*
@@ -10,10 +10,10 @@ import { Bar, LoadingRegion } from "@/components/ui/skeletons";
   playlist was opened from the list), then placeholders for the tabs and tracks in the page's real
   layout, so nothing jumps when the tracks arrive.
 */
-export function PlaylistLoading() {
+export function PlaylistLoading({ known: given }: { known?: Opening } = {}) {
   const opening = React.useSyncExternalStore(subscribeOpening, getOpening, getServerOpening);
   const path = usePathname();
-  const known = opening && path.startsWith(`/playlists/${opening.id}`) ? opening : null;
+  const known = given ?? (opening && path.startsWith(`/playlists/${opening.id}`) ? opening : null);
   return (
     <LoadingRegion label={known ? `Opening ${known.name}…` : "Opening playlist…"}>
       <header className="mb-5 flex flex-col gap-2">

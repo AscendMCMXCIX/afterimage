@@ -16,7 +16,11 @@ export function PlaylistLink({ id, name, summary, className, children }: { id: s
   return (
     <Link
       href={`/playlists/${id}`}
-      onClick={() => setOpening({ id, name, summary })}
+      onClick={(e) => {
+        // A new tab or window opens on its own; this page stays as it is.
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        setOpening({ id, name, summary });
+      }}
       className={cn("group relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-2 active:bg-surface-3 sm:gap-4 sm:px-4", className)}
     >
       {children}

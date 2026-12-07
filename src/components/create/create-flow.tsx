@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Select, Switch, Textarea, Range } from "@/components/ui/field";
 import { Artwork, Notice } from "@/components/ui/misc";
 import { CatalogSearch } from "@/components/editor/catalog-search";
-import { DRAFT_STORAGE_KEY, Editor, type StoredDraft } from "@/components/editor/editor";
+import { CREATE_FORM_STORAGE_KEY, DRAFT_STORAGE_KEY, Editor, type StoredDraft } from "@/components/editor/editor";
 import { durationOptions } from "@/components/editor/durations";
 import { cn } from "@/lib/cn";
 
@@ -29,7 +29,6 @@ import { cn } from "@/lib/cn";
   loses what was entered.
 */
 
-const FORM_STORAGE_KEY = "afterimage:create-form:v1";
 interface StoredForm {
   name: string;
   durationMs: number;
@@ -91,7 +90,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
       // Unreadable: start fresh.
     }
     try {
-      const raw = sessionStorage.getItem(FORM_STORAGE_KEY);
+      const raw = sessionStorage.getItem(CREATE_FORM_STORAGE_KEY);
       const f = raw ? (JSON.parse(raw) as Partial<StoredForm>) : null;
       if (f) {
         // As above: the form is restored once after hydration.
@@ -111,7 +110,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   React.useEffect(() => {
     if (!formLoaded) return;
     try {
-      sessionStorage.setItem(FORM_STORAGE_KEY, JSON.stringify({ name, durationMs, refs, text, adv } satisfies StoredForm));
+      sessionStorage.setItem(CREATE_FORM_STORAGE_KEY, JSON.stringify({ name, durationMs, refs, text, adv } satisfies StoredForm));
     } catch {
       // Storage full or blocked: the form still works, it just isn't kept.
     }

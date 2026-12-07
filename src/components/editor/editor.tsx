@@ -92,6 +92,8 @@ interface StoredEdits {
 }
 
 export const DRAFT_STORAGE_KEY = "afterimage:draft:v1";
+/** The Create form's inputs (src/components/create/create-flow.tsx); cleared once its draft is saved. */
+export const CREATE_FORM_STORAGE_KEY = "afterimage:create-form:v1";
 
 export interface StoredDraft {
   name: string;
@@ -578,6 +580,7 @@ export function Editor(props: EditorProps) {
             saveKey.current = null;
             try {
               sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+              sessionStorage.removeItem(CREATE_FORM_STORAGE_KEY);
             } catch {
               // ignore
             }
