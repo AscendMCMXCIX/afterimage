@@ -85,9 +85,10 @@ const PHRASES: Phrase[] = (() => {
 const BY_FIRST = (() => {
   const m = new Map<string, Phrase[]>();
   for (const p of PHRASES) {
-    const list = m.get(p.tokens[0]) ?? [];
+    const first = p.tokens[0] ?? "";
+    const list = m.get(first) ?? [];
     list.push(p);
-    m.set(p.tokens[0], list);
+    m.set(first, list);
   }
   return m;
 })();
@@ -97,14 +98,15 @@ const SOFT_YEAR_WORDS = new Set(["inspired", "influenced", "style", "styled", "s
 const NUMBER_WORDS: Record<string, number> = { sixties: 1960, seventies: 1970, eighties: 1980, nineties: 1990, fifties: 1950, forties: 1940, noughties: 2000, aughts: 2000, twenties: 2020, tens: 2010 };
 
 function decadeOf(token: string): number | null {
-  if (token in NUMBER_WORDS) return NUMBER_WORDS[token];
-  const m = /^'?(\d{2}|\d{4})s$/.exec(token);
-  if (!m) return null;
-  if (m[1].length === 4) {
-    const y = Number(m[1]);
+  const word = NUMBER_WORDS[token];
+  if (word !== undefined) return word;
+  const digits = /^'?(\d{2}|\d{4})s$/.exec(token)?.[1];
+  if (!digits) return null;
+  if (digits.length === 4) {
+    const y = Number(digits);
     return y >= 1900 && y <= 2090 && y % 10 === 0 ? y : null;
   }
-  const d = Number(m[1]);
+  const d = Number(digits);
   if (d % 10 !== 0) return null;
   return d >= 30 ? 1900 + d : 2000 + d;
 }
@@ -121,7 +123,7 @@ interface YearHit {
 function findYears(tokens: string[]): YearHit[] {
   const hits: YearHit[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
+    const t = tokens[i] ?? "";
     const decade = decadeOf(t);
     if (decade !== null) {
       const prev = tokens[i - 1];
@@ -165,7 +167,7 @@ export function parseText(text: string, now = new Date()): ParsedText {
   if (years.length) {
     const froms = years.map((y) => y.from).filter((y): y is number => y !== null);
     const tos = years.map((y) => y.to).filter((y): y is number => y !== null);
-    const last = years[years.length - 1];
+    const last = years.at(-1) ?? years[0] ?? { from: null, to: null, start: 0, end: 0 };
     const soft = tokens.slice(last.end + 1, last.end + 3).some((t) => SOFT_YEAR_WORDS.has(t)) || /esque$/.test(tokens[last.end] ?? "");
     const thisYear = now.getUTCFullYear();
     const from = years.some((y) => y.from === null) ? null : froms.length ? Math.min(...froms) : null;
@@ -178,15 +180,16 @@ export function parseText(text: string, now = new Date()): ParsedText {
   // "anything but X" / "everything except X" is a negation too.
   const negated = new Array<"hard" | "soft" | null>(tokens.length).fill(null);
   for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
+    const t = tokens[i] ?? "";
     const butNegation = t === "but" && (tokens[i - 1] === "anything" || tokens[i - 1] === "everything");
     if (!NEGATORS.includes(t) && !butNegation) continue;
     // "not too" / "no more than": not a negation of a style.
     if (tokens[i + 1] === "more" && tokens[i + 2] === "than") continue;
     const strength = t === "less" ? "soft" : "hard";
     for (let k = i + 1; k < Math.min(tokens.length, i + 5); k++) {
-      if (PUNCT.has(tokens[k]) || (SCOPE_BREAKS.includes(tokens[k]) && tokens[k] !== "but")) break;
-      if (tokens[k] === "but" && k > i + 1) break;
+      const tk = tokens[k] ?? "";
+      if (PUNCT.has(tk) || (SCOPE_BREAKS.includes(tk) && tk !== "but")) break;
+      if (tk === "but" && k > i + 1) break;
       negated[k] = strength;
     }
   }
@@ -194,7 +197,7 @@ export function parseText(text: string, now = new Date()): ParsedText {
   const ctxEnergy: number[] = [];
   for (let i = 0; i < tokens.length; i++) {
     if (consumed[i]) continue;
-    const candidates = BY_FIRST.get(tokens[i]) ?? [];
+    const candidates = BY_FIRST.get(tokens[i] ?? "") ?? [];
     const match = candidates.find((p) => p.tokens.every((tok, k) => tokens[i + k] === tok && !consumed[i + k]));
     if (!match) continue;
     const neg = negated[i];
@@ -207,6 +210,7 @@ export function parseText(text: string, now = new Date()): ParsedText {
       else out.genres[p.id] = Math.min(1, (out.genres[p.id] ?? 0) + 1);
     } else if (p.kind === "context") {
       const rule = CONTEXT_RULES[p.index];
+      if (!rule) continue;
       if (neg) {
         out.avoidMoods.push(...(rule.moods ?? []));
       } else {
@@ -242,7 +246,7 @@ export function parseText(text: string, now = new Date()): ParsedText {
   // Instrumental contexts ("focus") yield to an explicit vocal request elsewhere in the text, which the loop already set last.
 
   for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
+    const t = tokens[i] ?? "";
     if (consumed[i] || PUNCT.has(t) || STOPWORDS.has(t) || NEGATORS.includes(t) || SCOPE_BREAKS.includes(t) || t.length < 3 || /^\d+$/.test(t)) continue;
     if (!out.unknownTerms.includes(t)) out.unknownTerms.push(t);
   }
