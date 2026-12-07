@@ -12,14 +12,15 @@ export const metadata: Metadata = { title: "Create" };
 /** Open to guests (the private-preview gate in proxy.ts still applies). */
 export default async function CreatePage() {
   const { user, provider, allowance } = await pageContext();
-  if (!user && !(await getFeatureFlags()).guestMode) redirect("/signin?next=/create");
+  const flags = await getFeatureFlags();
+  if (!user && !flags.guestMode) redirect("/signin?next=/create");
   const used = user && !allowance.unlimited ? await usageInLastDay({ userId: user.id }, "generate") : null;
   const left = used === null ? null : Math.max(0, allowance.limits.generationsPerDay - used);
   const genreLabels = GENRES.map((g) => g.label.toLowerCase()).sort();
   return (
     <>
       <PageHeader title="Create a playlist" description="Choose what it should sound like and how long it should be. You can edit everything before saving." />
-      <CreateFlow signedIn={!!user} provider={provider ?? "demo"} maxDurationMinutes={allowance.limits.maxDurationMinutes} genreLabels={genreLabels} generationsLeft={left} />
+      <CreateFlow signedIn={!!user} provider={provider ?? "demo"} maxDurationMinutes={allowance.limits.maxDurationMinutes} genreLabels={genreLabels} generationsLeft={left} engineV2={flags.curationV2} />
     </>
   );
 }

@@ -42,6 +42,9 @@ export function emptyProfile(): PreferenceProfile {
   return { enabled: true, permanent: emptySet(), contexts: {}, version: 1 };
 }
 
+/** A MusicBrainz id, or a demo-catalogue id (demo mode only; matches nothing on the live site). */
+const ID = /^(?:[0-9a-f-]{36}|demo:[A-Za-z0-9_.:-]{1,80})$/;
+
 const uniq = <T>(xs: T[], key: (x: T) => string = String) => [...new Map(xs.map((x) => [key(x), x])).values()];
 
 /** Cleans a stored or submitted profile: unknown genres dropped, sizes capped, numbers clamped. */
@@ -51,14 +54,14 @@ export function sanitiseProfile(raw: unknown): PreferenceProfile {
     const v = (s && typeof s === "object" ? s : {}) as Partial<PreferenceSet>;
     const genres = (x: unknown) => uniq((Array.isArray(x) ? x : []).filter((g): g is string => typeof g === "string" && !!genreById(g))).slice(0, 30);
     const artists = (Array.isArray(v.avoidArtists) ? v.avoidArtists : [])
-      .filter((a): a is ArtistCredit => !!a && typeof a.mbid === "string" && /^[0-9a-f-]{36}$/.test(a.mbid) && typeof a.name === "string")
+      .filter((a): a is ArtistCredit => !!a && typeof a.mbid === "string" && ID.test(a.mbid) && typeof a.name === "string")
       .map((a) => ({ mbid: a.mbid, name: a.name.slice(0, 200) }));
     const num = (x: unknown, lo: number, hi: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : null);
     return {
       favourGenres: genres(v.favourGenres),
       avoidGenres: genres(v.avoidGenres),
       avoidArtists: uniq(artists, (a) => a.mbid).slice(0, 100),
-      avoidRecordings: uniq((Array.isArray(v.avoidRecordings) ? v.avoidRecordings : []).filter((m): m is string => typeof m === "string" && /^[0-9a-f-]{36}$/.test(m))).slice(0, 500),
+      avoidRecordings: uniq((Array.isArray(v.avoidRecordings) ? v.avoidRecordings : []).filter((m): m is string => typeof m === "string" && ID.test(m))).slice(0, 500),
       discovery: num(v.discovery, 0, 1),
       maxPerArtist: num(v.maxPerArtist, 1, 10),
       explicit: v.explicit === "allow" || v.explicit === "avoid" ? v.explicit : null,

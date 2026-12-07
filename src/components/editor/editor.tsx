@@ -297,6 +297,7 @@ export function Editor(props: EditorProps) {
                   ? `${it.track.title} · ${artist?.name ?? ""}`
                   : (artist?.name ?? ""),
               playlistId: props.mode === "saved" ? props.playlistId : undefined,
+              trackId: it.track.id,
             });
             if (!res.ok) return setStatus({ tone: "bad", text: res.error });
             if (!it.locked)

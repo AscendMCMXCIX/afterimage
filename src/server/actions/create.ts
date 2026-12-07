@@ -18,7 +18,7 @@ import { guestKey } from "../guest";
 import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
 import { curationStateSchema } from "@/lib/curation-state";
-import { generateV2, replacementsV2 } from "../curation/engine";
+import { generateV2, metadataProvider, replacementsV2 } from "../curation/engine";
 import type { Track } from "@/lib/playlist-types";
 
 /** Who is asking: a signed-in user, or a guest admitted by the preview (verified first, before any other work). */
@@ -58,6 +58,22 @@ export interface SearchHit {
 }
 
 /** Catalogue search for references and for adding tracks (Spotify returns at most 10 per type). */
+/**
+ * Artist search for curation v2, from MusicBrainz (an open music database), so the artists a
+ * playlist is built around never come from Spotify. Cached for a week; kept to a few calls a minute.
+ */
+export async function searchOpenArtistsAction(query: string): Promise<ActionResult<SearchHit[]>> {
+  return run("action.search_open", async () => {
+    const who = await caller();
+    await limitCaller(who, LIMITS.openSearch);
+    if (!(await getFeatureFlags()).curationV2) return [];
+    const q = z.string().max(120).parse(query).trim();
+    if (q.length < 2) return [];
+    const artists = await metadataProvider().searchArtists(q, 6);
+    return artists.map((a) => ({ kind: "artist" as const, id: a.mbid, label: a.name, sublabel: a.disambiguation ? `Artist · ${a.disambiguation}` : "Artist", imageUrl: null }));
+  });
+}
+
 export async function searchCatalogAction(query: string, types: ("track" | "artist" | "album" | "playlist")[] = ["track", "artist", "album"]): Promise<ActionResult<SearchHit[]>> {
   return run("action.search", async () => {
     const who = await caller();

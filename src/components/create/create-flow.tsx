@@ -4,7 +4,7 @@ import * as React from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { AdvancedControls, ArtistRef, PlaylistDraft, ProviderId, Reference } from "@/lib/playlist-types";
 import { parseText } from "@/engine/intent";
-import { generateAction, type SearchHit } from "@/server/actions/create";
+import { generateAction, searchOpenArtistsAction, type SearchHit } from "@/server/actions/create";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Select, Switch, Textarea, Range } from "@/components/ui/field";
 import { Artwork, Notice } from "@/components/ui/misc";
@@ -31,9 +31,13 @@ interface Props {
   maxDurationMinutes: number;
   genreLabels: string[];
   generationsLeft: number | null;
+  /** Curation engine v2: artists come from MusicBrainz, not from the catalogue (docs/CURATION_ENGINE.md). */
+  engineV2?: boolean;
 }
 
-export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels, generationsLeft }: Props) {
+export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels, generationsLeft, engineV2 = false }: Props) {
+  // In demo mode the fictional catalogue doubles as the open data; otherwise v2 searches MusicBrainz.
+  const openSearch = engineV2 && provider !== "demo" ? searchOpenArtistsAction : undefined;
   const [name, setName] = React.useState("");
   const [durationMs, setDurationMs] = React.useState(Math.min(60, maxDurationMinutes) * 60_000);
   const [refs, setRefs] = React.useState<Reference[]>([]);
@@ -74,7 +78,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
     setRefs((xs) => [...xs, r]);
   };
   const removeRef = (k: number) => setRefs((xs) => xs.filter((_, i) => i !== k));
-  const pickHit = (hit: SearchHit) => addRef({ kind: hit.kind, id: hit.id, label: hit.label, sublabel: hit.sublabel, imageUrl: hit.imageUrl });
+  const pickHit = (hit: SearchHit) => addRef({ kind: hit.kind, id: hit.id, label: hit.label, sublabel: hit.sublabel, imageUrl: hit.imageUrl, ...(openSearch ? { source: "musicbrainz" as const } : {}) });
 
   const addGenre = () => {
     const g = genreInput.trim();
@@ -177,15 +181,23 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
             <h2 id="refs" className="text-md font-semibold text-fg">
               References
             </h2>
-            <p className="mt-0.5 text-sm text-fg-subtle">Artists, tracks or albums to build around{signedIn ? ", or one of your playlists" : ""}. Mix as many as you like, up to 12.</p>
+            {engineV2 ? (
+              <p className="mt-0.5 text-sm text-fg-subtle">Artists to build around, up to 12.{openSearch ? " Found in MusicBrainz, an open music database." : ""}</p>
+            ) : (
+              <p className="mt-0.5 text-sm text-fg-subtle">Artists, tracks or albums to build around{signedIn ? ", or one of your playlists" : ""}. Mix as many as you like, up to 12.</p>
+            )}
           </div>
-          <CatalogSearch id="ref-search" types={signedIn ? ["artist", "track", "album", "playlist"] : ["artist", "track", "album"]} label="Search for artists, tracks or albums" placeholder="Search artists, tracks, albums" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
+          {engineV2 ? (
+            <CatalogSearch id="ref-search" types={["artist"]} search={openSearch} delayMs={openSearch ? 600 : 320} label="Search for artists" placeholder="Search artists" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
+          ) : (
+            <CatalogSearch id="ref-search" types={signedIn ? ["artist", "track", "album", "playlist"] : ["artist", "track", "album"]} label="Search for artists, tracks or albums" placeholder="Search artists, tracks, albums" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
+          )}
 
           {refs.length > 0 ? (
             <ul className="flex flex-wrap gap-2" aria-label="Chosen references">
               {refs.map((r, k) => (
                 <li key={`${r.kind}:${r.id ?? r.label}`} className="flex h-9 max-w-full items-center gap-2 rounded-md border border-border-strong bg-surface-2 pl-1.5 pr-1 text-sm">
-                  {r.kind === "artist" || r.kind === "track" || r.kind === "album" || r.kind === "playlist" ? <Artwork src={r.imageUrl} alt="" size={24} className={r.kind === "artist" ? "rounded-full" : undefined} /> : <span className="pl-1 text-2xs uppercase tracking-label text-fg-subtle">{KIND_LABEL[r.kind]}</span>}
+                  {r.source !== "musicbrainz" && (r.kind === "artist" || r.kind === "track" || r.kind === "album" || r.kind === "playlist") ? <Artwork src={r.imageUrl} alt="" size={24} className={r.kind === "artist" ? "rounded-full" : undefined} /> : <span className="pl-1 text-2xs uppercase tracking-label text-fg-subtle">{KIND_LABEL[r.kind]}</span>}
                   <span className="truncate text-fg">{MOOD_LABEL[r.label] ?? r.label}</span>
                   <button type="button" onClick={() => removeRef(k)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-fg-subtle hover:bg-surface-3 hover:text-fg" aria-label={`Remove ${KIND_LABEL[r.kind].toLowerCase()} ${r.label}`}>
                     <X size={14} aria-hidden />
@@ -255,7 +267,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
             </span>
             <ChevronDown size={18} aria-hidden className={cn("shrink-0 text-fg-subtle transition-transform", showAdvanced && "rotate-180")} />
           </button>
-          {showAdvanced ? <AdvancedPanel adv={adv} setAdv={setAdv} /> : null}
+          {showAdvanced ? <AdvancedPanel adv={adv} setAdv={setAdv} engineV2={engineV2} openSearch={openSearch} /> : null}
         </section>
       </div>
 
@@ -315,7 +327,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function AdvancedPanel({ adv, setAdv }: { adv: AdvancedControls; setAdv: React.Dispatch<React.SetStateAction<AdvancedControls>> }) {
+function AdvancedPanel({ adv, setAdv, engineV2, openSearch }: { adv: AdvancedControls; setAdv: React.Dispatch<React.SetStateAction<AdvancedControls>>; engineV2: boolean; openSearch?: typeof searchOpenArtistsAction }) {
   const set = <K extends keyof AdvancedControls>(k: K, v: AdvancedControls[K]) => setAdv((a) => ({ ...a, [k]: v }));
   const energyValue = adv.energy == null ? "auto" : String(adv.energy);
   const year = (v: string) => {
@@ -391,6 +403,8 @@ function AdvancedPanel({ adv, setAdv }: { adv: AdvancedControls; setAdv: React.D
           label="Search for an artist to leave out"
           placeholder="Search artists"
           actionLabel="Leave out"
+          search={openSearch}
+          delayMs={openSearch ? 600 : 320}
           isPicked={(h) => (adv.excludedArtists ?? []).some((a) => a.id === h.id)}
           onPick={(h) => {
             if (h.kind !== "artist") return;
@@ -410,7 +424,7 @@ function AdvancedPanel({ adv, setAdv }: { adv: AdvancedControls; setAdv: React.D
           </ul>
         ) : null}
       </div>
-      <Switch id="include-refs" label="Include the reference tracks" description="Tracks you chose as references appear in the playlist." checked={adv.includeReferenceTracks !== false} onChange={(v) => set("includeReferenceTracks", v)} />
+      {engineV2 ? null : <Switch id="include-refs" label="Include the reference tracks" description="Tracks you chose as references appear in the playlist." checked={adv.includeReferenceTracks !== false} onChange={(v) => set("includeReferenceTracks", v)} />}
     </div>
   );
 }

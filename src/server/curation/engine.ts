@@ -12,7 +12,7 @@ import { brainzProvider } from "@/curation/metadata/brainz";
 import { cachedProvider } from "@/curation/metadata/cache";
 import type { MetadataProvider } from "@/curation/metadata/types";
 import { curate, rankPool, type CurationResult } from "@/curation/pipeline";
-import { applyPreferences, CONTEXT_KEYS, sanitiseProfile, type PreferenceProfile } from "@/curation/preferences/profile";
+import { applyPreferences, CONTEXT_KEYS, emptyProfile, recordNotForMe, sanitiseProfile, type PreferenceProfile } from "@/curation/preferences/profile";
 import { planRefresh, type CurrentItem } from "@/curation/refresh/plan";
 import { scoreAll } from "@/curation/rank/score";
 import { sequence as orderByJourney } from "@/curation/sequence/journey";
@@ -42,7 +42,7 @@ let liveProvider: MetadataProvider | null = null;
 
 export const ATTRIBUTION = "Music data: MusicBrainz and ListenBrainz (CC0); genre tags from MusicBrainz (CC BY-NC-SA 3.0).";
 
-function metadataProvider(): MetadataProvider {
+export function metadataProvider(): MetadataProvider {
   if (isDemoMode()) return demoMetadataProvider();
   liveProvider ??= cachedProvider(brainzProvider(), dbMetadataCache);
   return liveProvider;
@@ -347,4 +347,24 @@ export async function reorderV2(input: { items: PlaylistItem[]; state: CurationS
   const notes = ["Track selection unchanged; only the order was optimised. Pinned tracks stay where they are."];
   if (res.note) notes.push(res.note);
   return { items, notes };
+}
+
+/**
+ * "Not for me" on a track v2 chose: the recording (or its MusicBrainz artists) goes into the person's
+ * music profile. The profile is only ever written from their own actions; it is created if missing.
+ */
+export async function recordNotForMeV2(userId: string, kind: "dislike_track" | "dislike_artist", mbid: string): Promise<void> {
+  const current = (await loadPreferences(userId)) ?? emptyProfile();
+  let next = current;
+  if (kind === "dislike_track") next = recordNotForMe(current, mbid, null);
+  else {
+    const meta = (await metadataProvider().recordings([mbid])).get(mbid);
+    const artists = meta?.recording.artists ?? [];
+    if (!artists.length) return;
+    next = sanitiseProfile({ ...current, permanent: { ...current.permanent, avoidArtists: [...current.permanent.avoidArtists, ...artists.map((a) => ({ mbid: a.mbid, name: a.name }))] } });
+  }
+  await db()
+    .insert(schema.userPreferences)
+    .values({ userId, profile: next, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: schema.userPreferences.userId, set: { profile: next, updatedAt: new Date() } });
 }

@@ -11,6 +11,10 @@ import { buttonClass } from "@/components/ui/button";
 import { PreferencesForm } from "@/components/settings/preferences-form";
 import { FeedbackList } from "@/components/settings/feedback-list";
 import { DangerZone } from "@/components/settings/danger-zone";
+import { MusicProfileForm } from "@/components/settings/music-profile-form";
+import { getFeatureFlags } from "@/server/settings";
+import { CONTEXT_LABELS, loadPreferences } from "@/server/curation/engine";
+import { GENRES } from "@/engine/genres";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -18,12 +22,16 @@ export default async function SettingsPage() {
   const user = await requirePageUser("/settings");
   const ctx = await pageContext();
   const allowance = ctx.allowance;
-  const [saved, managed, generatedToday, feedback] = await Promise.all([
+  const [saved, managed, generatedToday, feedback, flags, musicProfile] = await Promise.all([
     savedPlaylistCount(user.id),
     managedPlaylistCount(user.id),
     usageInLastDay({ userId: user.id }, "generate"),
     db().select({ id: schema.feedback.id, kind: schema.feedback.kind, label: schema.feedback.label, createdAt: schema.feedback.createdAt }).from(schema.feedback).where(eq(schema.feedback.userId, user.id)).orderBy(desc(schema.feedback.createdAt)).limit(200),
+    getFeatureFlags(),
+    loadPreferences(user.id),
   ]);
+  const genreOptions = GENRES.map((g) => ({ id: g.id, label: g.label })).sort((a, b) => a.label.localeCompare(b.label));
+  const contextOptions = Object.entries(CONTEXT_LABELS).map(([id, label]) => ({ id, label: label.charAt(0).toUpperCase() + label.slice(1) }));
   const limits = allowance.limits;
   const providerName = ctx.provider === "demo" ? "Demo library" : "Spotify";
   const usage = [
@@ -95,6 +103,16 @@ export default async function SettingsPage() {
           </h2>
           <PreferencesForm initial={{ explicit: user.preferences.explicit ?? "allow", defaultDurationMin: user.preferences.defaultDurationMin ?? 60, defaultRotationPercent: user.preferences.defaultRotationPercent ?? 15 }} maxDurationMinutes={limits.maxDurationMinutes} />
         </section>
+
+        {flags.curationV2 || musicProfile ? (
+          <section className="panel p-4 sm:p-5 lg:col-span-2" aria-labelledby="music-profile">
+            <h2 id="music-profile" className="label-text">
+              Music profile
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-fg-subtle">Only what you set here or tell AFTERIMAGE with “not for me”. It is never built from your Spotify listening, playlists or library.</p>
+            <MusicProfileForm initial={musicProfile} genres={genreOptions} contexts={contextOptions} />
+          </section>
+        ) : null}
 
         <section className="panel p-4 sm:p-5" aria-labelledby="fb">
           <h2 id="fb" className="label-text">

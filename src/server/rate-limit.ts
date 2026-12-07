@@ -19,6 +19,8 @@ export const LIMITS = {
   inviteRedeem: { bucket: "invite", max: 10, windowSeconds: 900 },
   generate: { bucket: "generate", max: 30, windowSeconds: 600 },
   search: { bucket: "search", max: 120, windowSeconds: 60 },
+  // MusicBrainz asks for at most one request a second per client: searches there are cached and kept few.
+  openSearch: { bucket: "open-search", max: 30, windowSeconds: 60 },
   mutate: { bucket: "mutate", max: 120, windowSeconds: 60 },
   adminAction: { bucket: "admin", max: 60, windowSeconds: 60 },
   cron: { bucket: "cron", max: 30, windowSeconds: 60 },

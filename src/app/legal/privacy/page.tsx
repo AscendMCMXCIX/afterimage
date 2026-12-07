@@ -50,6 +50,7 @@ export default function PrivacyPage() {
             <li>We keep usage counts and basic security records. IP addresses are stored only as a keyed hash.</li>
             <li>No advertising, no third-party analytics, no tracking cookies, no sale or sharing of personal information for advertising.</li>
             <li>Spotify content is never sent to AI providers or used to train any model.</li>
+            <li>If the operator turns on AI request reading, only the words you type to describe a playlist are sent to Anthropic, to help understand them. Nothing from Spotify, and nothing that identifies you, goes with them.</li>
             <li>You can export your data, disconnect Spotify (which deletes your Spotify-derived playlist data immediately) or delete your account at any time.</li>
           </ul>
         </Callout>
@@ -83,6 +84,12 @@ export default function PrivacyPage() {
               "Contract",
             ],
             ["Feedback and preferences: tracks and artists you liked, disliked or excluded; explicit-content preference; discovery level; default length and rotation", "You", "To tailor playlists to what you told us", "Contract"],
+            [
+              "Music profile, only when the newer playlist engine is on: styles to lean towards or avoid, and artists and tracks you marked “not for me”, stored with MusicBrainz IDs; kept for “everywhere” and separately for situations such as focus or workout",
+              "You (Account → Music profile, and “not for me” on tracks the newer engine chose). Never your Spotify listening, playlists or library",
+              "To apply what you told us to new playlists and refreshes. You can see every entry, correct it, switch the profile off, reset it or delete it",
+              "Contract",
+            ],
             [
               "Usage counts: how many playlists you generated, replaced, refreshed, imported or exported, and when",
               "The service",
@@ -122,7 +129,7 @@ export default function PrivacyPage() {
           <li>We do not show advertising, use third-party analytics or tracking pixels, or set advertising or tracking cookies.</li>
           <li>We do not sell personal information, and we do not share it for cross-context behavioural advertising.</li>
           <li>We do not build listening profiles or metrics for advertising or marketing.</li>
-          <li>We do not send Spotify content to AI or machine-learning providers, and we do not use it to train any model. Recommendations come from our own genre taxonomy and rules.</li>
+          <li>We do not send Spotify content to AI or machine-learning providers, and we do not use it to train any model. Recommendations come from our own genre taxonomy and rules and, with the newer engine, from open data published by MusicBrainz and ListenBrainz.</li>
           <li>We do not send marketing emails (we do not have your email address).</li>
         </UL>
       </Section>
@@ -160,6 +167,8 @@ export default function PrivacyPage() {
               "Stores AFTERIMAGE's database",
               <Todo key="region">{DB_REGION}</Todo>,
             ],
+            ["MetaBrainz Foundation (MusicBrainz, ListenBrainz)", "Only with the newer engine: answers look-ups for the artist names you search and the recordings being considered. The look-ups come from our servers and carry no account details", "United States"],
+            ["Anthropic PBC", "Only if the operator turns on AI request reading: receives the words you typed to describe a playlist, to help understand them, and nothing else. Its commercial terms govern its use and retention of that text", "United States"],
             [<Todo key="sched">[Scheduler provider, if used]</Todo>, "Triggers scheduled refreshes; sees no personal data beyond a signed request", <Todo key="sr">[region]</Todo>],
           ]}
         />

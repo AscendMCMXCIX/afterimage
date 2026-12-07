@@ -20,7 +20,7 @@ import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
 import { getFeatureFlags } from "../settings";
-import { nextCurationState, refreshV2, reorderV2 } from "../curation/engine";
+import { nextCurationState, recordNotForMeV2, refreshV2, reorderV2 } from "../curation/engine";
 import { curationStateSchema } from "@/lib/curation-state";
 
 async function member() {
@@ -305,12 +305,16 @@ export async function deletePlaylistAction(input: unknown): Promise<ActionResult
 export async function feedbackAction(input: unknown): Promise<ActionResult<null>> {
   return run("action.feedback", async () => {
     const user = await member();
-    const data = z.object({ kind: z.enum(["dislike_track", "dislike_artist", "like_track"]), subjectKey: z.string().min(1).max(400), label: z.string().max(300), playlistId: uuid.optional() }).parse(input);
-    if (data.playlistId) await getOwnedPlaylist(user.id, data.playlistId);
+    const data = z.object({ kind: z.enum(["dislike_track", "dislike_artist", "like_track"]), subjectKey: z.string().min(1).max(400), label: z.string().max(300), playlistId: uuid.optional(), trackId: z.string().min(1).max(80).optional() }).parse(input);
+    const playlist = data.playlistId ? await getOwnedPlaylist(user.id, data.playlistId) : null;
     await db()
       .insert(schema.feedback)
       .values({ userId: user.id, kind: data.kind, subjectKey: data.subjectKey, label: data.label, playlistId: data.playlistId ?? null })
       .onConflictDoNothing();
+    // Curation v2 keeps "not for me" against the MusicBrainz recording or artist, in the music
+    // profile the person can see and edit (Account → Music profile). Only for tracks v2 chose.
+    const mbid = data.trackId ? playlist?.request?.curation?.recordings[data.trackId] : undefined;
+    if (mbid && data.kind !== "like_track" && (await getFeatureFlags()).curationV2) await recordNotForMeV2(user.id, data.kind, mbid);
     return null;
   });
 }

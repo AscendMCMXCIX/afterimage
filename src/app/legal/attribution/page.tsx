@@ -21,6 +21,7 @@ const RUNTIME: [string, string, string, string][] = [
   ["postgres", "3.4.10", "Unlicense", "Rasmus Porsager"],
   ["zod", "4.6.7", "MIT", "Colin McDonnell"],
   ["server-only", "0.0.1", "MIT", "Not stated in the package"],
+  ["@anthropic-ai/sdk", "1.17.0", "Apache-2.0", "Anthropic (used only if the owner turns on AI request reading)"],
 ];
 
 const DEV: [string, string, string][] = [
@@ -61,6 +62,23 @@ export default function AttributionPage() {
           AFTERIMAGE&rsquo;s genre taxonomy (genre families, typical energy, vocal character, mood words and neighbouring genres) and its playlist rules are <Strong>original work</Strong> written for AFTERIMAGE. They are general heuristics about genres, not claims about any particular recording. They are not derived from MusicBrainz, Last.fm or other third-party tag data, and they do not use Spotify&rsquo;s former recommendation or audio-feature services.
         </P>
         <P>Where Spotify supplies genre labels for an artist, AFTERIMAGE matches them to its own taxonomy. Those labels remain Spotify content and are handled like other Spotify metadata.</P>
+      </Section>
+
+      <Section id="open-music-data" title="Open music data (MusicBrainz and ListenBrainz)">
+        <P>When the owner switches on the newer playlist engine, AFTERIMAGE chooses music using open data from the MetaBrainz Foundation&rsquo;s projects, and uses Spotify only to find and save the chosen tracks.</P>
+        <UL>
+          <li>
+            <Strong>MusicBrainz</Strong> (<A href="https://musicbrainz.org">musicbrainz.org</A>): artists, recordings, release years and ISRCs. Its core data is in the public domain (<A href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</A>).
+          </li>
+          <li>
+            <Strong>MusicBrainz genre tags</Strong> are licensed under <A href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</A>. AFTERIMAGE is free and non-commercial. It maps the tags to its own genre list and weights them; that is the only change made, and nothing derived from them is offered for others to reuse.
+          </li>
+          <li>
+            <Strong>ListenBrainz</Strong> (<A href="https://listenbrainz.org">listenbrainz.org</A>): which artists listeners play together, and how many people listen to a recording. Used as independent popularity and similarity, never Spotify&rsquo;s.
+          </li>
+          <li>Fetched data is cached with its source, licence and fetch date, and refreshed or removed after a set time.</li>
+          <li>MusicBrainz and ListenBrainz are not affiliated with AFTERIMAGE and do not endorse it.</li>
+        </UL>
       </Section>
 
       <Section id="software" title="Open-source software">

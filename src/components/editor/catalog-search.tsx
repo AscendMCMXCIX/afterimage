@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Search } from "lucide-react";
 import { searchCatalogAction, type SearchHit } from "@/server/actions/create";
+import type { ActionResult } from "@/server/actions/result";
 import { Input } from "@/components/ui/field";
 import { Artwork } from "@/components/ui/misc";
 import { Spinner } from "@/components/ui/button";
@@ -25,6 +26,8 @@ export function CatalogSearch({
   actionLabel = "Add",
   autoFocus,
   id,
+  search,
+  delayMs = 320,
 }: {
   types: Kind[];
   onPick: (hit: SearchHit) => void;
@@ -34,6 +37,9 @@ export function CatalogSearch({
   actionLabel?: string;
   autoFocus?: boolean;
   id: string;
+  /** Another search to run in place of the catalogue (curation v2 searches MusicBrainz). */
+  search?: (query: string) => Promise<ActionResult<SearchHit[]>>;
+  delayMs?: number;
 }) {
   const [query, setQuery] = React.useState("");
   const [hits, setHits] = React.useState<SearchHit[]>([]);
@@ -59,7 +65,7 @@ export function CatalogSearch({
     if (q.length < 2) return;
     const mine = seq.current;
     const timer = setTimeout(async () => {
-      const res = await searchCatalogAction(q, typesKey.split(",") as Kind[]);
+      const res = search ? await search(q) : await searchCatalogAction(q, typesKey.split(",") as Kind[]);
       if (mine !== seq.current) return;
       setBusy(false);
       if (res.ok) {
@@ -69,9 +75,9 @@ export function CatalogSearch({
         setHits([]);
         setError(res.error);
       }
-    }, 320);
+    }, delayMs);
     return () => clearTimeout(timer);
-  }, [query, typesKey]);
+  }, [query, typesKey, search, delayMs]);
 
   const resultsId = `${id}-results`;
   return (
