@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "@/server/db";
-import { allowanceFor, LimitError, recordUsage, releaseAllowance, reserveAllowance, usageInLastDay, usageLimits, withAllowance } from "@/server/allowances";
+import { allowanceFor, LimitError, OWNER_MAX_DURATION_MINUTES, recordUsage, releaseAllowance, reserveAllowance, usageInLastDay, usageLimits, withAllowance } from "@/server/allowances";
 import { getUsageLimitSettings, resetUsageLimitOverrides, setUsageLimitOverrides } from "@/server/settings";
 import { DEFAULT_LIMITS, type Audience, type UsageLimits } from "@/lib/limits";
 import { createUser, truncateAll } from "./helpers";
@@ -39,6 +39,17 @@ describe("who gets which limits", () => {
   it("the owner is unlimited as the administrator", async () => {
     const owner = await createUser({ role: "owner" });
     expect(await allowanceFor(owner)).toMatchObject({ audience: "member", unlimited: true });
+  });
+
+  it("the owner keeps every version and the longest length, even when member limits are lowered", async () => {
+    await setUsageLimitOverrides(limitsWith((l) => {
+      l.member.versionsKept = 5;
+      l.member.maxDurationMinutes = 30;
+      l.member.automationFrequency = "weekly";
+    }), null);
+    const owner = await createUser({ role: "owner" });
+    expect((await allowanceFor(owner)).limits).toMatchObject({ versionsKept: 0, maxDurationMinutes: OWNER_MAX_DURATION_MINUTES, automationFrequency: "daily" });
+    expect((await allowanceFor(await createUser())).limits).toMatchObject({ versionsKept: 5, maxDurationMinutes: 30 });
   });
 });
 

@@ -4,6 +4,9 @@
 -- 1. Carry any owner overrides of the old plan limits over to the new usage limits: the old
 --    "free" limits become the "member" limits, the guest limits stay. The old Pro limits and
 --    the advancedCuration switch have no successor. Runs only when no usage_limits row exists.
+--    Overrides are stored as differences from defaults, and the member defaults are higher than
+--    the old free ones, so a carried-over value can sit below the new default: the owner should
+--    review Settings -> Usage limits after this runs. (Production held no plan_limits row.)
 INSERT INTO "app_settings" ("key", "value", "updated_at", "updated_by")
 SELECT 'usage_limits',
        jsonb_strip_nulls(jsonb_build_object('guest', "value"->'guest', 'member', "value"->'free') #- '{member,advancedCuration}' #- '{guest,advancedCuration}'),

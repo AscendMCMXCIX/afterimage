@@ -21,6 +21,9 @@ export interface Allowance {
 
 export class LimitError extends Error {}
 
+/** The longest playlist the owner may make: the top of the range the owner can set for members. */
+export const OWNER_MAX_DURATION_MINUTES = 600;
+
 /** The saved-playlist limit, in one wording wherever it is checked. */
 export function savedPlaylistLimitError(max: number): LimitError {
   return new LimitError(`You can keep up to ${max} playlists. Delete one to save another.`);
@@ -34,7 +37,10 @@ export async function usageLimits(): Promise<Record<Audience, UsageLimits>> {
 export async function allowanceFor(user: SessionUser | null): Promise<Allowance> {
   const limits = await usageLimits();
   if (!user) return { audience: "guest", limits: limits.guest, unlimited: false };
-  return { audience: "member", limits: limits.member, unlimited: user.role === "owner" };
+  if (user.role !== "owner") return { audience: "member", limits: limits.member, unlimited: false };
+  // The owner is not limited: counts are skipped (unlimited), every version is kept (0 keeps all)
+  // and playlists can be as long as the server allows, whatever the member limits say.
+  return { audience: "member", limits: { ...limits.member, automationFrequency: "daily", versionsKept: 0, maxDurationMinutes: OWNER_MAX_DURATION_MINUTES }, unlimited: true };
 }
 
 type UsageKind = (typeof schema.usageEvents.$inferInsert)["kind"];

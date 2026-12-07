@@ -25,7 +25,7 @@ Owner dashboard → Settings → Usage limits. The owner can change any number f
 
 ## How limits are applied (`src/server/allowances.ts`)
 
-1. The owner (administrator) always has unrestricted access.
+1. The owner (administrator) always has unrestricted access: no daily counts, every playlist version kept and the longest playlist length (600 minutes), whatever the member limits say.
 2. Otherwise a signed-in user gets the member limits, and anyone else the guest limits.
 
 `allowanceFor(user)` returns an `Allowance` (`audience`, `limits`, `unlimited`). All limits are enforced on the server, in server actions; the interface only reflects them. An action over a limit fails with a `LimitError` whose message says which limit was reached.
@@ -36,7 +36,7 @@ Daily limits are reserved atomically: `reserveAllowance` takes a lock per subjec
 
 Nothing is deleted. A user over a new limit keeps what they have but can't add more (for example, another saved playlist once they are at the limit).
 
-Automations are checked against the current limits before every scheduled run, not only when saved (`src/server/automation-policy.ts`): a schedule faster than the limit allows, or an automation beyond the allowed count (the earliest-created keep running), is paused with the reason shown on the playlist. Resuming requires a schedule that fits.
+Automations are checked against the current limits before every scheduled run, not only when saved (`src/server/automation-policy.ts`): a schedule faster than the limit allows, or an automation beyond the allowed count (the most recently turned on or resumed keep running), is paused with the reason shown on the playlist. Resuming requires a schedule that fits.
 
 ## History
 

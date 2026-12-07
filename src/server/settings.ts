@@ -89,7 +89,7 @@ export const LIMIT_RANGES: Record<Exclude<keyof UsageLimits, "automationFrequenc
   importsPerDay: { min: 0, max: 10_000, label: "Imports a day" },
   savedPlaylists: { min: 0, max: 10_000, label: "Saved playlists" },
   managedPlaylists: { min: 0, max: 1_000, label: "Automated playlists" },
-  versionsKept: { min: 0, max: 1_000, label: "Versions kept" },
+  versionsKept: { min: 0, max: 1_000, label: "Versions kept (0 keeps all)" },
   maxDurationMinutes: { min: 10, max: 600, label: "Longest playlist (minutes)" },
 };
 
