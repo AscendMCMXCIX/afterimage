@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PlaylistLink } from "@/components/playlist/playlist-link";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { requirePageUser } from "@/server/auth/guards";
 import { db, schema } from "@/server/db";
@@ -10,7 +9,7 @@ import { recordAppError } from "@/server/audit";
 import { plural } from "@/lib/format";
 import { Artwork, EmptyState, Notice, PageHeader } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
-import { ImportButton } from "@/components/playlist/import-button";
+import { ImportButton, ImportQueueSummary } from "@/components/playlist/import-button";
 
 export const metadata: Metadata = { title: "Import" };
 
@@ -57,11 +56,14 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-6">
-          <ul className="panel divide-y divide-border p-0" data-testid="import-list">
-            {editable.map((p) => (
-              <Row key={p.id} p={p} existing={byRemote.get(p.id) ?? null} />
-            ))}
-          </ul>
+          <div className="flex flex-col gap-2">
+            <ImportQueueSummary />
+            <ul className="panel divide-y divide-border p-0" data-testid="import-list">
+              {editable.map((p) => (
+                <Row key={p.id} p={p} existing={byRemote.get(p.id) ?? null} />
+              ))}
+            </ul>
+          </div>
           {others.length ? (
             <section aria-labelledby="others">
               <h2 id="others" className="label-text mb-1">
@@ -116,13 +118,7 @@ function Row({ p, existing }: { p: PlaylistInfo; existing: string | null }) {
         <p className="truncate text-sm font-medium text-fg">{p.name}</p>
         <p className="truncate text-xs text-fg-subtle">{plural(p.trackCount, "track")}</p>
       </div>
-      {existing ? (
-        <PlaylistLink id={existing} name={p.name} summary={plural(p.trackCount, "track")} variant="plain" className={buttonClass("ghost", "sm")}>
-          Open
-        </PlaylistLink>
-      ) : (
-        <ImportButton providerPlaylistId={p.id} name={p.name} disabled={p.trackCount === 0} />
-      )}
+      <ImportButton providerPlaylistId={p.id} name={p.name} summary={plural(p.trackCount, "track")} disabled={p.trackCount === 0} existingId={existing} />
     </li>
   );
 }

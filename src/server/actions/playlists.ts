@@ -200,8 +200,21 @@ async function importOnce(user: Awaited<ReturnType<typeof member>>, providerPlay
     }
     throw e;
   }
-  revalidatePath("/playlists");
+  // No revalidatePath here: in a server action it makes Next.js re-render the page the action was
+  // sent from (the Import page, which reads the Spotify list again) with every import. The
+  // library pages are dynamic, so nothing is cached on the server for them; the Import page's
+  // queue calls libraryChangedAction once after a run of imports, which clears the browser's
+  // copies (back/forward) for the lot (src/lib/import-queue.ts).
   return { id: p.id, existing: false };
+}
+
+/** Once after a run of imports from the Import page: the library and the pages kept for back/forward show the new playlists. */
+export async function libraryChangedAction(): Promise<ActionResult<null>> {
+  return run("action.libraryChanged", async () => {
+    await member();
+    revalidatePath("/playlists");
+    return null;
+  });
 }
 
 export interface Proposal {
