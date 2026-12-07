@@ -6,7 +6,10 @@
   so the list is not twenty near-identical tracks, with at most `maxPerArtist` per artist.
 */
 
-import { genrePairSimilarity } from "@/engine/genres";
+import { GENRES, genrePairSimilarity } from "@/engine/genres";
+
+/** A ruled-out style counts once it carries this share of a recording's genre tags (one stray vote doesn't). */
+const AVOID_MIN_WEIGHT = 0.15;
 import type { IntentProfile } from "../types";
 import { knownGenres, type Scored } from "./score";
 
@@ -18,7 +21,9 @@ export interface Rejection {
 export function applyConstraints(scored: Scored[], intent: IntentProfile): { kept: Scored[]; rejected: Rejection[] } {
   const exRec = new Set(intent.excludedRecordings);
   const exArtist = new Set(intent.excludedArtists.map((a) => a.mbid));
+  // "No k-pop" also rules out its named sub-styles ("k-pop girl group").
   const avoid = new Set(Object.keys(intent.avoidGenres));
+  for (const g of GENRES) if ([...avoid].some((a) => g.id.startsWith(`${a} `))) avoid.add(g.id);
   const kept: Scored[] = [];
   const rejected: Rejection[] = [];
   for (const s of scored) {
@@ -26,7 +31,7 @@ export function applyConstraints(scored: Scored[], intent: IntentProfile): { kep
     const reject = (reason: Rejection["reason"]) => rejected.push({ mbid: r.mbid, reason });
     if (exRec.has(r.mbid)) reject("excluded-recording");
     else if (r.artists.some((a) => exArtist.has(a.mbid))) reject("excluded-artist");
-    else if (knownGenres(s.candidate).some((t) => t.weight >= 0.3 && [...avoid].some((g) => genrePairSimilarity(t.id, g) === 1))) reject("avoided-genre");
+    else if (knownGenres(s.candidate).some((t) => t.weight >= AVOID_MIN_WEIGHT && avoid.has(t.id))) reject("avoided-genre");
     else if (intent.years.hard && (intent.years.from !== null || intent.years.to !== null) && r.year === null) reject("unknown-year");
     else if (intent.years.hard && r.year !== null && ((intent.years.from !== null && r.year < intent.years.from) || (intent.years.to !== null && r.year > intent.years.to))) reject("outside-years");
     else if (intent.vocals.value === "instrumental" && intent.vocals.origin !== "ai" && s.candidate.features.vocal.status === "verified" && (s.candidate.features.vocal.value ?? 0) >= 0.5) reject("vocals");
@@ -96,6 +101,9 @@ export function selectDiverse(pool: Scored[], intent: IntentProfile, opts: Selec
       }
     }
     if (bestIdx < 0) break;
+    // Stop when one more track would land farther past the target than stopping short of it.
+    const len = remaining[bestIdx]!.candidate.recording.lengthMs ?? assumed;
+    if (picked.length && total + len - opts.targetMs > opts.targetMs - total) break;
     take(remaining.splice(bestIdx, 1)[0]!);
   }
   return { picked, assumedLengths };

@@ -47,15 +47,15 @@ export const CONTEXT_RULES: ContextRule[] = [
 ];
 
 export const JOURNEY_PHRASES: { journey: EnergyJourney; phrases: string[] }[] = [
-  { journey: "build", phrases: ["build up", "building up", "builds up", "that builds", "ramp up", "ramping up", "crescendo", "warm up", "start slow", "slow start", "get faster", "gradually more"] },
+  { journey: "build", phrases: ["start calm and build", "start quiet", "build up", "build to", "builds to", "building up", "builds up", "that builds", "ramp up", "ramping up", "crescendo", "warm up", "start slow", "slow start", "get faster", "gradually more"] },
   { journey: "wind-down", phrases: ["wind down", "winds down", "winding down", "that winds down", "cool down", "cooldown", "come down", "comedown", "end calm", "end slow", "fade out", "drift off"] },
   { journey: "peak", phrases: ["peak in the middle", "peak", "climax"] },
   { journey: "wave", phrases: ["ups and downs", "rollercoaster", "roller coaster", "waves", "back and forth"] },
   { journey: "steady", phrases: ["steady", "consistent", "same energy", "no surprises"] },
 ];
 
-export const INSTRUMENTAL_PHRASES = ["instrumental", "instrumentals", "no vocals", "no vocal", "without vocals", "no lyrics", "without lyrics", "no singing", "wordless"];
-export const VOCAL_PHRASES = ["vocals", "vocal", "singalong", "sing-along", "sing along", "karaoke", "lyrics", "singing"];
+export const INSTRUMENTAL_PHRASES = ["instrumental", "instrumentals", "beats", "beat tape", "no vocals", "no vocal", "without vocals", "no lyrics", "without lyrics", "no singing", "wordless"];
+export const VOCAL_PHRASES = ["vocals", "vocal", "singalong", "singalongs", "sing-along", "sing-alongs", "sing along", "sing alongs", "karaoke", "lyrics", "singing"];
 
 export const CLEAN_PHRASES = ["clean", "no explicit", "not explicit", "family friendly", "family-friendly", "kid friendly", "kids", "radio edit", "work safe", "sfw"];
 

@@ -1,6 +1,6 @@
 {
  "label": "comparison",
- "createdAt": "2026-12-07T10:18:13.081Z",
+ "createdAt": "2026-12-07T10:29:44.128Z",
  "seeds": 3,
  "cases": 63,
  "lanes": [
@@ -57,33 +57,33 @@
    "seedsIdenticalRate": 0.0476,
    "callsTotal": 28.9101,
    "callsMax": 60.3333,
-   "cpuMs": 6.8413
+   "cpuMs": 8.4664
   },
   "v2-demo": {
    "cases": 63,
    "failedCases": 0,
    "emptyCases": 3,
-   "composite": 0.8942,
-   "tracks": 15.1111,
-   "durationError": 0.0849,
-   "casesDurationErrorOver10pct": 5,
+   "composite": 0.8951,
+   "tracks": 14.746,
+   "durationError": 0.0693,
+   "casesDurationErrorOver10pct": 4,
    "duplicateRate": 0,
    "dupIsrcTotal": 0,
    "altVersionsTotal": 0,
-   "uniqueArtistRatio": 0.7366,
-   "maxPerArtist": 1.7143,
-   "maxPerArtistAnyCredit": 1.7143,
-   "maxPerAlbum": 1.4762,
-   "artistEntropy": 0.8454,
-   "genreFit": 0.9289,
-   "genreFitInCatalogue": 0.9458,
+   "uniqueArtistRatio": 0.8652,
+   "maxPerArtist": 1.254,
+   "maxPerArtistAnyCredit": 1.254,
+   "maxPerAlbum": 1.1429,
+   "artistEntropy": 0.9102,
+   "genreFit": 0.9101,
+   "genreFitInCatalogue": 0.9249,
    "genreFitNotInCatalogue": 0.78,
-   "genreFit07": 0.9623,
-   "familyShare": 0.942,
-   "intentFit": 0.8872,
+   "genreFit07": 0.9588,
+   "familyShare": 0.9099,
+   "intentFit": 0.8499,
    "casesWithoutIntentGenres": 17,
    "noGenreShare": 0,
-   "genreMixL1": 0.801,
+   "genreMixL1": 1.0199,
    "avoidGenreShare": 0,
    "hardViolationShare": 0.0009,
    "casesWithHardViolations": 1,
@@ -91,22 +91,22 @@
    "casesExplicitViolations": 0,
    "casesYearViolations": 0,
    "casesCapViolations": 0,
-   "vocalsViolationShare": 0.1016,
-   "energyInBandShare": 0.808,
-   "energyBandHitRate": 0.8276,
-   "arcCorrelation": 0.4263,
+   "vocalsViolationShare": 0.1144,
+   "energyInBandShare": 0.7904,
+   "energyBandHitRate": 0.8621,
+   "arcCorrelation": 0.8227,
    "eraShare": 1,
    "deepCutShare": 0.9063,
-   "meanPopularity": 75.2706,
-   "adjacentSameArtist": 0.0476,
-   "nearSameArtist": 0.0317,
-   "avgTransition": 0.0412,
-   "flowGain": 0.3315,
+   "meanPopularity": 77.266,
+   "adjacentSameArtist": 0,
+   "nearSameArtist": 0,
+   "avgTransition": 0.0834,
+   "flowGain": 0.4387,
    "seedVariety": 1,
    "seedsIdenticalRate": 1,
-   "callsTotal": 2.5873,
-   "callsMax": 5,
-   "cpuMs": 4.6157
+   "callsTotal": 4.7778,
+   "callsMax": 7,
+   "cpuMs": 10.0919
   },
   "v1-spotify-like": {
    "cases": 63,
@@ -155,56 +155,56 @@
    "seedsIdenticalRate": 0.0635,
    "callsTotal": 29.3492,
    "callsMax": 60.6667,
-   "cpuMs": 7.9296
+   "cpuMs": 8.2108
   },
   "v2-sparse-tags": {
    "cases": 63,
    "failedCases": 0,
    "emptyCases": 3,
-   "composite": 0.8318,
-   "tracks": 12.3016,
-   "durationError": 0.2266,
-   "casesDurationErrorOver10pct": 34,
+   "composite": 0.8708,
+   "tracks": 13.7302,
+   "durationError": 0.1168,
+   "casesDurationErrorOver10pct": 11,
    "duplicateRate": 0,
    "dupIsrcTotal": 0,
    "altVersionsTotal": 0,
-   "uniqueArtistRatio": 0.5965,
-   "maxPerArtist": 1.8095,
-   "maxPerArtistAnyCredit": 1.8095,
-   "maxPerAlbum": 1.6667,
-   "artistEntropy": 0.7511,
-   "genreFit": 0.9256,
-   "genreFitInCatalogue": 0.9421,
+   "uniqueArtistRatio": 0.8112,
+   "maxPerArtist": 1.4444,
+   "maxPerArtistAnyCredit": 1.4444,
+   "maxPerAlbum": 1.3175,
+   "artistEntropy": 0.8745,
+   "genreFit": 0.8815,
+   "genreFitInCatalogue": 0.893,
    "genreFitNotInCatalogue": 0.78,
-   "genreFit07": 0.9563,
-   "familyShare": 0.9301,
-   "intentFit": 0.8855,
+   "genreFit07": 0.9446,
+   "familyShare": 0.8698,
+   "intentFit": 0.818,
    "casesWithoutIntentGenres": 17,
-   "noGenreShare": 0.0677,
-   "genreMixL1": 0.8497,
+   "noGenreShare": 0.071,
+   "genreMixL1": 1.2115,
    "avoidGenreShare": 0,
-   "hardViolationShare": 0.0026,
+   "hardViolationShare": 0.001,
    "casesWithHardViolations": 1,
    "casesExcludedArtistPresent": 1,
    "casesExplicitViolations": 0,
    "casesYearViolations": 0,
    "casesCapViolations": 0,
-   "vocalsViolationShare": 0.1008,
-   "energyInBandShare": 0.7955,
-   "energyBandHitRate": 0.8276,
-   "arcCorrelation": 0.4327,
+   "vocalsViolationShare": 0.0885,
+   "energyInBandShare": 0.7566,
+   "energyBandHitRate": 0.7931,
+   "arcCorrelation": 0.8667,
    "eraShare": 1,
    "deepCutShare": 1,
-   "meanPopularity": 62.2496,
-   "adjacentSameArtist": 0.1587,
-   "nearSameArtist": 0.0952,
-   "avgTransition": 0.0625,
-   "flowGain": 0.1713,
+   "meanPopularity": 66.6871,
+   "adjacentSameArtist": 0.0635,
+   "nearSameArtist": 0.0159,
+   "avgTransition": 0.1185,
+   "flowGain": 0.4101,
    "seedVariety": 1,
    "seedsIdenticalRate": 1,
-   "callsTotal": 2.619,
-   "callsMax": 5,
-   "cpuMs": 3.2296
+   "callsTotal": 5.3492,
+   "callsMax": 7,
+   "cpuMs": 9.8554
   }
  },
  "byCategory": {
@@ -263,53 +263,53 @@
   "v2-demo": {
    "constraint": {
     "n": 11,
-    "composite": 0.9461,
-    "labelFit": 0.9713,
-    "durationError": 0.0419,
+    "composite": 0.948,
+    "labelFit": 0.9456,
+    "durationError": 0.0269,
     "hardViolationShare": 0,
     "vocalsViolationShare": 1,
-    "energyInBandShare": 0.5,
-    "uniqueArtistRatio": 0.7531
+    "energyInBandShare": 0.4688,
+    "uniqueArtistRatio": 0.8721
    },
    "context": {
     "n": 10,
-    "composite": 0.934,
-    "labelFit": 0.7268,
-    "durationError": 0.0344,
+    "composite": 0.9115,
+    "labelFit": 0.6268,
+    "durationError": 0.0176,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0.8938,
-    "uniqueArtistRatio": 0.849
+    "vocalsViolationShare": 0.0469,
+    "energyInBandShare": 0.8219,
+    "uniqueArtistRatio": 0.9765
    },
    "genre": {
     "n": 21,
-    "composite": 0.8516,
-    "labelFit": 0.9463,
-    "durationError": 0.1386,
+    "composite": 0.8586,
+    "labelFit": 0.9295,
+    "durationError": 0.1191,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
-    "energyInBandShare": 0.8182,
-    "uniqueArtistRatio": 0.6664
+    "energyInBandShare": 0.8021,
+    "uniqueArtistRatio": 0.7506
    },
    "language": {
     "n": 18,
-    "composite": 0.8899,
-    "labelFit": 0.9253,
-    "durationError": 0.0856,
+    "composite": 0.887,
+    "labelFit": 0.8726,
+    "durationError": 0.074,
     "hardViolationShare": 0.0033,
-    "vocalsViolationShare": 0.1619,
-    "energyInBandShare": 0.6992,
-    "uniqueArtistRatio": 0.7265
+    "vocalsViolationShare": 0.1735,
+    "energyInBandShare": 0.815,
+    "uniqueArtistRatio": 0.9141
    },
    "reference": {
     "n": 3,
-    "composite": 0.8952,
-    "labelFit": 0.7126,
-    "durationError": 0.031,
+    "composite": 0.9502,
+    "labelFit": 0.8875,
+    "durationError": 0.0194,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.8541
+    "energyInBandShare": 0.8667,
+    "uniqueArtistRatio": 0.9778
    }
   },
   "v1-spotify-like": {
@@ -367,53 +367,53 @@
   "v2-sparse-tags": {
    "constraint": {
     "n": 11,
-    "composite": 0.876,
-    "labelFit": 0.9702,
-    "durationError": 0.1705,
+    "composite": 0.9173,
+    "labelFit": 0.9095,
+    "durationError": 0.0652,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 1,
-    "energyInBandShare": 0.5,
-    "uniqueArtistRatio": 0.667
+    "vocalsViolationShare": 0.4667,
+    "energyInBandShare": 0.4375,
+    "uniqueArtistRatio": 0.8347
    },
    "context": {
     "n": 10,
-    "composite": 0.8706,
-    "labelFit": 0.5904,
-    "durationError": 0.13,
+    "composite": 0.8992,
+    "labelFit": 0.6132,
+    "durationError": 0.0212,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0.8462,
-    "uniqueArtistRatio": 0.6549
+    "vocalsViolationShare": 0.05,
+    "energyInBandShare": 0.8077,
+    "uniqueArtistRatio": 1
    },
    "genre": {
     "n": 21,
-    "composite": 0.8031,
-    "labelFit": 0.942,
-    "durationError": 0.3,
+    "composite": 0.8242,
+    "labelFit": 0.9083,
+    "durationError": 0.2273,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
-    "energyInBandShare": 0.8182,
-    "uniqueArtistRatio": 0.5283
+    "energyInBandShare": 0.7816,
+    "uniqueArtistRatio": 0.6637
    },
    "language": {
     "n": 18,
-    "composite": 0.814,
-    "labelFit": 0.9208,
-    "durationError": 0.243,
-    "hardViolationShare": 0.0093,
-    "vocalsViolationShare": 0.1597,
-    "energyInBandShare": 0.7216,
-    "uniqueArtistRatio": 0.563
+    "composite": 0.8713,
+    "labelFit": 0.8412,
+    "durationError": 0.0897,
+    "hardViolationShare": 0.0035,
+    "vocalsViolationShare": 0.1702,
+    "energyInBandShare": 0.7958,
+    "uniqueArtistRatio": 0.8361
    },
    "reference": {
     "n": 3,
-    "composite": 0.8479,
-    "labelFit": 0.7164,
-    "durationError": 0.1423,
+    "composite": 0.93,
+    "labelFit": 0.8605,
+    "durationError": 0.0142,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.8228
+    "energyInBandShare": 0.4118,
+    "uniqueArtistRatio": 0.9804
    }
   }
  },
@@ -523,89 +523,89 @@
   "v2-demo": {
    "dinner": {
     "n": 1,
-    "composite": 0.9685,
-    "labelFit": 1,
-    "durationError": 0.0525,
+    "composite": 0.8287,
+    "labelFit": 0.6,
+    "durationError": 0.03,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.7857
+    "energyInBandShare": 0.6667,
+    "uniqueArtistRatio": 1
    },
    "evening": {
     "n": 1,
-    "composite": 0.9665,
+    "composite": 0.9842,
     "labelFit": null,
-    "durationError": 0.0558,
+    "durationError": 0.0264,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
-    "uniqueArtistRatio": 0.75
+    "uniqueArtistRatio": 1
    },
    "focus": {
     "n": 3,
-    "composite": 0.9069,
-    "labelFit": 0.877,
-    "durationError": 0.0353,
+    "composite": 0.925,
+    "labelFit": 0.8635,
+    "durationError": 0.025,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0.6667,
-    "uniqueArtistRatio": 0.8667
+    "vocalsViolationShare": 0.0476,
+    "energyInBandShare": 0.8571,
+    "uniqueArtistRatio": 1
    },
    "heartbreak": {
     "n": 1,
-    "composite": 0.9453,
+    "composite": 0.9251,
     "labelFit": null,
-    "durationError": 0.0494,
+    "durationError": 0.0103,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0.9375,
-    "uniqueArtistRatio": 0.75
+    "vocalsViolationShare": 0.1875,
+    "energyInBandShare": 0.875,
+    "uniqueArtistRatio": 1
    },
    "morning": {
     "n": 2,
-    "composite": 0.9864,
-    "labelFit": 0.9313,
-    "durationError": 0.0056,
+    "composite": 0.9662,
+    "labelFit": 0.8706,
+    "durationError": 0.0093,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.8438
+    "energyInBandShare": 0.9118,
+    "uniqueArtistRatio": 1
    },
    "party": {
     "n": 1,
-    "composite": 0.9975,
+    "composite": 0.8885,
     "labelFit": null,
-    "durationError": 0.0042,
+    "durationError": 0.0081,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.75
+    "energyInBandShare": 0.7333,
+    "uniqueArtistRatio": 1
    },
    "rainy day": {
     "n": 2,
-    "composite": 0.8934,
-    "labelFit": 0.4118,
-    "durationError": 0.0293,
+    "composite": 0.9621,
+    "labelFit": 0.95,
+    "durationError": 0.0211,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.6765
+    "energyInBandShare": 0.9056,
+    "uniqueArtistRatio": 1
    },
    "road trip": {
     "n": 1,
-    "composite": 0.5998,
+    "composite": 0.6,
     "labelFit": 0,
-    "durationError": 0.0003,
+    "durationError": 0,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": 0,
-    "uniqueArtistRatio": 0.8235
+    "uniqueArtistRatio": 0.7647
    },
    "sleep": {
     "n": 2,
-    "composite": 0.9308,
+    "composite": 0.9368,
     "labelFit": 0.8286,
-    "durationError": 0.0296,
+    "durationError": 0.0196,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": 1,
@@ -613,13 +613,13 @@
    },
    "workout": {
     "n": 2,
-    "composite": 0.9584,
+    "composite": 0.9894,
     "labelFit": null,
-    "durationError": 0.0693,
+    "durationError": 0.0176,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.8667
+    "uniqueArtistRatio": 1
    }
   },
   "v1-spotify-like": {
@@ -727,103 +727,103 @@
   "v2-sparse-tags": {
    "dinner": {
     "n": 1,
-    "composite": 0.7673,
-    "labelFit": 0.4615,
-    "durationError": 0.0289,
+    "composite": 0.7961,
+    "labelFit": 0.5,
+    "durationError": 0.0183,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 0.4615,
+    "energyInBandShare": 0.5714,
     "uniqueArtistRatio": 1
    },
    "evening": {
     "n": 1,
-    "composite": 0.8512,
+    "composite": 0.9853,
     "labelFit": null,
-    "durationError": 0.2272,
+    "durationError": 0.0244,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
-    "uniqueArtistRatio": 0.5
+    "uniqueArtistRatio": 1
    },
    "focus": {
     "n": 3,
-    "composite": 0.8685,
-    "labelFit": 0.8527,
-    "durationError": 0.083,
+    "composite": 0.9229,
+    "labelFit": 0.8523,
+    "durationError": 0.0165,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0.6667,
-    "uniqueArtistRatio": 0.7381
+    "vocalsViolationShare": 0.0417,
+    "energyInBandShare": 0.8125,
+    "uniqueArtistRatio": 1
    },
    "heartbreak": {
     "n": 1,
-    "composite": 0.8375,
+    "composite": 0.8857,
     "labelFit": null,
-    "durationError": 0.3336,
+    "durationError": 0.0239,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.5
+    "vocalsViolationShare": 0.2,
+    "energyInBandShare": 0.8,
+    "uniqueArtistRatio": 1
    },
    "morning": {
     "n": 2,
-    "composite": 0.8899,
-    "labelFit": 0.94,
-    "durationError": 0.2422,
+    "composite": 0.9451,
+    "labelFit": 0.8382,
+    "durationError": 0.0314,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.55
+    "energyInBandShare": 0.8824,
+    "uniqueArtistRatio": 0.9118
    },
    "party": {
     "n": 1,
-    "composite": 0.8375,
+    "composite": 0.8488,
     "labelFit": null,
-    "durationError": 0.2947,
+    "durationError": 0.0139,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.5
+    "energyInBandShare": 0.6429,
+    "uniqueArtistRatio": 1
    },
    "rainy day": {
     "n": 2,
-    "composite": 0.7506,
-    "labelFit": 0.4091,
-    "durationError": 0.3918,
+    "composite": 0.9178,
+    "labelFit": 0.8529,
+    "durationError": 0.0096,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.5227
+    "energyInBandShare": 0.6434,
+    "uniqueArtistRatio": 0.9706
    },
    "road trip": {
     "n": 1,
-    "composite": 0.5687,
-    "labelFit": 0,
-    "durationError": 0.0453,
+    "composite": 0.6173,
+    "labelFit": 0.0625,
+    "durationError": 0.0336,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
-    "energyInBandShare": 0,
-    "uniqueArtistRatio": 0.6111
+    "energyInBandShare": 0.1875,
+    "uniqueArtistRatio": 1
    },
    "sleep": {
     "n": 2,
-    "composite": 0.9428,
-    "labelFit": 0.825,
-    "durationError": 0.0038,
+    "composite": 0.937,
+    "labelFit": 0.8202,
+    "durationError": 0.0151,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.8
+    "uniqueArtistRatio": 1
    },
    "workout": {
     "n": 2,
-    "composite": 0.976,
+    "composite": 0.9915,
     "labelFit": null,
-    "durationError": 0.04,
+    "durationError": 0.0142,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": 1,
-    "uniqueArtistRatio": 0.6905
+    "uniqueArtistRatio": 1
    }
   }
  },
@@ -860,7 +860,7 @@
    "precisionLenient": 0.9891,
    "recallLenient": 0.9291,
    "intentMassOnTarget": 0.8168,
-   "vocalsAccuracyLabelled": 0.3182,
+   "vocalsAccuracyLabelled": 0.4091,
    "vocalsLabelled": 22,
    "spuriousVocals": 0,
    "energyAccuracy": 0.5161,
@@ -871,7 +871,7 @@
    "recencyFalsePositives": 0,
    "recencyFalsePositiveIds": [],
    "softRecencyOnNoRecencyCases": "1/3",
-   "journeyCorrect": "2/3",
+   "journeyCorrect": "3/3",
    "negatedGenreIncluded": 0,
    "negatedGenreAvoided": 2,
    "negationCases": 2,
@@ -909,7 +909,7 @@
    "precisionLenient": 0.9891,
    "recallLenient": 0.9291,
    "intentMassOnTarget": 0.8168,
-   "vocalsAccuracyLabelled": 0.3182,
+   "vocalsAccuracyLabelled": 0.4091,
    "vocalsLabelled": 22,
    "spuriousVocals": 0,
    "energyAccuracy": 0.5161,
@@ -920,7 +920,7 @@
    "recencyFalsePositives": 0,
    "recencyFalsePositiveIds": [],
    "softRecencyOnNoRecencyCases": "1/3",
-   "journeyCorrect": "2/3",
+   "journeyCorrect": "3/3",
    "negatedGenreIncluded": 0,
    "negatedGenreAvoided": 2,
    "negationCases": 2,
@@ -1264,23 +1264,23 @@
   },
   "v2-demo": {
    "aggregate": {
-    "meanSwapShare": 0.1472,
-    "swapVsRequested": 0.92,
+    "meanSwapShare": 0.1396,
+    "swapVsRequested": 0.89,
     "recycledInCoolDown": 0,
     "orderPreserved": 1,
     "playlistsWithViolationsAtEnd": 0,
     "violationsAtEndTotal": 0,
     "maxViolationsDuringRunsTotal": 0,
-    "meanDurationErrorAtEnd": 0.1201
+    "meanDurationErrorAtEnd": 0.0121
    },
    "playlists": [
     {
      "id": "melodic-bass-artist",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.166,
-      "swapVsRequested": 0.9667,
-      "unchangedPasses": 0,
+      "meanSwapShare": 0.0529,
+      "swapVsRequested": 0.3,
+      "unchangedPasses": 7,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
       "labelFitDrift": 0,
@@ -1291,7 +1291,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0061,
+      "durationErrorAtEnd": 0.0053,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -1311,12 +1311,12 @@
      "id": "lofi-study",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1418,
+      "meanSwapShare": 0.1506,
       "swapVsRequested": 0.95,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": -0.0514,
+      "labelFitDrift": -0.0685,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -1324,7 +1324,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0519,
+      "durationErrorAtEnd": 0.0092,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -1344,12 +1344,12 @@
      "id": "2010s-indie-pop",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1077,
-      "swapVsRequested": 0.6833,
+      "meanSwapShare": 0.1611,
+      "swapVsRequested": 0.9667,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": -0.0694,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -1357,8 +1357,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.4244,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0044,
+      "meanCalls": 3.2
      },
      "perRunViolations": [
       0,
@@ -1377,12 +1377,12 @@
      "id": "exclude-artist-control",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1662,
-      "swapVsRequested": 0.9667,
+      "meanSwapShare": 0.1559,
+      "swapVsRequested": 1.0833,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": -0.034,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -1390,8 +1390,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0139,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0006,
+      "meanCalls": 5.6
      },
      "perRunViolations": [
       0,
@@ -1410,8 +1410,8 @@
      "id": "exclude-anchor-artist",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1769,
-      "swapVsRequested": 1.0333,
+      "meanSwapShare": 0.1603,
+      "swapVsRequested": 0.9833,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
@@ -1423,7 +1423,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0339,
+      "durationErrorAtEnd": 0.0283,
       "meanCalls": 3
      },
      "perRunViolations": [
@@ -1443,8 +1443,8 @@
      "id": "exclude-featured-artist",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1511,
-      "swapVsRequested": 1.05,
+      "meanSwapShare": 0.1357,
+      "swapVsRequested": 0.9,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
@@ -1456,7 +1456,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0619,
+      "durationErrorAtEnd": 0.0075,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -1476,12 +1476,12 @@
      "id": "explicit-avoid-hiphop",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1324,
-      "swapVsRequested": 0.9,
-      "unchangedPasses": 0,
+      "meanSwapShare": 0.129,
+      "swapVsRequested": 0.8667,
+      "unchangedPasses": 2,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": -0.0204,
+      "labelFitDrift": -0.0055,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -1489,7 +1489,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.1986,
+      "durationErrorAtEnd": 0.0178,
       "meanCalls": 3
      },
      "perRunViolations": [
@@ -1510,30 +1510,30 @@
      "matchFresh": false,
      "summary": {
       "meanSwapShare": 0.1521,
-      "swapVsRequested": 1.0667,
+      "swapVsRequested": 1.0333,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0.004,
+      "labelFitDrift": 0.0021,
       "violationsAtStart": 0,
       "violationsAtEnd": 5,
-      "maxViolationsDuringRuns": 7,
+      "maxViolationsDuringRuns": 6,
       "excludedArtistReturns": 0,
-      "explicitReturns": 7,
+      "explicitReturns": 6,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0361,
+      "durationErrorAtEnd": 0.0006,
       "meanCalls": 3
      },
      "perRunViolations": [
       5,
+      5,
+      5,
       6,
       5,
-      7,
-      6,
-      4,
       3,
-      5,
+      3,
+      4,
       5,
       5
      ]
@@ -1542,12 +1542,12 @@
      "id": "artist-cap-1",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1682,
-      "swapVsRequested": 1,
+      "meanSwapShare": 0.1568,
+      "swapVsRequested": 0.9,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0.0208,
+      "labelFitDrift": 0.0227,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -1555,8 +1555,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.05,
-      "meanCalls": 3
+      "durationErrorAtEnd": 0.0406,
+      "meanCalls": 7
      },
      "perRunViolations": [
       0,
@@ -1575,12 +1575,12 @@
      "id": "year-range-synthwave",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.0912,
-      "swapVsRequested": 0.65,
+      "meanSwapShare": 0.1204,
+      "swapVsRequested": 0.95,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": -0.0615,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -1588,8 +1588,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.3503,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0069,
+      "meanCalls": 6
      },
      "perRunViolations": [
       0,
@@ -1608,7 +1608,7 @@
      "id": "instrumental-control",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1701,
+      "meanSwapShare": 0.1729,
       "swapVsRequested": 1,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
@@ -1621,7 +1621,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0094,
+      "durationErrorAtEnd": 0.0006,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -1975,22 +1975,22 @@
   },
   "v2-sparse-tags": {
    "aggregate": {
-    "meanSwapShare": 0.1493,
-    "swapVsRequested": 0.9333,
+    "meanSwapShare": 0.1136,
+    "swapVsRequested": 0.8167,
     "recycledInCoolDown": 0,
     "orderPreserved": 1,
     "playlistsWithViolationsAtEnd": 0,
     "violationsAtEndTotal": 0,
     "maxViolationsDuringRunsTotal": 0,
-    "meanDurationErrorAtEnd": 0.2146
+    "meanDurationErrorAtEnd": 0.0214
    },
    "playlists": [
     {
      "id": "melodic-bass-artist",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.169,
-      "swapVsRequested": 1,
+      "meanSwapShare": 0.1454,
+      "swapVsRequested": 0.8333,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
@@ -2002,7 +2002,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0197,
+      "durationErrorAtEnd": 0.015,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -2022,12 +2022,12 @@
      "id": "lofi-study",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1434,
-      "swapVsRequested": 0.95,
+      "meanSwapShare": 0.1235,
+      "swapVsRequested": 0.9,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": -0.0247,
+      "labelFitDrift": 0.0241,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2035,7 +2035,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0028,
+      "durationErrorAtEnd": 0.0072,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -2055,12 +2055,12 @@
      "id": "2010s-indie-pop",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1005,
-      "swapVsRequested": 0.7,
+      "meanSwapShare": 0.1301,
+      "swapVsRequested": 1.0167,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": -0.0312,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2068,8 +2068,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.3986,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0128,
+      "meanCalls": 6
      },
      "perRunViolations": [
       0,
@@ -2088,12 +2088,12 @@
      "id": "exclude-artist-control",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1561,
-      "swapVsRequested": 0.85,
+      "meanSwapShare": 0.1301,
+      "swapVsRequested": 1.0167,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": -0.0156,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2101,8 +2101,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.5094,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0089,
+      "meanCalls": 6
      },
      "perRunViolations": [
       0,
@@ -2121,12 +2121,12 @@
      "id": "exclude-anchor-artist",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1752,
+      "meanSwapShare": 0.1254,
       "swapVsRequested": 1,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": 0.0156,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2134,8 +2134,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.055,
-      "meanCalls": 3
+      "durationErrorAtEnd": 0.0136,
+      "meanCalls": 6.6
      },
      "perRunViolations": [
       0,
@@ -2154,8 +2154,8 @@
      "id": "exclude-featured-artist",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.15,
-      "swapVsRequested": 1.05,
+      "meanSwapShare": 0.1538,
+      "swapVsRequested": 1,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
@@ -2167,7 +2167,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0619,
+      "durationErrorAtEnd": 0.0075,
       "meanCalls": 2
      },
      "perRunViolations": [
@@ -2187,12 +2187,12 @@
      "id": "explicit-avoid-hiphop",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1624,
-      "swapVsRequested": 1.1833,
-      "unchangedPasses": 0,
+      "meanSwapShare": 0.0921,
+      "swapVsRequested": 0.7,
+      "unchangedPasses": 5,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0.0244,
+      "labelFitDrift": 0.0217,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2200,7 +2200,7 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0839,
+      "durationErrorAtEnd": 0.0017,
       "meanCalls": 3
      },
      "perRunViolations": [
@@ -2220,45 +2220,45 @@
      "id": "explicit-avoid-hiphop",
      "matchFresh": false,
      "summary": {
-      "meanSwapShare": 0.1729,
-      "swapVsRequested": 1.2833,
-      "unchangedPasses": 0,
+      "meanSwapShare": 0.1397,
+      "swapVsRequested": 1,
+      "unchangedPasses": 2,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0.0276,
+      "labelFitDrift": 0.0267,
       "violationsAtStart": 0,
-      "violationsAtEnd": 11,
-      "maxViolationsDuringRuns": 11,
+      "violationsAtEnd": 9,
+      "maxViolationsDuringRuns": 9,
       "excludedArtistReturns": 0,
-      "explicitReturns": 11,
+      "explicitReturns": 9,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0503,
+      "durationErrorAtEnd": 0.0106,
       "meanCalls": 3
      },
      "perRunViolations": [
-      5,
+      4,
+      6,
+      6,
+      6,
       6,
       7,
-      8,
-      6,
-      8,
-      10,
       9,
-      11,
-      11
+      9,
+      9,
+      9
      ]
     },
     {
      "id": "artist-cap-1",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1681,
-      "swapVsRequested": 1,
-      "unchangedPasses": 0,
+      "meanSwapShare": 0.1077,
+      "swapVsRequested": 0.7,
+      "unchangedPasses": 3,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": -0.0208,
+      "labelFitDrift": -0.0192,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2266,8 +2266,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.0639,
-      "meanCalls": 3
+      "durationErrorAtEnd": 0.0394,
+      "meanCalls": 7
      },
      "perRunViolations": [
       0,
@@ -2286,9 +2286,9 @@
      "id": "year-range-synthwave",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1097,
-      "swapVsRequested": 0.7,
-      "unchangedPasses": 0,
+      "meanSwapShare": 0,
+      "swapVsRequested": 0,
+      "unchangedPasses": 10,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
       "labelFitDrift": 0,
@@ -2299,8 +2299,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.5578,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0972,
+      "meanCalls": 6
      },
      "perRunViolations": [
       0,
@@ -2319,12 +2319,12 @@
      "id": "instrumental-control",
      "matchFresh": true,
      "summary": {
-      "meanSwapShare": 0.1591,
-      "swapVsRequested": 0.9,
+      "meanSwapShare": 0.1275,
+      "swapVsRequested": 1,
       "unchangedPasses": 0,
       "recycledInCoolDown": 0,
       "orderPreserved": 1,
-      "labelFitDrift": 0,
+      "labelFitDrift": -0.0167,
       "violationsAtStart": 0,
       "violationsAtEnd": 0,
       "maxViolationsDuringRuns": 0,
@@ -2332,8 +2332,8 @@
       "explicitReturns": 0,
       "yearReturns": 0,
       "capReturns": 0,
-      "durationErrorAtEnd": 0.3925,
-      "meanCalls": 2
+      "durationErrorAtEnd": 0.0106,
+      "meanCalls": 6
      },
      "perRunViolations": [
       0,
@@ -2365,7 +2365,9 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Death metal, Blackgaze."
+    ]
    },
    {
     "id": "hyperpop",
@@ -2380,7 +2382,9 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Electropop, digicore, glitchcore."
+    ]
    },
    {
     "id": "90s-alt-rock",
@@ -2392,85 +2396,91 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
-   },
-   {
-    "id": "road-trip-singalong",
-    "composite": 0.5998,
-    "reasons": [
-     "only 0% in the expected family",
-     "0% in the mid energy band (mean 4.0)",
-     "vocals read as any, wanted vocal",
-     "energy read as high, wanted mid",
-     "no genre in the intent",
-     "unrecognised: \"singalongs\""
-    ],
-    "limitations": [],
     "notes": [
-     "Not recognised, so not used: \"singalongs\".",
-     "No style was named, so these fit the mood: Future bass, Kawaii future bass, Tech house, Disco house."
+     "Few tracks matched exactly, so neighbouring styles were added: Alternative, Indie rock, Grunge, Post-grunge, Rock."
     ]
    },
    {
-    "id": "dream-pop-track-rainy",
-    "composite": 0.8025,
+    "id": "road-trip-singalong",
+    "composite": 0.6,
     "reasons": [
-     "genre fit 0.41",
-     "only 6% in the expected family",
+     "only 0% in the expected family",
+     "0% in the mid energy band (mean 4.0)",
+     "energy read as high, wanted mid",
      "no genre in the intent"
     ],
     "limitations": [],
     "notes": [
-     "No style was named, so these fit the mood: Bedroom pop, Singer-songwriter, Indie folk, Trip hop."
-    ]
-   },
-   {
-    "id": "beats-without-rap",
-    "composite": 0.8289,
-    "reasons": [
-     "vocals read as any, wanted instrumental",
-     "no genre in the intent",
-     "unrecognised: \"beats\""
-    ],
-    "limitations": [],
-    "notes": [
-     "Not recognised, so not used: \"beats\".",
-     "No style was named, so these fit the mood: Chillstep, Downtempo, Lo-fi, Lo-fi hip hop."
+     "No style was named, so these fit the mood: Future bass, Kawaii future bass, Tech house, Disco house."
     ]
    },
    {
     "id": "instrumental-hip-hop",
-    "composite": 0.8368,
+    "composite": 0.8192,
     "reasons": [
      "100% break the instrumental preference"
     ],
     "limitations": [],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Rap, Trap, Boom bap, Conscious hip hop."
+    ]
+   },
+   {
+    "id": "dinner-party",
+    "composite": 0.8287,
+    "reasons": [
+     "no genre in the intent",
+     "unrecognised: \"background\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"background\".",
+     "No style was named, so these fit the mood: Organic house, Lo-fi house, Chillwave, Lo-fi.",
+     "Few tracks matched exactly, so neighbouring styles were added: Melodic house, Deep house, Downtempo, Synthwave, Dream pop, Vaporwave."
+    ]
    },
    {
     "id": "energy-1-house",
-    "composite": 0.8629,
-    "reasons": [
-     "0% in the low energy band (mean 3.1)"
-    ],
-    "limitations": [],
-    "notes": []
-   },
-   {
-    "id": "no-vocals",
-    "composite": 0.8632,
+    "composite": 0.8564,
     "reasons": [
      "0% in the low energy band (mean 3.2)"
     ],
     "limitations": [],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: House, Melodic house, Organic house, Lo-fi house."
+    ]
+   },
+   {
+    "id": "liquid-dnb-sunny",
+    "composite": 0.8696,
+    "reasons": [
+     "0% in the mid energy band (mean 4.4)",
+     "energy read as high, wanted mid",
+     "unrecognised: \"afternoon\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"afternoon\".",
+     "Few tracks matched exactly, so neighbouring styles were added: Drum and bass, Atmospheric drum and bass, Dancefloor drum and bass."
+    ]
    },
    {
     "id": "late-night-jazz",
-    "composite": 0.8703,
+    "composite": 0.8762,
     "reasons": [
-     "0% in the low energy band (mean 3.0)",
+     "0% in the low energy band (mean 3.1)",
      "energy read as mid, wanted low"
+    ],
+    "limitations": [],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Bebop, Cool jazz, Nu jazz, Jazz fusion, Vocal jazz."
+    ]
+   },
+   {
+    "id": "instrumental-control",
+    "composite": 0.8873,
+    "reasons": [
+     "100% break the instrumental preference"
     ],
     "limitations": [],
     "notes": []
@@ -2489,7 +2499,9 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Death metal, Blackgaze."
+    ]
    },
    {
     "id": "hyperpop",
@@ -2504,7 +2516,9 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Electropop, digicore, glitchcore."
+    ]
    },
    {
     "id": "90s-alt-rock",
@@ -2516,67 +2530,23 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Alternative, Indie rock, Grunge, Post-grunge, Rock."
+    ]
    },
    {
     "id": "road-trip-singalong",
-    "composite": 0.5687,
+    "composite": 0.6173,
     "reasons": [
-     "only 0% in the expected family",
-     "0% in the mid energy band (mean 4.0)",
-     "vocals read as any, wanted vocal",
+     "only 6% in the expected family",
+     "19% in the mid energy band (mean 3.9)",
      "energy read as high, wanted mid",
-     "no genre in the intent",
-     "unrecognised: \"singalongs\""
+     "no genre in the intent"
     ],
     "limitations": [],
     "notes": [
-     "Not recognised, so not used: \"singalongs\".",
-     "No style was named, so these fit the mood: Future bass, Kawaii future bass, Tech house, Disco house."
-    ]
-   },
-   {
-    "id": "dream-pop-track-rainy",
-    "composite": 0.6636,
-    "reasons": [
-     "length off by 36% (38.6 of 60 min)",
-     "genre fit 0.41",
-     "only 9% in the expected family",
-     "no genre in the intent"
-    ],
-    "limitations": [
-     "Not enough suitable tracks were found to fill the full length."
-    ],
-    "notes": [
-     "No style was named, so these fit the mood: Bedroom pop, Singer-songwriter, Indie folk, Trip hop."
-    ]
-   },
-   {
-    "id": "instrumental-hip-hop",
-    "composite": 0.6895,
-    "reasons": [
-     "length off by 39% (36.9 of 60 min)",
-     "100% break the instrumental preference"
-    ],
-    "limitations": [
-     "Not enough suitable tracks were found to fill the full length."
-    ],
-    "notes": []
-   },
-   {
-    "id": "liquid-dnb-sunny",
-    "composite": 0.7375,
-    "reasons": [
-     "length off by 38% (37.4 of 60 min)",
-     "0% in the mid energy band (mean 4.3)",
-     "energy read as high, wanted mid",
-     "unrecognised: \"afternoon\""
-    ],
-    "limitations": [
-     "Not enough suitable tracks were found to fill the full length."
-    ],
-    "notes": [
-     "Not recognised, so not used: \"afternoon\"."
+     "No style was named, so these fit the mood: Future bass, Kawaii future bass, Tech house, Disco house.",
+     "Few tracks matched exactly, so neighbouring styles were added: Melodic bass, Color bass, Electropop, Melodic dubstep, J-core, House."
     ]
    },
    {
@@ -2590,19 +2560,9 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
-   },
-   {
-    "id": "instrumental-control",
-    "composite": 0.7375,
-    "reasons": [
-     "length off by 27% (43.7 of 60 min)",
-     "100% break the instrumental preference"
-    ],
-    "limitations": [
-     "Not enough suitable tracks were found to fill the full length."
-    ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Bebop, Cool jazz, Nu jazz, Jazz fusion, Vocal jazz."
+    ]
    },
    {
     "id": "city-pop",
@@ -2615,7 +2575,67 @@
     "limitations": [
      "Not enough suitable tracks were found to fill the full length."
     ],
-    "notes": []
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: J-pop, Future funk, Funk."
+    ]
+   },
+   {
+    "id": "new-wave",
+    "composite": 0.7625,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 36% (38.3 of 60 min)"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Synth-pop, Post-punk."
+    ]
+   },
+   {
+    "id": "dinner-party",
+    "composite": 0.7961,
+    "reasons": [
+     "only 50% in the expected family",
+     "no genre in the intent",
+     "unrecognised: \"background\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"background\".",
+     "No style was named, so these fit the mood: Organic house, Lo-fi house, Chillwave, Lo-fi.",
+     "Few tracks matched exactly, so neighbouring styles were added: Melodic house, Deep house, Downtempo, Synthwave, Dream pop, Vaporwave."
+    ]
+   },
+   {
+    "id": "classical-piano",
+    "composite": 0.8117,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 41% (35.6 of 60 min)",
+     "vocals read as any, wanted instrumental",
+     "energy read as unset, wanted low",
+     "unrecognised: \"piano\""
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Not recognised, so not used: \"piano\".",
+     "Few tracks matched exactly, so neighbouring styles were added: Neoclassical, Baroque, Romantic-era classical, Film score."
+    ]
+   },
+   {
+    "id": "instrumental-hip-hop",
+    "composite": 0.8123,
+    "reasons": [
+     "100% break the instrumental preference"
+    ],
+    "limitations": [],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Rap, Trap, Boom bap, Conscious hip hop."
+    ]
    }
   ],
   "v1-demo": [
@@ -2876,9 +2896,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.962,
-    "tracks": 18,
-    "durationError": 0.0567,
+    "composite": 0.994,
+    "tracks": 17,
+    "durationError": 0.0008,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -2898,9 +2918,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.967,
-    "tracks": 18,
-    "durationError": 0.0483,
+    "composite": 0.994,
+    "tracks": 17,
+    "durationError": 0.0075,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -2933,9 +2953,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.955,
-    "tracks": 15,
-    "durationError": 0.0747,
+    "composite": 0.984,
+    "tracks": 13,
+    "durationError": 0.0272,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -2955,10 +2975,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.998,
+    "composite": 0.969,
     "tracks": 14,
-    "durationError": 0.0042,
-    "genreFit": 1,
+    "durationError": 0.0331,
+    "genreFit": 0.9643,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -2992,10 +3012,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.887,
-    "tracks": 14,
-    "durationError": 0.0217,
-    "genreFit": 1,
+    "composite": 0.87,
+    "tracks": 13,
+    "durationError": 0.0314,
+    "genreFit": 0.9615,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -3014,10 +3034,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.738,
-    "tracks": 8,
-    "durationError": 0.3775,
-    "genreFit": 1,
+    "composite": 0.854,
+    "tracks": 12,
+    "durationError": 0.0244,
+    "genreFit": 0.8958,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -3053,10 +3073,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.988,
+    "composite": 0.96,
     "tracks": 16,
-    "durationError": 0.0067,
-    "genreFit": 1,
+    "durationError": 0.0119,
+    "genreFit": 0.8906,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -3075,10 +3095,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.838,
-    "tracks": 8,
-    "durationError": 0.4931,
-    "genreFit": 1,
+    "composite": 0.961,
+    "tracks": 16,
+    "durationError": 0.0022,
+    "genreFit": 0.875,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -3289,10 +3309,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.888,
-    "tracks": 14,
-    "durationError": 0.0528,
-    "genreFit": 0.731,
+    "composite": 0.91,
+    "tracks": 13,
+    "durationError": 0.0186,
+    "genreFit": 0.7387,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -3311,10 +3331,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.857,
-    "tracks": 14,
-    "durationError": 0.0681,
-    "genreFit": 0.6581,
+    "composite": 0.896,
+    "tracks": 15,
+    "durationError": 0.0292,
+    "genreFit": 0.7131,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -3330,9 +3350,7 @@
     "energy": "low",
     "era": "none",
     "journey": "steady",
-    "unknown": [
-     "beats"
-    ]
+    "unknown": []
    }
   },
   {
@@ -3351,9 +3369,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.87,
+    "composite": 0.876,
     "tracks": 12,
-    "durationError": 0.0494,
+    "durationError": 0.0397,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3410,9 +3428,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.97,
-    "tracks": 15,
-    "durationError": 0.0503,
+    "composite": 0.996,
+    "tracks": 14,
+    "durationError": 0.0069,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3432,11 +3450,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.992,
-    "tracks": 15,
-    "durationError": 0.0056,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.971,
+    "tracks": 14,
+    "durationError": 0.0036,
+    "genreFit": 0.9107,
+    "familyShare": 0.6429,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": 1,
@@ -3528,14 +3546,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.976,
-    "tracks": 16,
-    "durationError": 0.0061,
-    "genreFit": 0.9313,
-    "familyShare": 1,
+    "composite": 0.935,
+    "tracks": 17,
+    "durationError": 0.0136,
+    "genreFit": 0.8706,
+    "familyShare": 0.7647,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.8235,
     "failed": false
    },
    "v1-spotify-like": {
@@ -3550,14 +3568,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.82,
-    "tracks": 10,
-    "durationError": 0.4267,
-    "genreFit": 0.94,
-    "familyShare": 1,
+    "composite": 0.92,
+    "tracks": 17,
+    "durationError": 0.0125,
+    "genreFit": 0.8382,
+    "familyShare": 0.6471,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.7647,
     "failed": false
    },
    "v2Intent": {
@@ -3589,9 +3607,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.95,
-    "tracks": 11,
-    "durationError": 0.0842,
+    "composite": 0.994,
+    "tracks": 10,
+    "durationError": 0.0094,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3611,10 +3629,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.904,
-    "tracks": 10,
-    "durationError": 0.1392,
-    "genreFit": 1,
+    "composite": 0.987,
+    "tracks": 11,
+    "durationError": 0.0069,
+    "genreFit": 0.9773,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -3648,9 +3666,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.926,
-    "tracks": 18,
-    "durationError": 0.0528,
+    "composite": 0.949,
+    "tracks": 17,
+    "durationError": 0.0186,
     "genreFit": 0.9,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3709,9 +3727,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.968,
+    "composite": 0.973,
     "tracks": 18,
-    "durationError": 0.0325,
+    "durationError": 0.0242,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3825,9 +3843,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.972,
-    "tracks": 17,
-    "durationError": 0.0442,
+    "composite": 0.994,
+    "tracks": 16,
+    "durationError": 0.0097,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3847,9 +3865,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.969,
-    "tracks": 17,
-    "durationError": 0.0492,
+    "composite": 0.997,
+    "tracks": 16,
+    "durationError": 0.0047,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -3882,11 +3900,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.973,
-    "tracks": 16,
-    "durationError": 0.0458,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.964,
+    "tracks": 17,
+    "durationError": 0.0228,
+    "genreFit": 0.9265,
+    "familyShare": 0.7059,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -3904,11 +3922,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.963,
-    "tracks": 16,
-    "durationError": 0.0408,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.973,
+    "tracks": 15,
+    "durationError": 0.02,
+    "genreFit": 0.95,
+    "familyShare": 0.8,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -3941,9 +3959,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.894,
+    "composite": 0.916,
     "tracks": 15,
-    "durationError": 0.1608,
+    "durationError": 0.1311,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -4000,11 +4018,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.962,
-    "tracks": 12,
-    "durationError": 0.0628,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.968,
+    "tracks": 11,
+    "durationError": 0.0308,
+    "genreFit": 0.9545,
+    "familyShare": 0.8182,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": 1,
@@ -4022,14 +4040,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.97,
-    "tracks": 10,
-    "durationError": 0.0292,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.943,
+    "tracks": 12,
+    "durationError": 0.0147,
+    "genreFit": 0.8958,
+    "familyShare": 0.5833,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.8333,
     "failed": false
    },
    "v2Intent": {
@@ -4059,10 +4077,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.954,
-    "tracks": 17,
-    "durationError": 0.0353,
-    "genreFit": 0.9176,
+    "composite": 0.957,
+    "tracks": 16,
+    "durationError": 0.0303,
+    "genreFit": 0.9188,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -4081,11 +4099,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.947,
-    "tracks": 17,
-    "durationError": 0.0281,
-    "genreFit": 0.9,
-    "familyShare": 1,
+    "composite": 0.937,
+    "tracks": 18,
+    "durationError": 0.0242,
+    "genreFit": 0.8375,
+    "familyShare": 0.7222,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": null,
@@ -4119,9 +4137,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.952,
-    "tracks": 15,
-    "durationError": 0.0794,
+    "composite": 0.983,
+    "tracks": 13,
+    "durationError": 0.0281,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -4141,9 +4159,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.959,
-    "tracks": 15,
-    "durationError": 0.0692,
+    "composite": 0.993,
+    "tracks": 14,
+    "durationError": 0.0117,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -4176,9 +4194,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.965,
-    "tracks": 15,
-    "durationError": 0.0592,
+    "composite": 0.996,
+    "tracks": 12,
+    "durationError": 0.0072,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -4198,9 +4216,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.994,
+    "composite": 0.99,
     "tracks": 14,
-    "durationError": 0.0108,
+    "durationError": 0.0167,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -4255,9 +4273,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.984,
+    "composite": 0.996,
     "tracks": 14,
-    "durationError": 0.0272,
+    "durationError": 0.0072,
     "genreFit": null,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -4317,10 +4335,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.962,
-    "tracks": 15,
-    "durationError": 0.0056,
-    "genreFit": 0.9,
+    "composite": 0.95,
+    "tracks": 13,
+    "durationError": 0.0283,
+    "genreFit": 0.8904,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -4354,14 +4372,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.998,
-    "tracks": 16,
-    "durationError": 0.0042,
+    "composite": 0.889,
+    "tracks": 15,
+    "durationError": 0.0081,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.7333,
     "failed": false
    },
    "v1-spotify-like": {
@@ -4376,14 +4394,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.838,
-    "tracks": 12,
-    "durationError": 0.2947,
+    "composite": 0.849,
+    "tracks": 14,
+    "durationError": 0.0139,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.6429,
     "failed": false
    },
    "v2Intent": {
@@ -4415,7 +4433,7 @@
    "v2-demo": {
     "composite": 0.6,
     "tracks": 17,
-    "durationError": 0.0003,
+    "durationError": 0,
     "genreFit": null,
     "familyShare": 0,
     "hardViolationShare": 0,
@@ -4435,25 +4453,23 @@
     "failed": true
    },
    "v2-sparse-tags": {
-    "composite": 0.569,
-    "tracks": 18,
-    "durationError": 0.0453,
+    "composite": 0.617,
+    "tracks": 16,
+    "durationError": 0.0336,
     "genreFit": null,
-    "familyShare": 0,
+    "familyShare": 0.0625,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
-    "energyInBandShare": 0,
+    "energyInBandShare": 0.1875,
     "failed": false
    },
    "v2Intent": {
     "genres": [],
-    "vocals": "any",
+    "vocals": "vocal",
     "energy": "high",
     "era": "none",
     "journey": "steady",
-    "unknown": [
-     "singalongs"
-    ]
+    "unknown": []
    }
   },
   {
@@ -4472,14 +4488,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.969,
-    "tracks": 14,
-    "durationError": 0.0525,
+    "composite": 0.829,
+    "tracks": 15,
+    "durationError": 0.03,
     "genreFit": null,
-    "familyShare": 1,
+    "familyShare": 0.6,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.6667,
     "failed": false
    },
    "v1-spotify-like": {
@@ -4494,14 +4510,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.767,
-    "tracks": 13,
-    "durationError": 0.0289,
+    "composite": 0.796,
+    "tracks": 14,
+    "durationError": 0.0183,
     "genreFit": null,
-    "familyShare": 0.4615,
+    "familyShare": 0.5,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 0.4615,
+    "energyInBandShare": 0.5714,
     "failed": false
    },
    "v2Intent": {
@@ -4531,14 +4547,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.984,
-    "tracks": 17,
-    "durationError": 0.0236,
+    "composite": 0.967,
+    "tracks": 18,
+    "durationError": 0.0178,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.9444,
     "failed": false
    },
    "v1-spotify-like": {
@@ -4553,14 +4569,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.838,
-    "tracks": 10,
-    "durationError": 0.4267,
+    "composite": 0.945,
+    "tracks": 16,
+    "durationError": 0.0083,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.875,
     "failed": false
    },
    "v2Intent": {
@@ -4588,14 +4604,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.945,
+    "composite": 0.925,
     "tracks": 16,
-    "durationError": 0.0494,
+    "durationError": 0.0103,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0.9375,
+    "vocalsViolationShare": 0.1875,
+    "energyInBandShare": 0.875,
     "failed": false
    },
    "v1-spotify-like": {
@@ -4610,14 +4626,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.838,
-    "tracks": 10,
-    "durationError": 0.3336,
+    "composite": 0.886,
+    "tracks": 15,
+    "durationError": 0.0239,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 1,
+    "vocalsViolationShare": 0.2,
+    "energyInBandShare": 0.8,
     "failed": false
    },
    "v2Intent": {
@@ -4667,9 +4683,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.96,
+    "composite": 0.97,
     "tracks": 15,
-    "durationError": 0.0578,
+    "durationError": 0.0503,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -4702,14 +4718,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.863,
-    "tracks": 15,
-    "durationError": 0.0031,
-    "genreFit": 0.9,
-    "familyShare": 1,
+    "composite": 0.895,
+    "tracks": 14,
+    "durationError": 0.0064,
+    "genreFit": 0.8518,
+    "familyShare": 0.8571,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0,
+    "vocalsViolationShare": 0.1429,
+    "energyInBandShare": 0.5714,
     "failed": false
    },
    "v1-spotify-like": {
@@ -4724,14 +4740,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.765,
-    "tracks": 12,
-    "durationError": 0.1536,
-    "genreFit": 0.9,
-    "familyShare": 1,
+    "composite": 0.877,
+    "tracks": 16,
+    "durationError": 0.0131,
+    "genreFit": 0.8438,
+    "familyShare": 0.875,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0,
-    "energyInBandShare": 0,
+    "vocalsViolationShare": 0.125,
+    "energyInBandShare": 0.4375,
     "failed": false
    },
    "v2Intent": {
@@ -4823,14 +4839,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.829,
-    "tracks": 15,
-    "durationError": 0.0981,
-    "genreFit": 0.6924,
-    "familyShare": 0.7333,
+    "composite": 0.888,
+    "tracks": 14,
+    "durationError": 0.0336,
+    "genreFit": 0.7164,
+    "familyShare": 0.8571,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0.1333,
-    "energyInBandShare": 0.9333,
+    "vocalsViolationShare": 0.0714,
+    "energyInBandShare": 1,
     "failed": false
    },
    "v1-spotify-like": {
@@ -4845,25 +4861,23 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.858,
-    "tracks": 17,
-    "durationError": 0.0239,
-    "genreFit": 0.6341,
-    "familyShare": 0.7059,
+    "composite": 0.887,
+    "tracks": 15,
+    "durationError": 0.0156,
+    "genreFit": 0.6767,
+    "familyShare": 0.8,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 0.1176,
-    "energyInBandShare": 0.9412,
+    "vocalsViolationShare": 0.0667,
+    "energyInBandShare": 1,
     "failed": false
    },
    "v2Intent": {
     "genres": [],
-    "vocals": "any",
+    "vocals": "instrumental",
     "energy": "low",
     "era": "none",
     "journey": "steady",
-    "unknown": [
-     "beats"
-    ]
+    "unknown": []
    }
   },
   {
@@ -4941,11 +4955,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.902,
-    "tracks": 15,
-    "durationError": 0.0392,
+    "composite": 0.914,
+    "tracks": 14,
+    "durationError": 0.0192,
     "genreFit": 0.75,
-    "familyShare": 0.8,
+    "familyShare": 0.7857,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": 1,
@@ -5002,10 +5016,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.992,
+    "composite": 0.97,
     "tracks": 16,
-    "durationError": 0.0131,
-    "genreFit": 1,
+    "durationError": 0.0194,
+    "genreFit": 0.9375,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -5024,11 +5038,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.86,
-    "tracks": 14,
-    "durationError": 0.2122,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.957,
+    "tracks": 16,
+    "durationError": 0.0178,
+    "genreFit": 0.8906,
+    "familyShare": 0.875,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5063,11 +5077,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.983,
+    "composite": 0.965,
     "tracks": 18,
-    "durationError": 0.0278,
-    "genreFit": 1,
-    "familyShare": 1,
+    "durationError": 0.0231,
+    "genreFit": 0.9306,
+    "familyShare": 0.7222,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": null,
@@ -5085,11 +5099,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.969,
+    "composite": 0.965,
     "tracks": 16,
-    "durationError": 0.0314,
-    "genreFit": 1,
-    "familyShare": 1,
+    "durationError": 0.0114,
+    "genreFit": 0.9063,
+    "familyShare": 0.625,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
     "energyInBandShare": null,
@@ -5181,11 +5195,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.97,
-    "tracks": 10,
-    "durationError": 0.0414,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.953,
+    "tracks": 12,
+    "durationError": 0.0047,
+    "genreFit": 0.8542,
+    "familyShare": 0.5833,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5203,11 +5217,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.85,
-    "tracks": 6,
-    "durationError": 0.3886,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.92,
+    "tracks": 12,
+    "durationError": 0.0503,
+    "genreFit": 0.8333,
+    "familyShare": 0.5,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5240,9 +5254,9 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.971,
+    "composite": 0.985,
     "tracks": 13,
-    "durationError": 0.0489,
+    "durationError": 0.0258,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -5262,10 +5276,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.978,
-    "tracks": 12,
-    "durationError": 0.0375,
-    "genreFit": 1,
+    "composite": 0.957,
+    "tracks": 13,
+    "durationError": 0.0233,
+    "genreFit": 0.9038,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -5277,12 +5291,10 @@
      "progressive house"
     ],
     "vocals": "any",
-    "energy": "low",
+    "energy": "unset",
     "era": "none",
-    "journey": "peak",
-    "unknown": [
-     "start"
-    ]
+    "journey": "build",
+    "unknown": []
    }
   },
   {
@@ -5301,11 +5313,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.995,
-    "tracks": 15,
-    "durationError": 0.0083,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.971,
+    "tracks": 17,
+    "durationError": 0.0036,
+    "genreFit": 0.9118,
+    "familyShare": 0.8824,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5323,11 +5335,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.856,
-    "tracks": 14,
-    "durationError": 0.2192,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.959,
+    "tracks": 16,
+    "durationError": 0.0139,
+    "genreFit": 0.8906,
+    "familyShare": 0.75,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5362,9 +5374,9 @@
     "failed": true
    },
    "v2-demo": {
-    "composite": 0.967,
-    "tracks": 16,
-    "durationError": 0.0558,
+    "composite": 0.984,
+    "tracks": 15,
+    "durationError": 0.0264,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -5384,9 +5396,9 @@
     "failed": true
    },
    "v2-sparse-tags": {
-    "composite": 0.851,
+    "composite": 0.985,
     "tracks": 14,
-    "durationError": 0.2272,
+    "durationError": 0.0244,
     "genreFit": null,
     "familyShare": null,
     "hardViolationShare": 0,
@@ -5421,14 +5433,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.968,
+    "composite": 0.952,
     "tracks": 17,
-    "durationError": 0.0383,
-    "genreFit": 1,
+    "durationError": 0.0264,
+    "genreFit": 0.9412,
     "familyShare": 1,
     "hardViolationShare": 0.0588,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.9412,
     "failed": false
    },
    "v1-spotify-like": {
@@ -5443,14 +5455,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.813,
-    "tracks": 12,
-    "durationError": 0.2811,
-    "genreFit": 1,
+    "composite": 0.93,
+    "tracks": 16,
+    "durationError": 0.0019,
+    "genreFit": 0.8438,
     "familyShare": 1,
-    "hardViolationShare": 0.1667,
+    "hardViolationShare": 0.0625,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.875,
     "failed": false
    },
    "v2Intent": {
@@ -5482,10 +5494,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.953,
+    "composite": 0.959,
     "tracks": 14,
-    "durationError": 0.0786,
-    "genreFit": 1,
+    "durationError": 0.0244,
+    "genreFit": 0.9107,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -5504,10 +5516,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.893,
-    "tracks": 12,
-    "durationError": 0.1572,
-    "genreFit": 1,
+    "composite": 0.948,
+    "tracks": 13,
+    "durationError": 0.02,
+    "genreFit": 0.8654,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -5543,10 +5555,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.837,
-    "tracks": 20,
-    "durationError": 0.0108,
-    "genreFit": 0.84,
+    "composite": 0.819,
+    "tracks": 21,
+    "durationError": 0.0197,
+    "genreFit": 0.77,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 1,
@@ -5565,10 +5577,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.69,
-    "tracks": 12,
-    "durationError": 0.3853,
-    "genreFit": 0.84,
+    "composite": 0.812,
+    "tracks": 19,
+    "durationError": 0.01,
+    "genreFit": 0.7626,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 1,
@@ -5602,11 +5614,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.988,
+    "composite": 0.971,
     "tracks": 16,
-    "durationError": 0.02,
-    "genreFit": 1,
-    "familyShare": 1,
+    "durationError": 0.0169,
+    "genreFit": 0.9375,
+    "familyShare": 0.9375,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5624,11 +5636,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.935,
-    "tracks": 14,
-    "durationError": 0.0867,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.961,
+    "tracks": 17,
+    "durationError": 0.0211,
+    "genreFit": 0.9118,
+    "familyShare": 0.8824,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5661,10 +5673,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.952,
-    "tracks": 19,
-    "durationError": 0.0047,
-    "genreFit": 0.8723,
+    "composite": 0.931,
+    "tracks": 18,
+    "durationError": 0.0158,
+    "genreFit": 0.803,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -5683,10 +5695,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.795,
-    "tracks": 8,
-    "durationError": 0.6392,
-    "genreFit": 0.8592,
+    "composite": 0.926,
+    "tracks": 18,
+    "durationError": 0.0039,
+    "genreFit": 0.7626,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": 0,
@@ -5720,11 +5732,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.992,
+    "composite": 0.953,
     "tracks": 17,
-    "durationError": 0.0136,
-    "genreFit": 1,
-    "familyShare": 1,
+    "durationError": 0.0272,
+    "genreFit": 0.8971,
+    "familyShare": 0.8824,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5742,11 +5754,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.898,
-    "tracks": 14,
-    "durationError": 0.1486,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.958,
+    "tracks": 17,
+    "durationError": 0.0042,
+    "genreFit": 0.8676,
+    "familyShare": 0.8824,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -5781,14 +5793,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.973,
-    "tracks": 17,
-    "durationError": 0.0422,
-    "genreFit": 1,
+    "composite": 0.959,
+    "tracks": 16,
+    "durationError": 0.0194,
+    "genreFit": 0.9219,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.9375,
     "failed": false
    },
    "v1-spotify-like": {
@@ -5803,14 +5815,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.838,
-    "tracks": 10,
-    "durationError": 0.4114,
-    "genreFit": 1,
+    "composite": 0.929,
+    "tracks": 16,
+    "durationError": 0.0117,
+    "genreFit": 0.8281,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.875,
     "failed": false
    },
    "v2Intent": {
@@ -5862,11 +5874,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.968,
-    "tracks": 17,
-    "durationError": 0.0531,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.971,
+    "tracks": 16,
+    "durationError": 0.0242,
+    "genreFit": 0.9531,
+    "familyShare": 0.875,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6015,11 +6027,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.887,
-    "tracks": 12,
-    "durationError": 0.1058,
-    "genreFit": 0.8333,
-    "familyShare": 0.3333,
+    "composite": 0.942,
+    "tracks": 11,
+    "durationError": 0.0056,
+    "genreFit": 0.8182,
+    "familyShare": 0.2727,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6037,11 +6049,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.915,
-    "tracks": 12,
-    "durationError": 0.0481,
-    "genreFit": 0.8125,
-    "familyShare": 0.25,
+    "composite": 0.937,
+    "tracks": 13,
+    "durationError": 0.0178,
+    "genreFit": 0.8269,
+    "familyShare": 0.3077,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6074,11 +6086,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.979,
+    "composite": 0.966,
     "tracks": 16,
-    "durationError": 0.0214,
-    "genreFit": 1,
-    "familyShare": 1,
+    "durationError": 0.0169,
+    "genreFit": 0.9219,
+    "familyShare": 0.6875,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6096,11 +6108,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.841,
-    "tracks": 11,
-    "durationError": 0.285,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.912,
+    "tracks": 15,
+    "durationError": 0.0972,
+    "genreFit": 0.9333,
+    "familyShare": 0.7333,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6155,13 +6167,13 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.738,
-    "tracks": 12,
-    "durationError": 0.2711,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.883,
+    "tracks": 15,
+    "durationError": 0.025,
+    "genreFit": 0.8167,
+    "familyShare": 0.6667,
     "hardViolationShare": 0,
-    "vocalsViolationShare": 1,
+    "vocalsViolationShare": 0.4667,
     "energyInBandShare": null,
     "failed": false
    },
@@ -6192,11 +6204,11 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.989,
-    "tracks": 16,
+    "composite": 0.974,
+    "tracks": 15,
     "durationError": 0.0183,
-    "genreFit": 1,
-    "familyShare": 1,
+    "genreFit": 0.95,
+    "familyShare": 0.9333,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6214,11 +6226,11 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.938,
-    "tracks": 14,
-    "durationError": 0.0828,
-    "genreFit": 1,
-    "familyShare": 1,
+    "composite": 0.963,
+    "tracks": 16,
+    "durationError": 0.0222,
+    "genreFit": 0.9219,
+    "familyShare": 0.875,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
     "energyInBandShare": null,
@@ -6251,10 +6263,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.863,
-    "tracks": 14,
-    "durationError": 0.0589,
-    "genreFit": 1,
+    "composite": 0.856,
+    "tracks": 12,
+    "durationError": 0.0414,
+    "genreFit": 0.9375,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -6273,10 +6285,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.8,
-    "tracks": 12,
-    "durationError": 0.1464,
-    "genreFit": 1,
+    "composite": 0.853,
+    "tracks": 13,
+    "durationError": 0.0117,
+    "genreFit": 0.8654,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -6310,10 +6322,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.947,
-    "tracks": 43,
-    "durationError": 0.0258,
-    "genreFit": 0.9093,
+    "composite": 0.962,
+    "tracks": 42,
+    "durationError": 0.0058,
+    "genreFit": 0.9095,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -6391,9 +6403,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.924,
-    "tracks": 6,
-    "durationError": 0.1275,
+    "composite": 0.966,
+    "tracks": 5,
+    "durationError": 0.0575,
     "genreFit": 1,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -6428,10 +6440,10 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.942,
-    "tracks": 13,
-    "durationError": 0.0464,
-    "genreFit": 0.9,
+    "composite": 0.953,
+    "tracks": 11,
+    "durationError": 0.0219,
+    "genreFit": 0.8864,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -6450,10 +6462,10 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.964,
+    "composite": 0.951,
     "tracks": 13,
-    "durationError": 0.0108,
-    "genreFit": 0.9,
+    "durationError": 0.0253,
+    "genreFit": 0.8885,
     "familyShare": 1,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
@@ -6507,9 +6519,9 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.917,
-    "tracks": 15,
-    "durationError": 0.0592,
+    "composite": 0.948,
+    "tracks": 14,
+    "durationError": 0.0064,
     "genreFit": 0.84,
     "familyShare": 1,
     "hardViolationShare": 0,
@@ -6542,14 +6554,14 @@
     "failed": false
    },
    "v2-demo": {
-    "composite": 0.803,
-    "tracks": 17,
-    "durationError": 0.035,
-    "genreFit": 0.4118,
-    "familyShare": 0.0588,
+    "composite": 0.957,
+    "tracks": 15,
+    "durationError": 0.0244,
+    "genreFit": 0.95,
+    "familyShare": 0.9333,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.8667,
     "failed": false
    },
    "v1-spotify-like": {
@@ -6564,14 +6576,14 @@
     "failed": false
    },
    "v2-sparse-tags": {
-    "composite": 0.664,
-    "tracks": 11,
-    "durationError": 0.3569,
-    "genreFit": 0.4091,
-    "familyShare": 0.0909,
+    "composite": 0.891,
+    "tracks": 17,
+    "durationError": 0.0108,
+    "genreFit": 0.8529,
+    "familyShare": 0.7059,
     "hardViolationShare": 0,
     "vocalsViolationShare": null,
-    "energyInBandShare": 1,
+    "energyInBandShare": 0.4118,
     "failed": false
    },
    "v2Intent": {

@@ -159,6 +159,7 @@ function findYears(tokens: string[]): YearHit[] {
 
 export function parseText(text: string, now = new Date()): ParsedText {
   const tokens = tokenize(text);
+  let journeyStated = false;
   const out: ParsedText = { genres: {}, avoidGenres: [], softAvoidGenres: [], moods: [], avoidMoods: [], energy: null, journey: null, vocals: null, years: null, preferRecent: false, explicit: null, discovery: null, contexts: [], unknownTerms: [] };
   const consumed = new Array<boolean>(tokens.length).fill(false);
 
@@ -222,7 +223,12 @@ export function parseText(text: string, now = new Date()): ParsedText {
         if (rule.journey && out.journey === null) out.journey = rule.journey;
       }
     } else if (p.kind === "journey") {
-      if (!neg) out.journey = p.journey;
+      // The first journey the user describes sets the shape ("start calm and build up to a peak" is
+      // a build); a later phrase usually names where it ends. Phrases beat a context's default.
+      if (!neg && !journeyStated) {
+        out.journey = p.journey;
+        journeyStated = true;
+      }
     } else if (p.kind === "instrumental") {
       out.vocals = neg ? "vocal" : "instrumental";
     } else if (p.kind === "vocal") {

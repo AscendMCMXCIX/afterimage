@@ -66,4 +66,30 @@ describe("planRefresh", () => {
     const plan = planRefresh(intent(), current.map((s) => item(s)), scored, pool, { ...opts, recentlyUsed: pool.slice(0, 18).map((s) => s.candidate.recording.mbid) });
     for (const c of plan.changes.filter((c) => c.kind === "added")) expect(["n18", "n19"]).toContain(c.mbid);
   });
+
+  it("does not remove tracks it cannot replace under the artist cap (comparison defect 2)", () => {
+    // Every fresh recording is by an artist already at the cap: rotating would only shrink the list.
+    const capped = Array.from({ length: 10 }, (_, i) => cand(`c${i}`, `a${i % 5}`, 0.5 + i / 100));
+    const s2 = new Map(capped.map((s) => [s.candidate.recording.mbid, s]));
+    const blocked = Array.from({ length: 9 }, (_, i) => cand(`n${i}`, `a${i % 5}`, 0.9));
+    const plan = planRefresh(intent({ maxPerArtist: 2 }), capped.map((s) => item(s)), s2, blocked, opts);
+    expect(plan.unchanged).toBe(true);
+    expect(plan.order).toHaveLength(10);
+  });
+
+  it("puts rotated tracks back when the new picks fall short of the length", () => {
+    // Two usable fresh tracks for three rotated slots: the playlist keeps its ten tracks.
+    const short = [cand("n0", "b0", 0.9), cand("n1", "b1", 0.9)];
+    const plan = planRefresh(intent(), current.map((s) => item(s)), scored, short, opts);
+    expect(plan.order).toHaveLength(10);
+    expect(plan.changes.filter((c) => c.kind === "added")).toHaveLength(2);
+    expect(plan.changes.filter((c) => c.kind === "removed")).toHaveLength(2);
+  });
+
+  it("never restores a rotated track whose artist a new pick has taken under the cap", () => {
+    const fresh = [cand("n0", "a0", 0.95), cand("n1", "b1", 0.5), cand("n2", "b2", 0.5)];
+    const plan = planRefresh(intent({ maxPerArtist: 1 }), current.map((s) => item(s)), scored, fresh, { ...opts, targetMs: 12 * 200_000 });
+    const artistOf = (m: string) => [...current, ...fresh].find((s) => s.candidate.recording.mbid === m)?.candidate.recording.artists[0]?.mbid;
+    expect(plan.order.filter((m) => artistOf(m) === "a0")).toHaveLength(1);
+  });
 });

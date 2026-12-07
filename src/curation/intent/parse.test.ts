@@ -82,4 +82,18 @@ describe("parseText (curation v2)", () => {
     expect(r.softAvoidGenres).toContain("metal");
     expect(r.avoidGenres).not.toContain("metal");
   });
+
+  it("the first journey phrase sets the shape (comparison defect 4)", () => {
+    expect(p("start calm and build up to a peak").journey).toBe("build");
+    expect(p("peak in the middle then wind down").journey).toBe("peak");
+    expect(p("workout mix that winds down").journey).toBe("wind-down");
+  });
+
+  it("recognises plural vocal and instrumental words (comparison defect 3)", () => {
+    const r = p("summer road trip singalongs");
+    expect(r.vocals).toBe("vocal");
+    expect(r.unknownTerms).not.toContain("singalongs");
+    expect(p("chill study beats").vocals).toBe("instrumental");
+    expect(p("afrobeats party").vocals).toBeNull();
+  });
 });

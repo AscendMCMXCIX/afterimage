@@ -112,4 +112,38 @@ describe("curate (v2, demo catalogue)", () => {
     const top = pool.kept.sort((a, b) => b.score - a.score).slice(0, 5);
     expect(top.some((s) => s.candidate.recording.artists.some((a) => a.mbid === anchor.mbid))).toBe(true);
   });
+
+  it("a named track seeds candidates and stands in for a style (comparison defect 1)", async () => {
+    const artist = catalogue.artists.find((a) => a.genres[0] === "dream pop")!;
+    const anchor = [...catalogue.recordings.values()].find((r) => r.meta.recording.artists[0]?.mbid === artist.mbid)!.meta.recording;
+    const res = await run("rainy", { anchorRecordings: [anchor] });
+    const genreOf = (mbid: string) => catalogue.artists.find((a) => a.mbid === catalogue.recordings.get(mbid)?.meta.recording.artists[0]?.mbid)?.genres ?? [];
+    const near = res.items.filter((i) => genreOf(i.recording.mbid).some((g) => g === "dream pop" || g === artist.genres[1]));
+    expect(near.length).toBeGreaterThan(res.items.length / 2);
+    expect(res.intent.notes.join(" ")).toMatch(/tracks you named/);
+  });
+
+  it("widens when a pool from few artists can't fill the length (comparison defect 2)", async () => {
+    const intent = mergeIntent({ maxPerArtist: 1 }, parseText("afrobeats", NOW), null);
+    const pool = await rankPool(deps, intent, 3 * HOUR, NOW);
+    const artists = new Set(pool.kept.map((s) => s.candidate.recording.artists[0]?.mbid));
+    // The demo catalogue has four artists per genre: past them, only neighbouring styles can help.
+    expect(artists.size).toBeGreaterThan(8);
+    expect(intent.notes.join(" ")).toMatch(/neighbouring styles/);
+  });
+
+  it("does not repeat notes when the same stored intent is ranked again (comparison issue 5)", async () => {
+    const intent = mergeIntent({}, parseText("rainy", NOW), null);
+    await rankPool(deps, intent, HOUR, NOW);
+    const n = intent.notes.length;
+    await rankPool(deps, intent, HOUR, NOW);
+    expect(intent.notes.length).toBe(n);
+  });
+
+  it("'not k-pop' also rules out k-pop's named sub-styles, even after widening", async () => {
+    const res = await run("pop, not k-pop", { maxPerArtist: 1 });
+    const genresOf = (mbid: string) => catalogue.artists.find((a) => a.mbid === catalogue.recordings.get(mbid)?.meta.recording.artists[0]?.mbid)?.genres ?? [];
+    expect(res.items.length).toBeGreaterThan(0);
+    expect(res.items.filter((i) => genresOf(i.recording.mbid).some((g) => g.startsWith("k-pop")))).toHaveLength(0);
+  });
 });

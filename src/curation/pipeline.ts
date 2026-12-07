@@ -5,7 +5,7 @@
   demo catalogue and the evaluation harness. No Spotify import: matching is injected as `match`.
 */
 
-import { GENRES, genreById } from "@/engine/genres";
+import { GENRES, genreById, genrePairSimilarity } from "@/engine/genres";
 import { mergeIntent, type CurationControls } from "./intent/merge";
 import { parseText } from "./intent/parse";
 import { disabledInterpreter, type AiInterpreter, type AiResult } from "./intent/ai";
@@ -108,50 +108,103 @@ export interface RankedPool {
 /** Candidates from independent data, with features, scores and the request's hard constraints applied. */
 export async function rankPool(deps: CurationDeps, intent: IntentProfile, targetMs: number, now: Date, extraRecordings: string[] = []): Promise<RankedPool> {
   const limitations: string[] = [];
+  // The stored intent is reused across refreshes: never add the same note twice.
+  const note = (n: string) => {
+    if (!intent.notes.includes(n)) intent.notes.push(n);
+  };
   const needed = Math.max(5, Math.ceil(targetMs / AVG_MS));
   const poolTarget = Math.min(300, needed * 5);
   const band = popularityBand(intent.discovery.value);
+  const failures: string[] = [];
+  type Meta = Awaited<ReturnType<MetadataProvider["recordings"]>> extends Map<string, infer V> ? V : never;
+  const meta = new Map<string, Meta>();
+  const fetchMeta = async (ids: string[]) => {
+    const missing = [...new Set(ids)].filter((id) => !meta.has(id)).slice(0, Math.max(0, 400 - meta.size));
+    if (!missing.length) return;
+    try {
+      for (const [k, v] of await deps.metadata.recordings(missing)) meta.set(k, v);
+    } catch {
+      failures.push("recordings");
+    }
+  };
+
+  // Tracks the user named are anchors too: their artists seed candidates, and when no style was
+  // named their own MusicBrainz genres stand in for one.
+  const anchorIds = [...intent.anchorRecordings.map((r) => r.mbid), ...extraRecordings];
+  await fetchMeta(intent.anchorRecordings.map((r) => r.mbid).slice(0, 20));
+  const anchorTrackMeta = intent.anchorRecordings.map((r) => meta.get(r.mbid)).filter((m): m is Meta => !!m);
+  const seedArtists = [...new Set([...intent.anchorArtists.map((a) => a.mbid), ...anchorTrackMeta.flatMap((m) => m.recording.artists.map((a) => a.mbid))])].slice(0, 4);
+
+  let scoringIntent = intent;
   let genreIds = Object.entries(intent.genres)
     .sort((a, b) => b[1].value - a[1].value)
     .map(([g]) => g);
-  if (!genreIds.length && !intent.anchorArtists.length) {
-    genreIds = genresForMoods(intent);
-    if (genreIds.length) intent.notes.push(`No style was named, so these fit the mood: ${genreIds.map((g) => genreById(g)?.label ?? g).join(", ")}.`);
+  if (!genreIds.length && anchorTrackMeta.length) {
+    const weights = new Map<string, number>();
+    for (const m of anchorTrackMeta) for (const t of featuresFrom(m).genres.value ?? []) if (t.known && !(t.id in intent.avoidGenres)) weights.set(t.id, (weights.get(t.id) ?? 0) + t.weight);
+    genreIds = [...weights.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g);
+    if (genreIds.length) {
+      scoringIntent = { ...intent, genres: Object.fromEntries(genreIds.map((g) => [g, { value: 0.6, origin: "default" as const }])) };
+      note(`Styles taken from the tracks you named (MusicBrainz): ${genreIds.map((g) => genreById(g)?.label ?? g).join(", ")}.`);
+    }
   }
+  if (!genreIds.length && !seedArtists.length) {
+    genreIds = genresForMoods(intent);
+    if (genreIds.length) note(`No style was named, so these fit the mood: ${genreIds.map((g) => genreById(g)?.label ?? g).join(", ")}.`);
+  }
+
   const refs: CandidateRef[] = [];
-  const failures: string[] = [];
   const gather = async (fn: () => Promise<CandidateRef[]>) => {
     try {
       refs.push(...(await fn()));
     } catch {
-      failures.push("x");
+      failures.push("candidates");
     }
   };
-  for (const a of intent.anchorArtists.slice(0, 4)) await gather(() => deps.metadata.candidatesNearArtist(a.mbid, { count: Math.ceil(poolTarget / Math.max(1, intent.anchorArtists.length)), popularity: [0, 100] }));
+  const evaluate = async () => {
+    const via = new Map<string, string[]>();
+    for (const r of refs) via.set(r.mbid, [...(via.get(r.mbid) ?? []), r.via]);
+    await fetchMeta([...anchorIds, ...via.keys()]);
+    const wanted = new Set([...anchorIds, ...via.keys()]);
+    const candidates: Candidate[] = [...meta.values()].filter((m) => wanted.has(m.recording.mbid)).map((m) => ({ recording: m.recording, features: featuresFrom(m), via: via.get(m.recording.mbid) ?? ["anchor"] }));
+    const scored = scoreAll(candidates, scoringIntent, { thisYear: now.getUTCFullYear() });
+    return { scored, ...applyConstraints(scored, intent) };
+  };
+
+  for (const a of seedArtists) await gather(() => deps.metadata.candidatesNearArtist(a, { count: Math.ceil(poolTarget / Math.max(1, seedArtists.length)), popularity: [0, 100] }));
   for (let i = 0; i < Math.min(genreIds.length, 4); i += 2) await gather(() => deps.metadata.candidatesForTags(tagsFor(genreIds.slice(i, i + 2)), { count: Math.min(100, poolTarget), popularity: band }));
-  // Widen when the pool is thin: the popularity band first, then neighbouring genres.
-  if (new Set(refs.map((r) => r.mbid)).size < needed * 3 && genreIds.length) {
-    await gather(() => deps.metadata.candidatesForTags(tagsFor(genreIds.slice(0, 3)), { count: 100, popularity: [0, 100] }));
-    const neighbours = genreIds.flatMap((g) => genreById(g)?.neighbours ?? []).filter((g) => !(g in intent.avoidGenres) && !genreIds.includes(g));
-    if (neighbours.length) await gather(() => deps.metadata.candidatesForTags(tagsFor([...new Set(neighbours)].slice(0, 3)), { count: 100, popularity: band }));
+  let res = await evaluate();
+  // Widen when the pool can't fill the playlist once the artist cap is applied (counting
+  // recordings alone misses a pool from three artists): the popularity band, then neighbours.
+  if (usableCount(res.kept, intent.maxPerArtist) < needed * 1.5 && genreIds.length) {
+    // A popularity the user asked for ("deep cuts", "hits") is kept while widening.
+    const wideBand: [number, number] = intent.discovery.origin === "default" ? [0, 100] : band;
+    await gather(() => deps.metadata.candidatesForTags(tagsFor(genreIds.slice(0, 3)), { count: 100, popularity: wideBand }));
+    // Neighbours are styles nobody asked for: leave out any close to one the user ruled out.
+    const avoided = Object.keys(intent.avoidGenres);
+    const neighbours = genreIds.flatMap((g) => genreById(g)?.neighbours ?? []).filter((g) => !genreIds.includes(g) && !avoided.some((a) => genrePairSimilarity(g, a) >= 0.75));
+    const uniqueNeighbours = [...new Set(neighbours)];
+    for (let i = 0; i < Math.min(uniqueNeighbours.length, 6); i += 3) await gather(() => deps.metadata.candidatesForTags(tagsFor(uniqueNeighbours.slice(i, i + 3)), { count: 100, popularity: wideBand }));
+    res = await evaluate();
+    if (uniqueNeighbours.length) note(`Few tracks matched exactly, so neighbouring styles were added: ${uniqueNeighbours.slice(0, 6).map((g) => genreById(g)?.label ?? g).join(", ")}.`);
   }
-  if (failures.length) limitations.push("An open music database did not answer in time, so fewer candidates were considered.");
-  if (!genreIds.length && !intent.anchorArtists.length) limitations.push("The request named no style, mood or artist AFTERIMAGE could use. Add a genre, a mood or an artist.");
+  if (failures.includes("candidates")) limitations.push("An open music database did not answer in time, so fewer candidates were considered.");
+  if (failures.includes("recordings")) limitations.push("Some track details could not be fetched from the open music databases.");
+  if (!genreIds.length && !seedArtists.length) limitations.push("The request named no style, mood or artist AFTERIMAGE could use. Add a genre, a mood or an artist.");
+  return { kept: res.kept, scored: res.scored, rejected: res.rejected, limitations };
+}
 
-  const via = new Map<string, string[]>();
-  for (const r of refs) via.set(r.mbid, [...(via.get(r.mbid) ?? []), r.via]);
-  const anchorIds = [...intent.anchorRecordings.map((r) => r.mbid), ...extraRecordings];
-  let meta = new Map<string, Awaited<ReturnType<MetadataProvider["recordings"]>> extends Map<string, infer V> ? V : never>();
-  try {
-    meta = await deps.metadata.recordings([...new Set([...anchorIds, ...via.keys()])].slice(0, 400));
-  } catch {
-    limitations.push("Track details could not be fetched from the open music databases.");
+/** How many of these recordings fit once no artist may appear more than `cap` times. */
+export function usableCount(pool: Scored[], cap: number): number {
+  const per = new Map<string, number>();
+  let n = 0;
+  for (const s of pool) {
+    const artists = s.candidate.recording.artists.map((a) => a.mbid);
+    if (artists.some((a) => (per.get(a) ?? 0) >= cap)) continue;
+    for (const a of artists) per.set(a, (per.get(a) ?? 0) + 1);
+    n++;
   }
-  const candidates: Candidate[] = [...meta.values()].map((m) => ({ recording: m.recording, features: featuresFrom(m), via: via.get(m.recording.mbid) ?? ["anchor"] }));
-
-  const scored = scoreAll(candidates, intent, { thisYear: now.getUTCFullYear() });
-  const { kept, rejected } = applyConstraints(scored, intent);
-  return { kept, scored, rejected, limitations };
+  return n;
 }
 
 export async function curate(deps: CurationDeps, req: CurationRequest): Promise<CurationResult> {

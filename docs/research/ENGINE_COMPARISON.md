@@ -1,8 +1,57 @@
 # Playlist engines: v1 against v2 on the same data
 
-Recorded 7 Dec 2026. It compares the legacy engine (v1, `src/engine/`) with the curation engine in development (v2, `src/curation/`, docs/CURATION_ENGINE.md). Both see the same 63 labelled requests, choose from the same demo tracks and are scored by the same metrics. Nothing under `src/` was changed to take it.
+Recorded 7 Dec 2026. It compares the legacy engine (v1, `src/engine/`) with the curation engine in development (v2, `src/curation/`, docs/CURATION_ENGINE.md). Both see the same 63 labelled requests, choose from the same demo tracks and are scored by the same metrics. Nothing under `src/` was changed to take the first run; the re-run below follows the fixes.
 
 Every number below comes from one run of `pnpm eval:compare`. The aggregates and per-case composites are in `scripts/eval/results/comparison.json`. The run takes about 6 seconds. Apart from the engine-time row, its output is identical from one run to the next (checked by running it twice).
+
+## Re-run after the defect fixes (7 Dec 2026, later the same day)
+
+The sections after this one record the **first** run, which found the v2 defects listed under "Defects found in v2". These were fixed in `src/curation/`, each with a regression test:
+
+- track references now seed candidates and stand in for a style;
+- pool widening and the refresh gate now count tracks usable under the artist cap;
+- plural "singalongs" and "beats" are recognised;
+- the first journey phrase wins;
+- repeated notes are deduplicated.
+
+Three more problems turned up while re-measuring, and were fixed too:
+
+- **Length.** v2 overshot by up to a track. Selection now stops when one more track would land farther from the target than stopping short.
+- **Refresh.** It could add a track by an artist whose rotated-out track it then restored, breaking the artist cap.
+- **Ruled-out styles.** Widening let in styles close to a ruled-out one. Neighbours close to a ruled-out style are no longer added, "no k-pop" covers k-pop's named sub-styles, and a ruled-out style counts from 15% of a recording's tags (it was 30%).
+
+`results/comparison.json` holds this run. Headline after the fixes, with the same pairing as below:
+
+| Metric | v1 demo | v2 demo | v1 spotify-like | v2 sparse-tags |
+|---|---|---|---|---|
+| Composite | 0.87 | **0.90** (was 0.89) | 0.84 | **0.87** (was 0.83) |
+| Refused cases / empty playlists | 2 / 1 | 0 / 3 | 2 / 2 | 0 / 3 |
+| Duration error, mean | 7.1% | 6.9% (was 8.5%) | 8.3% | 11.7% (was 22.7%) |
+| Cases with duration error > 10% | 6 | 4 | 6 | 11 (was 34) |
+| Unique artist ratio | 0.59 | 0.87 | 0.55 | 0.81 |
+| Genre fit to labels | 0.87 | 0.91 | 0.85 | 0.88 |
+| Tracks in a ruled-out genre | 70.5% | 0.0% | 84.2% | 0.0% |
+| Hard-violation share | 0.2% | 0.1% | 0.1% | 0.1% |
+| Vocals violations | 20.9% | 11.4% | 20.9% | 8.8% |
+| Energy in band | 72.9% | 79.0% | 72.8% | 75.7% |
+| Energy-arc ρ vs stated journey | 0.02 | 0.82 (was 0.43) | 0.02 | 0.87 (was 0.43) |
+| Deep-cut share | 50.0% | 90.6% | 36.6% | 100.0% |
+| Flow gain vs shuffle (v1's own measure) | 49.8% | 43.9% | 50.6% | 41.0% |
+
+Refresh, 10 weekly passes at 15%:
+
+- v2 keeps the order of kept tracks at 100%, with no constraint violations, in every case.
+- v2's duration error after 10 passes is at most 4.1% in the demo mode. It was up to 42% before, when playlists shrank.
+- The one exception is the harness's "no-match" variant, which skips catalogue matching. There, explicit tracks still enter an "avoid explicit" playlist, because v2 checks explicit content only when matching on the catalogue. The server always matches (`src/server/curation/match.ts`, `avoidExplicit`), so this cannot happen on the site. It is recorded here because it is a property of the engine, not of the site.
+
+Still worse than, or no better than, v1:
+
+- **Empty playlists** for genres with no demo artists nearby: black metal, hyperpop, and "90s alt rock", which v1 leaves empty too. v1 falls back to a related genre in the first two.
+- **Energy band read from text** is right in 51.6% of cases, against v1's 80.6%. 11 of the 31 labelled cases are left unset rather than misread; the measured energy of the tracks themselves is better (79.0% in band against 72.9%).
+- **Flow gain vs shuffle** is lower. It measures v1's own genre-and-title transitions, which v2 deliberately does not optimise.
+- **v2 is deterministic**: the same request gives the same playlist. Variety comes from refresh, not from re-generating.
+
+All of this is on fictional demo data. It says nothing yet about real MusicBrainz and ListenBrainz coverage, which needs a live comparison once the owner turns v2 on for a private test (docs/OWNER_ACTIONS.md).
 
 ## Method
 
