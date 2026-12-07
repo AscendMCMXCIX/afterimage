@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
-import { requirePageUser } from "@/server/auth/guards";
 import { db, schema } from "@/server/db";
-import { currentItems, getOwnedPlaylist, listVersions, NotFoundError } from "@/server/playlists";
+import { currentItems, listVersions } from "@/server/playlists";
 import { pageContext } from "@/server/page-context";
-import { uuid } from "@/lib/validation";
 import { buildIdentity } from "@/engine/operations";
 import { formatDateTime, formatDuration, plural, relativeTime } from "@/lib/format";
 import { totalDuration } from "@/lib/editor-ops";
@@ -16,6 +13,7 @@ import { SyncButton } from "@/components/playlist/sync-button";
 import { ModesPanel } from "@/components/playlist/modes-panel";
 import { AutomationPanel } from "@/components/playlist/automation-panel";
 import { HistoryPanel } from "@/components/playlist/history-panel";
+import { ownedPlaylistForPage } from "./owned";
 import { DeletePlaylist } from "@/components/playlist/delete-playlist";
 import { PlaylistTabs } from "@/components/playlist/playlist-tabs";
 
@@ -31,18 +29,9 @@ type Tab = (typeof TABS)[number]["id"];
 
 export default async function PlaylistPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; saved?: string }> }) {
   const { id } = await params;
-  const user = await requirePageUser(`/playlists/${id}`);
-  if (!uuid.safeParse(id).success) notFound();
+  const { user, playlist } = await ownedPlaylistForPage(id);
   const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.id === sp.tab)?.id ?? "tracks") as Tab;
-
-  let playlist;
-  try {
-    playlist = await getOwnedPlaylist(user.id, id);
-  } catch (err) {
-    if (err instanceof NotFoundError) notFound();
-    throw err;
-  }
   const [items, ctx, automationRows] = await Promise.all([currentItems(playlist), pageContext(), db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id)).limit(1)]);
   const automation = automationRows[0] ?? null;
   const tz = user.timezone || "UTC";

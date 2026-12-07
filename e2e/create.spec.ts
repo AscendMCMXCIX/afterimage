@@ -94,8 +94,8 @@ test.describe("create form", () => {
     await expect(panel.getByRole("radiogroup", { name: "Vocals" }).getByRole("radio", { name: "Vocal", exact: true })).toHaveAttribute("aria-checked", "true");
     await panel.getByLabel("Most tracks per artist").fill("2");
 
-    // The server action receives the chosen controls.
-    const actionRequest = page.waitForRequest((r) => r.method() === "POST" && !!r.headers()["next-action"] && (r.postData() ?? "").includes("targetDurationMs"));
+    // The generation request (POST /api/generate, which reports progress) carries the chosen controls.
+    const actionRequest = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/generate") && (r.postData() ?? "").includes("targetDurationMs"));
     const count = await generate(page);
     const body = (await actionRequest).postData() ?? "";
     expect(body).toContain('"explicit":"avoid"');

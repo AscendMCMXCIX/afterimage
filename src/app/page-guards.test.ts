@@ -11,8 +11,13 @@ import { describe, expect, it } from "vitest";
 
 const APP = path.join(import.meta.dirname, "(app)");
 
+/** Helpers a page may call instead, each of which calls requirePageUser() itself (checked below). */
+const MEMBER_HELPERS: Record<string, string> = {
+  ownedPlaylistForPage: "playlists/[id]/owned.ts",
+};
+
 const GUEST_PAGES: Record<string, string> = {
-  "page.tsx": "Home: guests see the welcome page; member data loads only for a signed-in user from pageContext().",
+  "(home)/page.tsx": "Home: guests see the welcome page; member data loads only for a signed-in user from pageContext().",
   "create/page.tsx": "Guests may create drafts when the guestMode flag is on; the page redirects otherwise, and every action re-checks.",
 };
 
@@ -40,10 +45,15 @@ describe("page access checks", () => {
       } else if (rel in GUEST_PAGES) {
         if (rel === "create/page.tsx") expect(text).toMatch(/guestMode/);
       } else {
-        expect(text, "member pages call requirePageUser()").toMatch(/await requirePageUser\(/);
+        const helpers = Object.keys(MEMBER_HELPERS).join("|");
+        expect(text, "member pages call requirePageUser() or a helper that does").toMatch(new RegExp(`await (requirePageUser|${helpers})\\(`));
       }
     });
   }
+
+  it("each member helper checks the session itself", () => {
+    for (const file of Object.values(MEMBER_HELPERS)) expect(readFileSync(path.join(APP, file), "utf8")).toMatch(/await requirePageUser\(/);
+  });
 
   it("the guest list names only real pages", () => {
     for (const rel of Object.keys(GUEST_PAGES)) expect(all).toContain(rel);

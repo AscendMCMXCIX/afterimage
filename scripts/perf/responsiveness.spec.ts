@@ -83,7 +83,9 @@ test("opening a playlist from the list: time to first visible response and to co
       const link = page.locator(`a[href="/playlists/${id}"]`).first();
       const t0 = await page.evaluate(() => performance.now());
       await link.click();
+      // Content means the tracks, not just a heading (the loading screen also shows the name).
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("track-row").first()).toBeVisible({ timeout: 30_000 });
       const t1 = await page.evaluate(() => performance.now());
       const f = await page.evaluate(() => (window as unknown as { __first?: number }).__first ?? NaN);
       first.push(Math.round(f - t0));
@@ -92,6 +94,33 @@ test("opening a playlist from the list: time to first visible response and to co
     }
     out[`serverDelay${delay}ms`] = { firstChangeMs: median(first), contentMs: median(content) };
   }
+  // Cold: the press lands before the link's prefetch has come back (every request for the page,
+  // the prefetch included, takes 1.5 s, as on a server that has to start up). What matters is
+  // whether a loading screen with the playlist's name appears, and when.
+  const cold: { loadingScreenMs: number | null; contentMs: number }[] = [];
+  for (let i = 0; i < 3; i++) {
+    const handler = async (route: Route) => {
+      if (route.request().headers()["rsc"] === "1") await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    };
+    await page.route("**/*", handler);
+    await page.goto("/playlists");
+    await expect(page.getByTestId("playlist-list")).toBeVisible();
+    const t0 = Date.now();
+    await page.locator(`a[href="/playlists/${id}"]`).first().click();
+    const loading = await page
+      .getByTestId("route-loading")
+      .getByText(name)
+      .first()
+      .waitFor({ timeout: 10_000 })
+      .then(() => Date.now() - t0)
+      .catch(() => null);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("track-row").first()).toBeVisible({ timeout: 30_000 });
+    cold.push({ loadingScreenMs: loading, contentMs: Date.now() - t0 });
+    await page.unroute("**/*", handler);
+  }
+  out.coldPrefetchInFlight1500ms = { loadingScreenWithNameMs: cold.map((c) => c.loadingScreenMs), contentMs: median(cold.map((c) => c.contentMs)) } as never;
   results.openPlaylist = out;
 });
 
@@ -115,7 +144,9 @@ test("search while another request is in flight: does it wait behind it?", async
     let held = false;
     await page.route("**/*", async (route) => {
       const r = route.request();
-      if (!held && holdFirstActionMs > 0 && r.method() === "POST" && r.headers()["next-action"]) {
+      // Hold the generation request, whichever way it is sent (a server action before, POST
+      // /api/generate after).
+      if (!held && holdFirstActionMs > 0 && r.method() === "POST" && (r.headers()["next-action"] || r.url().endsWith("/api/generate"))) {
         held = true;
         await new Promise((res) => setTimeout(res, holdFirstActionMs));
       }
