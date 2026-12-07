@@ -1,0 +1,37 @@
+# Environment variables
+
+All configuration is read on the server by `src/server/env.ts` and validated once. Secrets never reach the browser, logs or error messages. `/api/health` reports only the *names* of missing production settings.
+
+- **Development:** copy `.env.example` to `.env.local` (git-ignored).
+- **Production:** set the values in the hosting provider's encrypted environment settings (Vercel → Project → Settings → Environment Variables). Never put a value in a source file, a commit, an issue or a chat.
+
+| Variable | Required | Purpose | Format and notes |
+|---|---|---|---|
+| `APP_URL` | Yes | The public origin. Used for redirects, cookie security (`__Host-` cookies and HSTS when it is `https`), the Origin check on route handlers, and the default Spotify redirect URI. | Local: `http://127.0.0.1:3000` (Spotify rejects `localhost`). Production: `https://…`, no trailing slash. |
+| `DATABASE_URL` | Yes | Postgres connection. | Use the provider's pooled (transaction-mode) URL on serverless hosts; prepared statements are off for that reason (`src/server/db/index.ts`). |
+| `SESSION_SECRET` | Production | Signs the preview pass and the OAuth state cookie. | At least 32 random characters. A fixed development fallback exists only off-deployment; a deployment refuses to start without it. |
+| `TOKEN_ENCRYPTION_KEY` | Production | AES-256-GCM key for Spotify access and refresh tokens at rest. | 32 bytes, base64. Losing it means every user must reconnect Spotify. |
+| `TOKEN_ENCRYPTION_KEY_PREVIOUS` | Only while rotating | Lets tokens written with the old key be read. They are re-encrypted with the current key on next use. | See SECURITY.md → Key rotation. |
+| `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client id. | From the Spotify developer dashboard. |
+| `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret. | Secret: set only in `.env.local` or the host's settings. |
+| `SPOTIFY_REDIRECT_URI` | No | Overrides the callback URL. | Must match the dashboard entry exactly. Default `APP_URL/api/auth/callback/spotify`. |
+| `OWNER_SPOTIFY_USER_IDS` | Production | Spotify user ids that get the owner role at sign-in. | Comma-separated. The only way to become owner; there is no registration or promotion endpoint. |
+| `CRON_SECRET` | Production | Authorises the external scheduler's calls to `/api/cron/tick`. | At least 32 random characters, sent as `Authorization: Bearer …`. Shorter values are refused. |
+| `PREVIEW_MODE` | No | `private`: invite-only access, `noindex` on every page. `open`: no gate. | Defaults to private on a deployment and open locally. Opening it is a launch decision for the owner. |
+| `AFTERIMAGE_DEMO_MODE` | No | `1` turns on the local demo (fictional catalogue, simulated library, one-click demo sign-in). | Refused whenever `VERCEL_ENV` is set or `APP_URL` is not loopback, whatever the value. |
+| `VERCEL_ENV` | Set by Vercel | Marks a deployment (`production`, `preview`). | Don't set it yourself. |
+
+## Generating secrets
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"  # SESSION_SECRET, CRON_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     # TOKEN_ENCRYPTION_KEY
+```
+
+Use different values per environment (local, preview, production).
+
+## Test-only variables
+
+| Variable | Used by |
+|---|---|
+| `TEST_DATABASE_URL` | `pnpm test:db`; defaults to the local `afterimage_test` database. |

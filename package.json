@@ -16,12 +16,11 @@
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:e2e": "playwright test --trace off",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm secrets:scan",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "jobs:worker": "tsx scripts/worker.ts",
     "jobs:tick": "tsx scripts/worker.ts --once",
-    "owner:promote": "tsx scripts/promote-owner.ts",
     "preview:invite": "tsx scripts/create-invite.ts",
     "eval:engine": "tsx scripts/eval-engine.ts",
     "secrets:scan": "node scripts/secret-scan.mjs"
