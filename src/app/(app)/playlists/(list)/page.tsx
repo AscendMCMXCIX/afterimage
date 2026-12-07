@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AppLink } from "@/components/shell/app-link";
 import { requirePageUser } from "@/server/auth/guards";
 import { listPlaylists } from "@/server/playlists";
 import { pageContext } from "@/server/page-context";
@@ -22,17 +22,17 @@ export default async function PlaylistsPage() {
         description={limit === null ? plural(rows.length, "playlist") : `${rows.length} of ${limit} playlists`}
         actions={
           <>
-            <Link href="/import" className={buttonClass("secondary")}>
+            <AppLink href="/import" className={buttonClass("secondary")}>
               Import
-            </Link>
-            <Link href="/create" className={buttonClass("primary")}>
+            </AppLink>
+            <AppLink href="/create" className={buttonClass("primary")}>
               Create
-            </Link>
+            </AppLink>
           </>
         }
       />
       {rows.length === 0 ? (
-        <EmptyState title="No playlists yet" action={<Link href="/create" className={buttonClass("primary")}>Create a playlist</Link>}>
+        <EmptyState title="No playlists yet" action={<AppLink href="/create" className={buttonClass("primary")}>Create a playlist</AppLink>}>
           Create one from artists, tracks, genres or a mood, or import a playlist you already have on Spotify to optimise it or keep it fresh.
         </EmptyState>
       ) : (

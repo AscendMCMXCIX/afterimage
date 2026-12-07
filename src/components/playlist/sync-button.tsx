@@ -60,6 +60,8 @@ export function SyncButton({ playlistId, version, linked, origin, disabled, prov
       onError: (err) => {
         // A definite answer ends this intent; a lost one keeps its key for "Try again".
         intent.settle({ ok: false, code: err.code });
+        // A playlist may now exist on Spotify: the refreshed page links it, so the next Sync updates it.
+        if (err.code === "provider_uncertain") router.refresh();
         if (err.code === "conflict") {
           setExternalChange(true);
           op.reset();

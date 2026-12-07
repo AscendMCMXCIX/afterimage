@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/shell/app-link";
 import { BrandMark, Wordmark } from "@/components/brand";
 import { SidebarLinks, TabBarLinks, type NavItem } from "./nav-links";
 import { Badge } from "@/components/ui/misc";
@@ -35,10 +35,10 @@ export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, chi
         Skip to content
       </a>
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border bg-chrome px-3 py-5 lg:flex">
-        <Link href="/" className="mb-8 flex items-center gap-2.5 px-3" aria-label="AFTERIMAGE home">
+        <AppLink href="/" className="mb-8 flex items-center gap-2.5 px-3" aria-label="AFTERIMAGE home">
           <BrandMark />
           <Wordmark subtitle />
-        </Link>
+        </AppLink>
         <nav aria-label="Primary" className="flex flex-1 flex-col justify-between">
           <SidebarLinks items={items} />
           <div className="flex flex-col gap-3">
@@ -49,22 +49,22 @@ export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, chi
       </aside>
 
       <header className="sticky top-0 z-30 flex items-end justify-between border-b border-border bg-chrome/95 px-4 pb-2.5 backdrop-blur lg:hidden" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
-        <Link href="/" className="flex items-center gap-2 py-1" aria-label="AFTERIMAGE home">
+        <AppLink href="/" className="flex items-center gap-2 py-1" aria-label="AFTERIMAGE home">
           <BrandMark size={20} />
           <Wordmark />
-        </Link>
+        </AppLink>
         <div className="flex items-center gap-2">
           {provider === "demo" ? <Badge tone="warn">Demo</Badge> : null}
           {user ? (
             unseenRuns > 0 ? (
-              <Link href="/playlists" className="text-xs text-accent">
+              <AppLink href="/playlists" className="text-xs text-accent">
                 {unseenRuns} new refresh{unseenRuns === 1 ? "" : "es"}
-              </Link>
+              </AppLink>
             ) : null
           ) : (
-            <Link href="/signin" className={buttonClass("secondary", "sm")}>
+            <AppLink href="/signin" className={buttonClass("secondary", "sm")}>
               Sign in
-            </Link>
+            </AppLink>
           )}
         </div>
       </header>
@@ -103,9 +103,9 @@ function AccountBlock({ user, provider, unseenRuns }: { user: ShellUser | null; 
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-fg-subtle">You&apos;re browsing as a guest. Sign in to save playlists and automate refreshes.</p>
-          <Link href="/signin" className={buttonClass("secondary", "sm", "justify-center")}>
+          <AppLink href="/signin" className={buttonClass("secondary", "sm", "justify-center")}>
             Sign in
-          </Link>
+          </AppLink>
         </div>
       )}
       {provider === "demo" ? <p className="mt-2 text-2xs text-warn">Demo mode: fictional catalogue, simulated music service.</p> : null}

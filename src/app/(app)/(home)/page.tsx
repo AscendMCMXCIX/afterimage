@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/shell/app-link";
 import { PlaylistLink } from "@/components/playlist/playlist-link";
 import { and, asc, desc, eq, gt, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/server/db";
@@ -43,17 +43,17 @@ export default async function HomePage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link href="/import" className={buttonClass("secondary")}>
+          <AppLink href="/import" className={buttonClass("secondary")}>
             Import
-          </Link>
-          <Link href="/create" className={buttonClass("primary")}>
+          </AppLink>
+          <AppLink href="/create" className={buttonClass("primary")}>
             Create a playlist
-          </Link>
+          </AppLink>
         </div>
       </header>
 
       {playlists.length === 0 ? (
-        <EmptyState title="Start with a playlist" action={<Link href="/create" className={buttonClass("primary")}>Create a playlist</Link>}>
+        <EmptyState title="Start with a playlist" action={<AppLink href="/create" className={buttonClass("primary")}>Create a playlist</AppLink>}>
           Build one from artists, tracks, genres or a mood, or import one of your Spotify playlists to optimise it and keep it fresh automatically.
         </EmptyState>
       ) : (
@@ -63,9 +63,9 @@ export default async function HomePage() {
               <h2 id="recent" className="label-text">
                 Recently edited
               </h2>
-              <Link href="/playlists" className="text-sm text-fg-subtle hover:text-fg">
+              <AppLink href="/playlists" className="text-sm text-fg-subtle hover:text-fg">
                 All playlists
-              </Link>
+              </AppLink>
             </div>
             <ul className="panel divide-y divide-border p-0">
               {playlists.slice(0, 6).map((p) => {
@@ -149,12 +149,12 @@ function Welcome({ demo }: { demo: boolean }) {
       <h1 className="mt-2 text-2xl font-semibold tracking-tight text-fg">Create and manage your playlists</h1>
       <p className="mt-3 max-w-xl text-md text-fg-subtle">AFTERIMAGE builds playlists from what you choose, orders them to flow, and keeps them fresh on Spotify on a schedule you set.</p>
       <div className="mt-6 flex flex-wrap gap-2">
-        <Link href="/create" className={buttonClass("primary", "lg")}>
+        <AppLink href="/create" className={buttonClass("primary", "lg")}>
           Create a playlist
-        </Link>
-        <Link href="/signin" className={buttonClass("secondary", "lg")}>
+        </AppLink>
+        <AppLink href="/signin" className={buttonClass("secondary", "lg")}>
           Sign in with {demo ? "a demo account" : "Spotify"}
-        </Link>
+        </AppLink>
       </div>
       <ul className="mt-12 grid gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-3">
         {points.map((p) => (

@@ -190,6 +190,26 @@ describe("one press, one write (actions with idempotency keys)", () => {
     expect(await rowCount(schema.demoRemotePlaylists)).toBe(remoteBefore + 1);
   });
 
+  it("Sync to a new playlist that fails after the playlist was created: a retry never creates a second one", async () => {
+    const { vi } = await import("vitest");
+    const { DemoLibrary } = await import("@/server/demo/library");
+    const { exportPlaylistAction } = await import("@/server/actions/playlists");
+    const { seedDemoUser, savePlaylist, as, rowCount } = await import("./helpers");
+    const account = await seedDemoUser();
+    const p = await savePlaylist(account.user.id);
+    const remoteBefore = await rowCount(schema.demoRemotePlaylists);
+    const failing = vi.spyOn(DemoLibrary.prototype, "replaceItems").mockRejectedValueOnce(new Error("lost"));
+    const first = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: KEY, id: p.id, target: "new" }));
+    expect(first).toMatchObject({ ok: false, code: "provider_uncertain" });
+    const again = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: KEY, id: p.id, target: "new" }));
+    expect(again).toMatchObject({ ok: false, code: "provider_uncertain" });
+    failing.mockRestore();
+    expect(await rowCount(schema.demoRemotePlaylists)).toBe(remoteBefore + 1);
+    // The playlist is linked, so the next Sync (a new intent) updates it.
+    const [row] = await db().select({ link: schema.playlists.providerPlaylistId }).from(schema.playlists).where(eq(schema.playlists.id, p.id));
+    expect(row?.link).toBeTruthy();
+  });
+
   it("a saved edit retried with the same key gets its first answer, not a version conflict", async () => {
     const { updatePlaylistAction } = await import("@/server/actions/playlists");
     const { seedDemoUser, savePlaylist, as, versionItems } = await import("./helpers");

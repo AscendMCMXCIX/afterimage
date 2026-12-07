@@ -132,7 +132,7 @@ AFTERIMAGE is free with no tiers or ads (owner's decision). If that ever changes
 
 Nothing here needs a credential or money. Details in docs/RESPONSIVENESS.md.
 
-- [ ] **38. Approve the merge of pull request #1** once CI is green. It includes migration 0007 (two new tables, nothing existing changes), applied by the build. Rollback is redeploying the previous version from Vercel.
+- [ ] **38. Approve the merge of pull request #1** once CI is green. It includes migrations 0007 and 0008 (two new tables, nothing existing changes), applied by the build. Rollback is redeploying the previous version from Vercel.
 - [ ] **39. Check that Fluid compute is on** (Vercel → the project → Settings → Functions → Fluid Compute; it is the default for projects created since 2025). Playlist generation now uses the platform's default time limit, which with Fluid compute is 300 seconds on Hobby and without it only 10. Leave it on; it costs nothing on Hobby.
 - [ ] **40. After the deployment, open Owner → Diagnostics** once you've used the app a little: requests should be counted there. It is owner-only and shows anonymous counts.
 

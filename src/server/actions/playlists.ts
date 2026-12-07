@@ -20,6 +20,8 @@ import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
 import { once } from "../idempotency";
+import { log } from "../log";
+import { ProviderError } from "@/providers/types";
 import { getFeatureFlags } from "../settings";
 import { nextCurationState, recordNotForMeV2, refreshV2, reorderV2 } from "../curation/engine";
 import { curationStateSchema } from "@/lib/curation-state";
@@ -125,11 +127,17 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
         return { providerPlaylistId: playlist.providerPlaylistId, externalUrl: fresh?.externalUrl ?? null };
       }
       const created = await library.createPlaylist({ name: playlist.name, description: playlist.description, isPublic: data.isPublic });
-      // Linked at once: if adding the tracks fails, the next Sync updates this playlist instead of
-      // creating another one.
-      await markSynced(db(), playlist.id, created.snapshotId, created.id, library.id);
-      const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
-      await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
+      // The playlist now exists on Spotify. Whatever fails from here, a retry with this key must not
+      // create another: the failure is stored as an unknown outcome (the key stays claimed), and the
+      // playlist is linked, so the next Sync (a new key) updates it instead.
+      try {
+        await markSynced(db(), playlist.id, created.snapshotId, created.id, library.id);
+        const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
+        await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
+      } catch {
+        log.warn("export: created on the provider, finishing failed", { stage: "after-create" });
+        throw new ProviderError("The playlist was created on Spotify, but its tracks may not have been added. Reload this page, then use Sync to update it.", "uncertain");
+      }
       await recordUsage({ userId: user.id }, "export");
       revalidatePath(`/playlists/${playlist.id}`);
       return { providerPlaylistId: created.id, externalUrl: created.externalUrl };

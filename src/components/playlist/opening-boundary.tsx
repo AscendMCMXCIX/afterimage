@@ -6,6 +6,7 @@ import { getOpening, getServerOpening, pathOf, settleOpening, subscribeOpening }
 import { PageLoading } from "@/components/shell/page-loading";
 import { toast } from "@/components/ui/toaster";
 import { getConnectivity } from "@/lib/connectivity";
+import { listenForSignOut } from "@/lib/local-work";
 
 /*
   Shows the target page's loading screen the moment a navigation or playlist link is pressed, in
@@ -27,6 +28,16 @@ export function OpeningBoundary({ children, giveUpMs = 20_000 }: { children: Rea
   React.useEffect(() => {
     if (opening && !opening.settled && opening.from !== here) settleOpening();
   }, [opening, here]);
+
+  // Another tab signed out: this tab's unsaved work goes too (src/lib/local-work.ts).
+  React.useEffect(() => listenForSignOut(), []);
+
+  // Back or Forward replaces whatever was being opened.
+  React.useEffect(() => {
+    if (!waiting) return;
+    window.addEventListener("popstate", settleOpening);
+    return () => window.removeEventListener("popstate", settleOpening);
+  }, [waiting]);
 
   // Never wait forever.
   React.useEffect(() => {

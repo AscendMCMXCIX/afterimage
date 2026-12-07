@@ -4,6 +4,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { ProviderError } from "@/providers/types";
 import { db, schema } from "./db";
 import { ConflictError } from "./playlists";
+import { log } from "./log";
 
 /*
   Idempotent writes. The browser makes one random key per intent (one press of Save, Sync or
@@ -19,8 +20,10 @@ import { ConflictError } from "./playlists";
   - If the first request failed, its key is released, so trying again really tries again; except
     when the outcome is unknown (a write to Spotify whose answer was lost): then the key stays and
     repeats get the same "check first" answer, so a retry can't do it a second time.
-  - If the work succeeded but its result couldn't be stored, the key stays claimed (and counts as
-    abandoned after ABANDONED_MS), so a retry can't redo work that was done.
+  - If the work succeeded but its result couldn't be stored (the database failed twice in a row),
+    the key stays claimed, so a retry in the next ABANDONED_MS answers "still working" instead of
+    redoing the work. After that the key counts as abandoned and a retry runs again: a rare
+    double failure, logged as "idempotency result not stored".
 
   Keys are scoped to the user and kept for a day (src/server/retention.ts).
 */
@@ -58,6 +61,7 @@ async function store<T>(userId: string, key: string, result: Stored<T>): Promise
       // One more try; if storing still fails the key stays claimed (see above).
     }
   }
+  log.warn("idempotency result not stored", { kind: "value" in result ? "value" : "uncertain" });
 }
 
 function replay<T>(result: unknown): T {

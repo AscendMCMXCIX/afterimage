@@ -150,8 +150,10 @@ against real Spotify.
 - Measured locally against a production build in demo mode, with slowness created in the browser.
   The deployed site (cold starts, real Spotify) has not been measured after these changes; that
   needs the deployment.
-- Links other than the navigation and playlist links (for example "Create a playlist" on the home
-  page) show their pressed state and then the page, without an intermediate loading screen.
+- Links between signed-in pages use `AppLink`, `PlaylistLink` or the navigation, which show the
+  loading screen at once; a link written as plain `next/link` in future would not. A navigation
+  that a server redirect sends back to the page it started from leaves its loading screen up until
+  the 20-second give-up.
 - A page loaded directly (typed address, refresh) shows nothing until the server has rendered it;
   the server is fast when warm, but a cold start is felt there.
 - Browser reports and diagnostics count failures; they don't record which person had them, by
@@ -163,10 +165,25 @@ against real Spotify.
 - The guarantees against duplicates rely on the idempotency table; keys and their answers are kept
   for a day.
 
+## Independent review
+
+One review of the whole change, and a second of the fix round after it (7 December 2026). The first
+found one blocker (a kept key could replay an older save for new content) and several issues of
+moderate severity; all were fixed with tests. The second found no blockers and six minor points,
+all addressed:
+
+- a Spotify "new playlist" sync that failed after the playlist was created is now stored as an
+  unknown outcome, so a retry can't create a second one (regression test in
+  `tests/db/reliability.test.ts`);
+- the "result not stored" case is logged and its comment says how long the protection lasts;
+- migration 0008 adds `request_hash` to any database that ran an earlier copy of 0007;
+- the remaining in-page links show the loading screen at once, and a replaced navigation clears it;
+- signing out clears saved work in every open tab, and the legal pages say exactly when it goes.
+
 ## Deployment and rollback
 
-- Migration `0007_ops_metrics_idempotency` adds the `op_metrics` and `idempotency_keys` tables
-  (with `request_hash`). It only adds; nothing existing changes. It is applied by the build, like
+- Migrations `0007_ops_metrics_idempotency` and `0008_request_hash_column` add the `op_metrics`
+  and `idempotency_keys` tables (with `request_hash`). They only add; nothing existing changes. It is applied by the build, like
   the earlier migrations.
 - No new environment variables, services or paid features.
 - Rollback: redeploy the previous version from Vercel. The new tables are then simply unused and

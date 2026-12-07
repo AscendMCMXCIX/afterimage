@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AppLink } from "@/components/shell/app-link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { currentItems, listVersions } from "@/server/playlists";
@@ -44,9 +44,9 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
     <>
       <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <Link href="/playlists" className="label-text hover:text-fg">
+          <AppLink href="/playlists" className="label-text hover:text-fg">
             Playlists
-          </Link>
+          </AppLink>
           <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-fg sm:text-2xl">{playlist.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-subtle">
             <span className="tabular">
@@ -78,7 +78,7 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
       {!ctx.connection ? (
         <div className="mb-4">
           <Notice tone="warn" title="Spotify isn't connected">
-            Reconnect Spotify from <Link href="/settings" className="underline">Account</Link> to sync, import and refresh playlists.
+            Reconnect Spotify from <AppLink href="/settings" className="underline">Account</AppLink> to sync, import and refresh playlists.
           </Notice>
         </div>
       ) : null}
