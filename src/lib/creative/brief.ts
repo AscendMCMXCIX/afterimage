@@ -169,7 +169,8 @@ export function buildBrief(input: BriefInput): Brief {
   // A name made from a Spotify pick ("… and beyond", "Inspired by …") would carry it into the request.
   const spotifyLabels = input.references.filter((r) => r.kind !== "text" && r.kind !== "genre" && r.kind !== "mood" && !fromOpenData(r, demo)).map((r) => cleanLine(r.label, 100).toLowerCase()).filter((l) => l.length >= 2);
   const spotifyExcluded = (a.excludedArtists ?? []).filter((x) => !(MBID.test(x.id) || (demo && x.id.startsWith("dart_")))).map((x) => cleanLine(x.name, 100).toLowerCase()).filter((l) => l.length >= 2);
-  let name = cleanLine(input.name, 100);
+  // A refresh never names the playlist: its name may have come from Spotify (an import, or a copy of one).
+  let name = input.mode === "refresh" ? "" : cleanLine(input.name, 100);
   if (name && [...spotifyLabels, ...spotifyExcluded].some((l) => name.toLowerCase().includes(l))) {
     withheld.push({ label: `Playlist name: ${name}`, reason: "It contains something picked from Spotify, so it stays out of the request." });
     name = "";

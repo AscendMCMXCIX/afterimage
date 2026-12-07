@@ -58,37 +58,41 @@ export async function matchSuggestions(ctx: MatchContext, suggestions: Suggestio
   let stopped = false;
   const demo = ctx.source.id === "demo";
 
-  const one = async (s: Suggestion, i: number) => {
-    // The demo catalogue searches plain words; Spotify understands field filters, with plain words as a second try.
-    const queries = demo ? [plainQuery(s)] : [fieldQuery(s), plainQuery(s)];
-    for (const q of queries) {
-      if (stopped || calls >= maxCalls) {
-        stopped = true;
-        return;
-      }
-      calls++;
-      let found: Track[];
-      try {
-        found = (await ctx.source.search(q, ["track"], { limit: 5 })).tracks;
-      } catch (err) {
-        if (err instanceof ProviderError && (err.kind === "rate_limited" || err.kind === "quota")) stopped = true;
-        if (err instanceof ProviderError && err.kind === "auth") throw err;
-        return;
-      }
-      const m = matchRecording(asRecording(s, i), found.map(toCandidate), opts);
-      const t = m ? found.find((x) => x.id === m.catalogueId) : undefined;
-      if (t) {
-        out[i] = t;
-        return;
-      }
+  const one = async (s: Suggestion, i: number, q: string) => {
+    if (stopped || calls >= maxCalls) {
+      stopped = true;
+      return;
     }
+    calls++;
+    let found: Track[];
+    try {
+      found = (await ctx.source.search(q, ["track"], { limit: 5 })).tracks;
+    } catch (err) {
+      if (err instanceof ProviderError && (err.kind === "rate_limited" || err.kind === "quota")) stopped = true;
+      if (err instanceof ProviderError && err.kind === "auth") throw err;
+      return;
+    }
+    const m = matchRecording(asRecording(s, i), found.map(toCandidate), opts);
+    const t = m ? found.find((x) => x.id === m.catalogueId) : undefined;
+    if (t) out[i] = t;
   };
 
-  const queue = suggestions.map((s, i) => [s, i] as const);
-  const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) await one(next[0], next[1]);
+  const pass = async (query: (s: Suggestion) => string, which: number[]) => {
+    const queue = which.slice();
+    const worker = async () => {
+      for (let i = queue.shift(); i !== undefined; i = queue.shift()) await one(suggestions[i]!, i, query(suggestions[i]!));
+    };
+    await Promise.all(Array.from({ length: Math.max(1, ctx.concurrency ?? 4) }, worker));
   };
-  await Promise.all(Array.from({ length: Math.max(1, ctx.concurrency ?? 4) }, worker));
+  // The demo catalogue searches plain words. Spotify understands field filters: one filtered search
+  // for every suggestion first, so a long list is looked up in full, then plain words for the misses.
+  const all = suggestions.map((_, i) => i);
+  if (demo) await pass(plainQuery, all);
+  else {
+    await pass(fieldQuery, all);
+    const misses = all.filter((i) => !out[i]);
+    if (misses.length && !stopped) await pass(plainQuery, misses);
+  }
   return { tracks: out, calls, stoppedEarly: stopped };
 }
 
@@ -161,9 +165,10 @@ export async function draftFromAnswer(ctx: MatchContext, request: GenerationRequ
   const advanced = request.advanced;
   const keep: PlaylistItem[] = [];
   if (advanced?.includeReferenceTracks !== false) {
+    const excluded = exclusionTest(advanced);
     for (const r of request.references.filter((x) => x.kind === "track" && x.id).slice(0, 12)) {
       const t = await ctx.source.getTrack(r.id!).catch(() => null);
-      if (t && !keep.some((k) => k.track.id === t.id)) keep.push({ track: t, locked: true, pinned: false, reason: "You chose this track." });
+      if (t && !excluded(t) && !keep.some((k) => k.track.id === t.id)) keep.push({ track: t, locked: true, pinned: false, reason: "You chose this track." });
     }
   }
   const avoidExplicit = advanced?.explicit === "avoid";

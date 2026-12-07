@@ -130,8 +130,8 @@ export function HandoffSteps({ brief, storageKey, busy, disabledReason, submitLa
             <Notice tone="info" title="Left out of the request">
               <span className="block">Things picked from Spotify never go to ChatGPT or any AI. Your settings still apply when the answer is matched.</span>
               <ul className="mt-1 list-disc pl-5" data-testid="chatgpt-withheld">
-                {brief.withheld.map((w) => (
-                  <li key={w.label}>{w.label}</li>
+                {brief.withheld.map((w, i) => (
+                  <li key={i}>{w.label}</li>
                 ))}
               </ul>
             </Notice>

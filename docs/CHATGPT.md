@@ -36,9 +36,9 @@ Using the loopback flow from a website, scraping ChatGPT, calling `backend-api` 
 4. Back in AFTERIMAGE, tap **Paste** (or touch and hold the box), then **Build playlist from answer**.
 5. The draft opens in the usual editor: reorder, lock, replace or remove tracks, then **Save playlist**. "How this playlist was made" lists the suggestions that weren't found.
 
-**A playlist → Modify → Refresh with ChatGPT** works the same way. Choose the share of tracks to swap and add a few words if you like. AFTERIMAGE proposes the swap, and you review it and apply it (or save it as a new playlist), exactly as with Smart refresh.
+**A playlist → Modify → Refresh with ChatGPT** works the same way. Choose the share of tracks to swap and add a few words if you like. AFTERIMAGE proposes the swap, and you review it and apply it (or save it as a new playlist), exactly as with Smart refresh. On a playlist made with curation engine v2, the swapped-out tracks are remembered, so a later refresh doesn't bring them straight back.
 
-The pasted answer and the open panel are kept in the tab (`sessionStorage`, keys starting `afterimage:`). Switching to the ChatGPT app and back, even if Safari reloads the page, loses nothing. Signing out clears them.
+The pasted answer and the open panel are kept in the tab (`sessionStorage`, keys starting `afterimage:`); in a refresh, so are "In your words" and the share to swap, so the request still matches the answer. Switching to the ChatGPT app and back, even if Safari reloads the page, loses nothing. Signing out clears them.
 
 ## What may go to ChatGPT
 
@@ -48,7 +48,7 @@ The request is built in the browser by `src/lib/creative/brief.ts`. It contains 
 - genres and moods: typed by the person or picked from AFTERIMAGE's own lists;
 - artists found through the MusicBrainz search (source `musicbrainz` with a MusicBrainz id), as artists to build around or to leave out;
 - the length, energy, vocals, release years, explicit preference and most tracks per artist;
-- the playlist's name, unless it contains something picked from Spotify (an automatic name such as "… and beyond").
+- in Create, the name the person typed, unless it contains something picked from Spotify. The automatic name ("Inspired by …", "… and beyond") is never used, and a refresh never includes the playlist's name, because it may have come from Spotify (an import, or a copy saved from one).
 
 Everything that came from Spotify is left out and listed under "Left out of the request": tracks, albums, playlists and artists picked from Spotify search, Spotify artists excluded in the advanced settings, and an imported playlist's name and tracks. So Spotify content and metadata never reach ChatGPT or any AI, as the Spotify Developer Policy requires. Those choices still apply locally: excluded artists stay out, and picked tracks stay in, locked.
 
@@ -65,11 +65,11 @@ The answer is untrusted text (`src/lib/creative/answer.ts`):
 
 Matching (`src/server/creative/handoff.ts`):
 
-- Each suggestion becomes a catalogue search (Spotify's field search, then plain words), at most 90 searches an answer, four at a time.
-- A suggestion counts only when a result has the same normalised title and a matching artist, using the curation engine's matcher (`src/curation/match/catalogue.ts`). No match is better than a wrong match.
+- Each suggestion becomes a catalogue search: first Spotify's field search for every suggestion, then plain words for the ones not found. At most 90 searches per answer, four at a time, so a long list is looked up in full before any second try.
+- A suggestion counts only when a result has the same normalised title and a matching artist, using the curation engine's matcher (`src/curation/match/catalogue.ts`). Titles in any script keep their words, and a title or artist with nothing left to compare matches nothing. No match is better than a wrong match.
 - Unmatched suggestions are listed, never guessed.
 - Applied locally:
-  - excluded artists (by id and by name);
+  - excluded artists (by id and by name), reference tracks included;
   - no explicit tracks, if asked;
   - most tracks per artist;
   - duplicates, including tracks already in the playlist on a refresh;

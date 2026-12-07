@@ -105,7 +105,6 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
           origin={playlist.origin}
           linked={linked}
           chatgpt={{
-            name: playlist.origin === "generated" ? playlist.name : "",
             targetDurationMs: playlist.targetDurationMs,
             references: playlist.request?.references ?? [],
             advanced: playlist.request?.advanced,

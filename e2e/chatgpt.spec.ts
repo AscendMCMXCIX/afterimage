@@ -82,6 +82,26 @@ test("create: the pasted answer survives a reload (switching to the ChatGPT app 
   await expect(page.locator("#describe")).toHaveValue("quiet piano for reading");
 });
 
+test("create: a track picked from the music service stays out of the request, automatic name included", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/create");
+  await page.getByLabel("Search for artists, tracks or albums").fill("glass");
+  const results = page.locator("#ref-search-results");
+  const trackHit = results.getByRole("button").filter({ hasText: /Track ·/ }).first();
+  await expect(trackHit).toBeVisible();
+  const title = (await trackHit.locator("span.block").first().textContent())!.trim();
+  await trackHit.click();
+  await openHandoff(page);
+  await page.getByText("What ChatGPT will see").click();
+  const brief = page.getByTestId("chatgpt-brief");
+  await expect(brief).toContainText("Suggest a playlist");
+  await expect(brief).not.toContainText(title);
+  await expect(brief).not.toContainText("Inspired by");
+  await expect(page.getByTestId("chatgpt-withheld")).toContainText(`Track: ${title}`);
+  // The automatic name ("Inspired by …") is never offered to the request at all, so nothing is withheld for it.
+  await expect(page.getByTestId("chatgpt-withheld")).not.toContainText("Playlist name");
+});
+
 test("create: an answer with nothing usable says so and keeps the form", async ({ page }) => {
   await signIn(page);
   await page.goto("/create");
@@ -113,7 +133,14 @@ test("refresh: swap tracks for ChatGPT's suggestions, review the proposal and ap
   await expect(page.getByTestId("chatgpt-refresh")).toBeVisible();
   await page.getByText("What ChatGPT will see").click();
   await expect(page.getByTestId("chatgpt-brief")).toContainText("new tracks to refresh my playlist");
+  // Switching to the ChatGPT app and back can reload the page: the panel, its words and the share to swap come back.
+  await page.getByLabel(/In your words/).fill("more late-night warmth");
   await page.getByTestId("chatgpt-answer").fill(answerFor(fresh));
+  await page.reload();
+  await expect(page.getByTestId("chatgpt-refresh")).toBeVisible();
+  await expect(page.getByLabel(/In your words/)).toHaveValue("more late-night warmth");
+  await expect(page.getByLabel("Share of tracks to swap")).toHaveValue("30");
+  await expect(page.getByTestId("chatgpt-answer")).toHaveValue(answerFor(fresh));
   await page.getByTestId("chatgpt-build").click();
   await expect(proposal).toBeVisible();
   await expect(proposal).toContainText(/Refreshed with ChatGPT/);

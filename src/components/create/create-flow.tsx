@@ -198,7 +198,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
       return !v;
     });
   const chatOp = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 15_000, timeoutMs: 95_000 });
-  const brief = React.useMemo(() => buildBrief({ mode: "create", ...request, demo: provider === "demo" }), [request, provider]);
+  const brief = React.useMemo(() => buildBrief({ mode: "create", ...request, name: name.trim(), demo: provider === "demo" }), [request, name, provider]);
   const importAnswer = (answer: string) => {
     if (chatOp.busy || busy) return;
     void chatOp.run((signal) => getResult<PlaylistDraft>("/api/chatgpt/answer", { signal, timeoutMs: 90_000, body: { request, answer } }), {

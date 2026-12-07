@@ -26,8 +26,6 @@ type Mode = Proposal["mode"] | "chatgpt";
 
 /** What the ChatGPT refresh may put in its request (src/lib/creative/brief.ts filters it again). */
 export interface ChatGptRefreshInput {
-  /** Empty for an imported playlist: its name came from Spotify. */
-  name: string;
   targetDurationMs: number;
   references: Reference[];
   advanced?: AdvancedControls;
@@ -60,10 +58,43 @@ export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId
   const scrollToProposal = React.useRef(false);
   const [notes, setNotes] = React.useState("");
   const modes = chatgpt ? [...MODES, CHATGPT_MODE] : MODES;
+  // The playlist's name stays out of the request: it may have come from Spotify (an import, or a copy of one).
   const brief = React.useMemo(
-    () => (chatgpt ? buildBrief({ mode: "refresh", name: chatgpt.name, targetDurationMs: chatgpt.targetDurationMs, references: chatgpt.references, advanced: chatgpt.advanced, notes, replaceCount: Math.max(1, Math.round((chatgpt.swappable * rotation) / 100)), demo: chatgpt.demo }) : null),
+    () => (chatgpt ? buildBrief({ mode: "refresh", name: "", targetDurationMs: chatgpt.targetDurationMs, references: chatgpt.references, advanced: chatgpt.advanced, notes, replaceCount: Math.max(1, Math.round((chatgpt.swappable * rotation) / 100)), demo: chatgpt.demo }) : null),
     [chatgpt, notes, rotation],
   );
+
+  // Switching to the ChatGPT app and back can make Safari reload the page: the ChatGPT panel, its
+  // words and the share to swap come back as they were, so the request still matches the answer.
+  const restored = React.useRef(false);
+  React.useEffect(() => {
+    if (!chatgpt) return;
+    try {
+      const raw = sessionStorage.getItem(chatStateKey(playlistId));
+      if (raw) {
+        const s = JSON.parse(raw) as { notes?: unknown; rotation?: unknown };
+        // sessionStorage exists only in the browser, so this comes back once after hydration (as in Create).
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMode("chatgpt");
+        if (typeof s.notes === "string") setNotes(s.notes.slice(0, 300));
+        if (typeof s.rotation === "number" && s.rotation >= 5 && s.rotation <= 60) setRotation(Math.round(s.rotation));
+      }
+    } catch {
+      // ignore
+    }
+    restored.current = true;
+    // Once, after hydration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  React.useEffect(() => {
+    if (!chatgpt || !restored.current) return;
+    try {
+      if (mode === "chatgpt") sessionStorage.setItem(chatStateKey(playlistId), JSON.stringify({ notes, rotation }));
+      else sessionStorage.removeItem(chatStateKey(playlistId));
+    } catch {
+      // ignore
+    }
+  }, [chatgpt, mode, notes, rotation, playlistId]);
 
   React.useEffect(() => {
     if (!proposal || !scrollToProposal.current) return;
@@ -93,6 +124,7 @@ export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId
       onSuccess: (data) => {
         try {
           sessionStorage.removeItem(chatAnswerKey(playlistId));
+          sessionStorage.removeItem(chatStateKey(playlistId));
         } catch {
           // ignore
         }
@@ -244,6 +276,7 @@ export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId
 }
 
 const chatAnswerKey = (playlistId: string) => `afterimage:refresh-chatgpt:${playlistId}`;
+const chatStateKey = (playlistId: string) => `afterimage:refresh-chatgpt-state:${playlistId}`;
 
 function ProposedList({ items, added }: { items: PlaylistItem[]; added: Set<string> }) {
   return (

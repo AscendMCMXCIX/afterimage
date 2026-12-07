@@ -329,15 +329,20 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
     if (sel.filtered) notes.push(`${sel.filtered} matched suggestion${sel.filtered === 1 ? " was" : "s were"} already in the playlist or left out by your settings.`);
     const d: PlaylistDiff = diffPlaylists(items, proposed);
     const removedKeys = new Set(d.removed.map((t) => trackKey(t)));
+    const removedItems = items.filter((i) => removedKeys.has(trackKey(i.track)));
+    // A curation v2 playlist remembers what was rotated out, so a later refresh doesn't bring it straight back.
+    const stored = playlist.request?.curation;
+    const curation: Proposal["curation"] = stored ? { recordings: {}, recentlyRemoved: removedItems.map((i) => stored.recordings[i.track.id]).filter((m): m is string => !!m) } : undefined;
     return {
       mode: "smart",
       baseVersion: playlist.currentVersion,
       items: proposed,
       diff: { added: d.added.length, removed: d.removed.length, moved: d.moved, kept: d.kept.length },
       addedKeys: d.added.map((t) => trackKey(t)),
-      removedItems: items.filter((i) => removedKeys.has(trackKey(i.track))),
+      removedItems,
       notes,
       externalChange,
+      ...(curation ? { curation } : {}),
     };
   });
 }

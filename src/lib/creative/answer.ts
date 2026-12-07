@@ -113,10 +113,17 @@ function fromJson(input: string): ParseResult | null {
 
 /** "1. Artist – Title", "Artist - Title", "• Artist — Title (why)". */
 const LINE = /^\s*(?:\d{1,3}[.)]\s*|[-*•]\s+)?(.+?)\s+[–—-]\s+(.+?)\s*$/;
+/** '1. "Title" by Artist' (a quoted title, then "by"). */
+const BY_LINE = /^\s*(?:\d{1,3}[.)]\s*|[-*•]\s+)?["“]([^"”]+)["”]\s+by\s+(.+?)\s*$/i;
 
 function fromLines(input: string): ParseResult {
   const raw: Suggestion[] = [];
   for (const line of input.split(/\r?\n/).slice(0, 400)) {
+    const by = BY_LINE.exec(line);
+    if (by) {
+      raw.push({ artist: clean(by[2]!.replace(/\s+[–—-]\s+.*$/, ""), 120), title: clean(by[1]!, 200) });
+      continue;
+    }
     const m = LINE.exec(line);
     if (!m) continue;
     const artist = clean(m[1]!.replace(/^["'“]|["'”]$/g, ""), 120);

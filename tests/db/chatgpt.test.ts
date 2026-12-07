@@ -1,13 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
-import { importChatGptAnswerAction } from "@/server/actions/create";
+import { generateAction, importChatGptAnswerAction } from "@/server/actions/create";
 import { applyProposalAction, proposeFromChatGptAction, saveDraftAction } from "@/server/actions/playlists";
 import { trackKey } from "@/engine/track-text";
 import type { PlaylistItem, Track } from "@/lib/playlist-types";
 import { demoDb } from "@/providers/demo/catalog";
 import { newJar, withJar } from "./next-mocks";
-import { as, exportedPlaylist, reload, seedDemoUser, setFlags, truncateAll, versionItems, type DemoAccount } from "./helpers";
+import { as, exportedPlaylist, reload, request, savePlaylist, seedDemoUser, setFlags, truncateAll, versionItems, type DemoAccount } from "./helpers";
 
 /*
   The manual ChatGPT handoff through the real actions and database: who may call it, that its draft
@@ -76,6 +76,35 @@ describe("proposeFromChatGptAction", () => {
     const applied = await as(a.jar, () => applyProposalAction({ id: playlist.id, baseVersion: p.baseVersion, mode: p.mode, items: p.items, target: "this" }));
     expect(applied.ok).toBe(true);
     expect((await reload(playlist.id)).currentVersion).toBe(2);
+  });
+
+  it("remembers the swapped-out recordings of a curation v2 playlist, so a later refresh doesn't bring them back", async () => {
+    const value = { guestMode: true, newAccounts: true, automation: true, inactiveDeletion: true, maintenanceMessage: null, curationV2: true };
+    await db().insert(schema.appSettings).values({ key: "feature_flags", value }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value } });
+    try {
+      const draft = await as(a.jar, () => generateAction(request("v2 chatgpt", 30, "rock")));
+      if (!draft.ok) throw new Error(draft.error);
+      const stored = draft.data.request?.curation;
+      expect(stored?.version).toBe(2);
+      const playlist = await savePlaylist(a.user.id, draft.data);
+      const before = await versionItems(playlist.id, playlist.currentVersion);
+      const inList = new Set(before.map((i) => trackKey(i.track)));
+      const fresh = variety.filter((t) => !inList.has(trackKey(t))).slice(0, 10);
+      const res = await as(a.jar, () => proposeFromChatGptAction({ id: playlist.id, answer: answerOf(fresh), rotationPercent: 30 }));
+      if (!res.ok) throw new Error(res.error);
+      const removed = res.data.removedItems.map((i) => stored!.recordings[i.track.id]).filter(Boolean);
+      expect(removed.length).toBeGreaterThan(0);
+      expect(res.data.curation?.recentlyRemoved).toEqual(removed);
+      const p = res.data;
+      const applied = await as(a.jar, () => applyProposalAction({ id: playlist.id, baseVersion: p.baseVersion, mode: p.mode, items: p.items, target: "this", curation: p.curation }));
+      expect(applied.ok).toBe(true);
+      const after = (await reload(playlist.id)).request?.curation;
+      expect(after?.recentlyRemoved).toEqual(expect.arrayContaining(removed as string[]));
+      // The recordings map now holds only tracks still in the list.
+      for (const id of Object.keys(after?.recordings ?? {})) expect(p.items.some((i) => i.track.id === id)).toBe(true);
+    } finally {
+      await setFlags({});
+    }
   });
 
   it("changes nothing when every track is locked", async () => {

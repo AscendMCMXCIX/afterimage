@@ -7,6 +7,9 @@ import { MAX_ANSWER_CHARS, parseAnswer } from "@/lib/creative/answer";
 import type { Reference } from "@/lib/playlist-types";
 import { DemoCatalog, demoDb } from "@/providers/demo/catalog";
 import { draftFromAnswer, matchSuggestions, selectMatched } from "@/server/creative/handoff";
+import { matchRecording } from "@/curation/match/catalogue";
+import type { CatalogSource } from "@/providers/types";
+import type { Track } from "@/lib/playlist-types";
 
 const MBID = "a74b1b7f-71a5-4011-9441-d0b5e4122711";
 const SPOTIFY_ID = "4Z8W4fKeB5YxbusRsdQVPb";
@@ -70,6 +73,11 @@ describe("ChatGPT brief: only user-entered and open-data references", () => {
     expect(b.text).toContain("warm 70s soul");
     expect(b.text).toMatch(/^Suggest \d+ new tracks to refresh my playlist\./);
   });
+
+  it("a refresh never names the playlist, whatever name it is given (a copy of an import keeps Spotify's name)", () => {
+    const b = buildBrief({ mode: "refresh", name: "Chill Vibes (refreshed)", targetDurationMs: 30 * 60_000, references: [], replaceCount: 3 });
+    expect(b.text).not.toContain("Chill Vibes");
+  });
 });
 
 describe("ChatGPT answer parser", () => {
@@ -95,6 +103,14 @@ describe("ChatGPT answer parser", () => {
     if (!r.ok) return;
     expect(r.answer.tracks[0]!.artist).not.toMatch(/[<>‮]/);
     expect(r.answer.tracks[0]!.title.length).toBe(200);
+  });
+
+  it('reads \'"Title" by Artist\' lines', () => {
+    const r = parseAnswer('1. "Karma Police" by Radiohead\n2. “Teardrop” by Massive Attack – moody');
+    expect(r.ok && r.answer.tracks).toEqual([
+      { artist: "Radiohead", title: "Karma Police" },
+      { artist: "Massive Attack", title: "Teardrop" },
+    ]);
   });
 
   it("refuses another format, empty answers and oversized answers", () => {
@@ -130,6 +146,48 @@ describe("Matching ChatGPT's suggestions on the catalogue", () => {
     const m = await matchSuggestions({ source, maxCalls: 2, concurrency: 1 }, real.slice(0, 5).map((t) => ({ artist: t.artists[0]!.name, title: t.title })), { avoidExplicit: false });
     expect(m.calls).toBe(2);
     expect(m.stoppedEarly).toBe(true);
+  });
+
+  it("looks every suggestion up once before a second try with plain words, so a long list isn't cut short", async () => {
+    const queries: string[] = [];
+    const t = real[0]!;
+    const source = {
+      id: "spotify",
+      search: async (q: string) => {
+        queries.push(q);
+        return { tracks: q.startsWith("track:") && q.includes(t.title) ? [t] : [], artists: [], albums: [], playlists: [] };
+      },
+    } as unknown as CatalogSource;
+    const suggestions = [{ artist: t.artists[0]!.name, title: t.title }, ...Array.from({ length: 5 }, (_, i) => ({ artist: `Nobody ${i}`, title: `Nothing ${i}` }))];
+    const m = await matchSuggestions({ source, maxCalls: 7, concurrency: 1 }, suggestions, { avoidExplicit: false });
+    expect(queries.slice(0, 6).every((q) => q.startsWith("track:"))).toBe(true);
+    expect(queries).toHaveLength(7);
+    expect(m.tracks[0]?.id).toBe(t.id);
+    expect(m.stoppedEarly).toBe(true);
+  });
+
+  it("matches non-Latin titles only to the same words, never to any other non-Latin song", () => {
+    const rec = { mbid: "x", title: "夜に駆ける", artists: [{ mbid: "", name: "YOASOBI" }], isrcs: [], lengthMs: null, year: null };
+    const cand = (id: string, title: string, artist: string) => ({ id, title, artistNames: [artist], isrc: null, durationMs: 200_000, explicit: false });
+    expect(matchRecording(rec, [cand("a", "群青", "YOASOBI")], { avoidExplicit: false })).toBeNull();
+    expect(matchRecording(rec, [cand("a", "群青", "YOASOBI"), cand("b", "夜に駆ける", "YOASOBI")], { avoidExplicit: false })?.catalogueId).toBe("b");
+    const symbols = { ...rec, title: "!!!", artists: [{ mbid: "", name: "???" }] };
+    expect(matchRecording(symbols, [cand("c", "...", "---")], { avoidExplicit: false })).toBeNull();
+  });
+
+  it("keeps an excluded artist's reference track out of the draft too", async () => {
+    const source = new DemoCatalog();
+    const ref = real[0];
+    const request = {
+      name: "x",
+      targetDurationMs: 20 * 60_000,
+      references: [{ kind: "track" as const, id: ref!.id, label: ref!.title }],
+      advanced: { excludedArtists: [{ id: ref!.artists[0]!.id, name: ref!.artists[0]!.name }], maxPerArtist: 10 },
+    };
+    const others = [...db.tracks.values()].filter((t) => t.artists.every((a) => a.id !== ref!.artists[0]!.id) && !/remix|live|acoustic/i.test(t.title)).slice(0, 3);
+    expect(others.length).toBe(3);
+    const d = await draftFromAnswer({ source }, request, { format: "json", tracks: others.map((t) => ({ artist: t.artists[0]!.name, title: t.title })), skipped: 0 });
+    expect(d.items.some((i: { track: Track }) => i.track.id === ref!.id)).toBe(false);
   });
 
   it("applies exclusions, the per-artist cap, duplicates and the length locally", () => {
