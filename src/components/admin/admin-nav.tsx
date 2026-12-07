@@ -10,6 +10,7 @@ const SECTIONS = [
   { href: "/admin/users", label: "Users" },
   { href: "/admin/jobs", label: "Jobs" },
   { href: "/admin/errors", label: "Errors" },
+  { href: "/admin/diagnostics", label: "Diagnostics" },
   { href: "/admin/security", label: "Security" },
   { href: "/admin/usage", label: "Usage & costs" },
   { href: "/admin/settings", label: "Settings" },

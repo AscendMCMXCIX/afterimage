@@ -61,6 +61,15 @@ export function formatCount(n: number): string {
   return `${n < 0 ? "-" : ""}${groupThousands(Math.round(Math.abs(n)).toString())}`;
 }
 
+/** A request's duration: "240 ms", "1.2 s", "48 s"; longer ones as a track length. */
+export function formatDurationMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 10_000) return `${(Math.round(ms / 100) / 10).toFixed(1)} s`;
+  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
+  return formatDuration(ms);
+}
+
 const KB = 1024;
 const MB = 1024 * KB;
 const GB = 1024 * MB;

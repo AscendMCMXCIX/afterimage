@@ -12,6 +12,7 @@ const SECTIONS: { path: string; heading: string }[] = [
   { path: "/admin/users", heading: "Users" },
   { path: "/admin/jobs", heading: "Jobs & refreshes" },
   { path: "/admin/errors", heading: "Errors" },
+  { path: "/admin/diagnostics", heading: "Diagnostics" },
   { path: "/admin/security", heading: "Security" },
   { path: "/admin/usage", heading: "Usage & costs" },
   { path: "/admin/settings", heading: "Settings" },

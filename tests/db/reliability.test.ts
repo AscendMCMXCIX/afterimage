@@ -199,3 +199,23 @@ describe("sync refuses to overwrite edits made on the music service", () => {
     expect((await as(account.jar, () => exportPlaylistAction({ id: p.id, target: "linked", overwrite: true }))).ok).toBe(true);
   });
 });
+
+describe("admin diagnostics", () => {
+  it("groups operations, separates browser reports, pings the database and finds a reference", async () => {
+    const { diagnostics, findReference } = await import("@/server/admin/diagnostics");
+    recordOp("action.save", "ok", 100);
+    recordOp("action.save", "ok", 300);
+    recordOp("action.save", "timeout", 9000);
+    recordOp("client.action_timeout:/create", "timeout", 0);
+    await settle();
+    const d = await diagnostics(7);
+    const save = d.server.find((h) => h.operation === "action.save")!;
+    expect(save).toMatchObject({ total: 3, failures: 1, slow: 1, maxMs: 9000, codes: [{ code: "timeout", count: 1 }] });
+    expect(save.avgMs).toBe(3133);
+    expect(d.browser.map((h) => h.operation)).toEqual(["client.action_timeout:/create"]);
+    expect(d.db.ok).toBe(true);
+    await db().insert(schema.appErrors).values({ source: "action.save", message: "boom", context: { ref: "3fa9c01b2d" } });
+    expect((await findReference("3FA9C01B2D")).map((e) => e.message)).toEqual(["boom"]);
+    expect(await findReference("not-a-ref'; drop")).toEqual([]);
+  });
+});

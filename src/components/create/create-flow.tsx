@@ -65,7 +65,8 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const [adv, setAdv] = React.useState<AdvancedControls>({ energy: null, vocals: "any", maxPerArtist: 3, explicit: "allow", yearFrom: null, yearTo: null, excludedArtists: [], includeReferenceTracks: true });
   const [error, setError] = React.useState<string | null>(null);
   const [stage, setStage] = React.useState<GenerationStage | null>(null);
-  const op = useOperation<PlaylistDraft>({ slowAfterMs: 20_000, timeoutMs: 95_000 });
+  // Generating only makes a draft (nothing is saved), so a timeout is reported as "try again", not "check first".
+  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 95_000 });
   const busy = op.busy;
   const router = useRouter();
   const [formLoaded, setFormLoaded] = React.useState(false);
