@@ -45,9 +45,10 @@ Status words used here:
 
 ### Latest results (7 December 2026)
 
-- `pnpm verify`: typecheck and lint clean, 241 unit tests passed, secret scan clean.
+- `pnpm verify`: typecheck and lint clean, 246 unit tests passed, secret scan clean.
 - `pnpm test:db`: 142 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and plan limits.
-- `pnpm test:e2e`: pending (see below).
+- `pnpm test:e2e`: 145 passed, 0 failed, 2 skipped (the maintenance-mode test runs on desktop only), on phone (iPhone 13 viewport), tablet and desktop, with axe on every page. After the engine change below, the create, guest, playlist and settings specs were run again: 69 passed.
+- The browser suite found and fixed: broad genre-only requests ("alternative", "rock") falling short of the requested length (the engine now widens to sub-genres and neighbours until there are enough distinct artists); the standard "how it was made" notes being shared between drafts and repeated; a Menu clipped at the bottom of the screen; lock and pin controls crowding rows on phones; a guest save bar that wrapped to five lines on phones; and the explicit-tracks switch stretching across the panel on desktop.
 - Database test work found and fixed two defects: an open redirect through dot segments in `safeNext`, and the one-running-refresh guard never firing (it matched a wrapped error message).
 - Independent security review: no critical or high findings. Nine medium and low findings, all fixed with regression tests:
   1. The owner role is re-checked against `OWNER_SPOTIFY_USER_IDS` on every request; removing an id demotes the account at once. An owner identity is never linked into another account.
@@ -88,3 +89,4 @@ Status words used here:
 - Two concurrent imports of the same Spotify playlist can create two copies (no unique index yet).
 - When a plan's automation count is lowered, the automations that keep running are the earliest created, not the most recently enabled. A choice for the user, or an "enabled at" column, would match expectations better.
 - Real-device Safari checks.
+- Pressing Escape in the "Add tracks" search first clears the field (the browser's own behaviour for search inputs), and only a second press closes the panel.

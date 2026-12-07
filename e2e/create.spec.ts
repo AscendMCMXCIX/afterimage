@@ -60,7 +60,8 @@ test.describe("create form", () => {
   });
 
   test("a genre outside the known list can still be generated from", async ({ page }) => {
-    await fillCreateForm(page, { genres: ["indie"], minutes: 30 });
+    // "zydeco" is not in the genre list (and is not an alias), so the note about search terms appears.
+    await fillCreateForm(page, { genres: ["zydeco"], minutes: 30 });
     await expect(page.getByRole("region", { name: "Direction" })).toContainText("It will still be used as a search term");
     // The note promises it will be used, so Generate must be available.
     await expect(page.getByTestId("generate")).toBeEnabled();
