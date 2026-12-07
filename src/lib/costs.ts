@@ -1,3 +1,4 @@
+import { formatBytes, groupThousands } from "./format";
 /*
   Operating-cost model for the owner dashboard (pure; unit-tested in costs.test.ts).
 
@@ -204,10 +205,6 @@ function clamp(n: number, lo: number, hi: number): number {
 
 /* Deterministic formatting (same output on the server and in every browser). */
 
-function groupThousands(intPart: string): string {
-  return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
-
 function money(prefix: string, n: number, decimals: number): string {
   if (!Number.isFinite(n)) return "—";
   const neg = n < 0;
@@ -231,18 +228,6 @@ export function formatHours(h: number): string {
   if (h > 0 && h < 0.01) return "<0.01 h";
   const [i, f] = Math.max(0, h).toFixed(2).split(".");
   return `${groupThousands(i ?? "0")}.${f ?? "00"} h`;
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${Math.max(0, Math.round(bytes))} B`;
-  if (bytes < MB) return `${(bytes / 1024).toFixed(0)} KB`;
-  if (bytes < GB) return `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0)} MB`;
-  return `${(bytes / GB).toFixed(2)} GB`;
-}
-
-export function formatCount(n: number): string {
-  if (!Number.isFinite(n)) return "—";
-  return `${n < 0 ? "-" : ""}${groupThousands(Math.round(Math.abs(n)).toString())}`;
 }
 
 export function emptyCostInputs(): CostInputs {

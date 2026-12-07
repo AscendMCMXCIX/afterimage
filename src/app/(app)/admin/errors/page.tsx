@@ -2,7 +2,7 @@ import { requirePageOwner } from "@/server/auth/guards";
 import { appErrorSources7d, listAppErrors } from "@/server/admin/activity";
 import { summariseDetails } from "@/server/admin/details";
 import { formatDateTime, relativeTime } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader } from "@/components/ui/misc";
 import { Mono, Muted, Panel } from "@/components/admin/ui";
 import { DataTable } from "@/components/admin/data-table";

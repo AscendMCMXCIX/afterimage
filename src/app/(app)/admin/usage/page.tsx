@@ -1,7 +1,7 @@
 import { requirePageOwner } from "@/server/auth/guards";
 import { USAGE_KINDS, apiUsageByOperation, apiUsageDaily, costInputs, usageEventsDaily } from "@/server/admin/usage";
 import { formatDate } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader } from "@/components/ui/misc";
 import { Mono, Panel } from "@/components/admin/ui";
 import { DataTable } from "@/components/admin/data-table";

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db, schema, type Tx } from "./db";
 import type { Entitlement } from "./entitlements";
 
@@ -31,7 +31,9 @@ export function scheduleProblem(s: ScheduleShape, ent: Entitlement): PolicyProbl
 
 /**
  * Whether this playlist is within the plan's number of automated playlists. The user's active
- * automations count in the order they were created, so the earliest ones keep running.
+ * automations count from the most recently turned on or resumed, so when a plan's limit drops, the
+ * ones the person chose last keep running and the rest pause with the reason on their next run.
+ * A playlist that isn't active yet would come on top of the active ones, so it needs a free place.
  */
 export async function withinManagedLimit(userId: string, playlistId: string, ent: Entitlement, tx: Tx = db()): Promise<boolean> {
   if (ent.unlimited) return true;
@@ -39,9 +41,9 @@ export async function withinManagedLimit(userId: string, playlistId: string, ent
     .select({ playlistId: schema.automations.playlistId })
     .from(schema.automations)
     .where(and(eq(schema.automations.userId, userId), eq(schema.automations.enabled, true), eq(schema.automations.paused, false)))
-    .orderBy(asc(schema.automations.createdAt), asc(schema.automations.id));
+    .orderBy(desc(schema.automations.enabledAt), asc(schema.automations.id));
   const position = rows.findIndex((r) => r.playlistId === playlistId);
-  const active = position === -1 ? rows.length : position; // not yet active: it would come last
+  const active = position === -1 ? rows.length : position; // not yet active: it needs a free place
   return active < ent.limits.managedPlaylists;
 }
 

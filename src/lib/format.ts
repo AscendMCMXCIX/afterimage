@@ -50,3 +50,24 @@ export function relativeTime(d: Date | string, now = new Date()): string {
   if (abs < 1) return "just now";
   return diff < 0 ? `${unit} ago` : `in ${unit}`;
 }
+
+/** Digits grouped in threes with commas (no locale data, so the server and every browser agree). */
+export function groupThousands(intPart: string): string {
+  return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+export function formatCount(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  return `${n < 0 ? "-" : ""}${groupThousands(Math.round(Math.abs(n)).toString())}`;
+}
+
+const KB = 1024;
+const MB = 1024 * KB;
+const GB = 1024 * MB;
+
+export function formatBytes(bytes: number): string {
+  if (bytes < KB) return `${Math.max(0, Math.round(bytes))} B`;
+  if (bytes < MB) return `${(bytes / KB).toFixed(0)} KB`;
+  if (bytes < GB) return `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0)} MB`;
+  return `${(bytes / GB).toFixed(2)} GB`;
+}

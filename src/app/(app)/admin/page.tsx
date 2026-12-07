@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePageOwner } from "@/server/auth/guards";
 import { getOverview, systemHealth, type Overview } from "@/server/admin/overview";
-import { formatBytes, formatCount } from "@/lib/costs";
+import { formatBytes, formatCount } from "@/lib/format";
 import { PageHeader, Badge, Notice } from "@/components/ui/misc";
 import { Figure, FigureGrid, KeyValues, Panel } from "@/components/admin/ui";
 

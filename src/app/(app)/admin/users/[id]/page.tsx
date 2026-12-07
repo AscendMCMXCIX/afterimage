@@ -6,7 +6,7 @@ import { getUserDetail } from "@/server/admin/users";
 import { localDateString } from "@/server/admin/dates";
 import { revokeGrantAction } from "@/server/actions/admin";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader, Notice } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { KeyValues, Muted, Panel, StatusBadge } from "@/components/admin/ui";

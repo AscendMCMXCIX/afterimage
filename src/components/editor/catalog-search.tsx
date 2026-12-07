@@ -81,7 +81,7 @@ export function CatalogSearch({
       </label>
       <div className="relative">
         <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" />
-        <Input id={id} type="search" value={query} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" className="pl-9 pr-9" aria-controls={hits.length > 0 ? resultsId : undefined} autoFocus={autoFocus} maxLength={120} />
+        <Input id={id} type="search" value={query} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" onKeyDown={closeDialogOnEscape} className="pl-9 pr-9" aria-controls={hits.length > 0 ? resultsId : undefined} autoFocus={autoFocus} maxLength={120} />
         {busy ? <Spinner className="absolute right-3 top-3 text-fg-subtle" /> : null}
       </div>
       <p className="sr-only" aria-live="polite">
@@ -115,4 +115,16 @@ export function CatalogSearch({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Inside a dialog, one Escape closes it. A search field's own Escape (clearing the text) would
+ * otherwise use up the first press, so the dialog only closed on the second.
+ */
+function closeDialogOnEscape(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== "Escape") return;
+  const dialog = e.currentTarget.closest("dialog");
+  if (!dialog?.open) return;
+  e.preventDefault();
+  dialog.close();
 }

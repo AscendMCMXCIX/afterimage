@@ -2,7 +2,7 @@
 
 import "server-only";
 import { z } from "zod";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { automationSchema, uuid } from "@/lib/validation";
 import { nextRun } from "@/lib/schedule";
@@ -43,7 +43,18 @@ export async function saveAutomationAction(input: unknown): Promise<ActionResult
         const p = managedLimitProblem(ent);
         throw new LimitError(p.message, p.upgradable);
       }
-      await tx.insert(schema.automations).values(values).onConflictDoUpdate({ target: schema.automations.playlistId, set: { ...values, consecutiveFailures: 0 } });
+      await tx
+        .insert(schema.automations)
+        .values(values)
+        .onConflictDoUpdate({
+          target: schema.automations.playlistId,
+          set: {
+          ...values,
+          consecutiveFailures: 0,
+          // Turning it on (or back on after a pause) moves it to the front for plan limits; editing a running one doesn't.
+          enabledAt: sql`case when ${schema.automations.enabled} and not ${schema.automations.paused} then ${schema.automations.enabledAt} else now() end`,
+        },
+      });
     });
     await db().update(schema.users).set({ timezone: s.timezone }).where(eq(schema.users.id, user.id));
     revalidatePath(`/playlists/${playlist.id}`);
@@ -71,7 +82,7 @@ export async function setAutomationPausedAction(input: unknown): Promise<ActionR
           throw new LimitError(p.message, p.upgradable);
         }
       }
-      await tx.update(schema.automations).set({ paused: data.paused, nextRunAt: next, consecutiveFailures: 0, lastStatus: data.paused ? "Paused" : a.lastStatus, updatedAt: new Date() }).where(eq(schema.automations.id, a.id));
+      await tx.update(schema.automations).set({ paused: data.paused, nextRunAt: next, consecutiveFailures: 0, lastStatus: data.paused ? "Paused" : a.lastStatus, updatedAt: new Date(), ...(data.paused || !a.paused ? {} : { enabledAt: new Date() }) }).where(eq(schema.automations.id, a.id));
     });
     revalidatePath(`/playlists/${playlist.id}`);
     return null;

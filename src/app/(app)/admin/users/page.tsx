@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { requirePageOwner } from "@/server/auth/guards";
 import { listUsers } from "@/server/admin/users";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader, Badge } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { Panel } from "@/components/admin/ui";

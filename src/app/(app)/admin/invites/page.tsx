@@ -4,7 +4,7 @@ import { localDateString } from "@/server/admin/dates";
 import { revokeInviteAction } from "@/server/actions/admin";
 import { previewIsPrivate } from "@/server/env";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader, Notice } from "@/components/ui/misc";
 import { Muted, Panel, StatusBadge } from "@/components/admin/ui";
 import { DataTable } from "@/components/admin/data-table";

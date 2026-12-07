@@ -47,7 +47,9 @@ test.describe("axe", () => {
     await page.getByRole("dialog", { name: "Add tracks" }).getByLabel("Search for a track").fill("light");
     await expect(page.locator("#add-search-results")).toBeVisible();
     await expectNoSeriousViolations(page, "add tracks dialog");
+    // One Escape closes the dialog, even with text in its search field (regression: it took two).
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Add tracks" })).toBeHidden();
 
     await page.goto("/legal/privacy");
     await expectNoSeriousViolations(page, "legal/privacy");

@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { COHORT_LABEL, DEFAULT_ASSUMPTIONS, assumptionNotes, breakEven, cohortCosts, estimateMonthly, formatAud, formatBytes, formatCount, formatHours, formatUsd, type CostInputs } from "@/lib/costs";
+import { COHORT_LABEL, DEFAULT_ASSUMPTIONS, assumptionNotes, breakEven, cohortCosts, estimateMonthly, formatAud, formatHours, formatUsd, type CostInputs } from "@/lib/costs";
+import { formatBytes, formatCount } from "@/lib/format";
 import { Input, Label } from "@/components/ui/field";
 import { Badge, Notice } from "@/components/ui/misc";
 import { DataTable } from "./data-table";

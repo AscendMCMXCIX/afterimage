@@ -3,7 +3,7 @@ import { requirePageOwner } from "@/server/auth/guards";
 import { JOB_STATUSES, jobStatusCounts, listJobs, listRefreshRuns, refreshRunCounts7d, type JobStatus } from "@/server/admin/activity";
 import { retryJobAction } from "@/server/actions/admin";
 import { formatDateTime, relativeTime } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { Mono, Muted, Panel, StatusBadge } from "@/components/admin/ui";

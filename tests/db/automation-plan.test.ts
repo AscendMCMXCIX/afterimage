@@ -54,7 +54,7 @@ describe("automation and the current plan", () => {
     expect((await automation(playlist.id)).paused).toBe(true);
   });
 
-  it("automations beyond the plan's count pause, the earliest keep running", async () => {
+  it("automations beyond the plan's count pause; the most recently turned on keep running", async () => {
     await db().insert(schema.entitlementGrants).values({ userId: account.user.id, source: "complimentary" });
     const playlists = [playlist, await exportedPlaylist(account), await exportedPlaylist(account)];
     const weekly = { ...daily, frequency: "weekly" as const, daysOfWeek: [1] };
@@ -63,8 +63,27 @@ describe("automation and the current plan", () => {
 
     const outcomes = [];
     for (const p of playlists) outcomes.push((await runRefresh({ playlistId: p.id, userId: account.user.id, trigger: "schedule" })).status);
-    expect(outcomes).toEqual(["succeeded", "succeeded", "skipped"]);
-    expect((await automation(playlists[2]!.id)).paused).toBe(true);
+    expect(outcomes).toEqual(["skipped", "succeeded", "succeeded"]);
+    expect((await automation(playlists[0]!.id)).paused).toBe(true);
+  });
+
+  it("editing a running automation keeps its place; resuming one moves it to the front", async () => {
+    await db().insert(schema.entitlementGrants).values({ userId: account.user.id, source: "complimentary" });
+    const playlists = [playlist, await exportedPlaylist(account), await exportedPlaylist(account)];
+    const weekly = { ...daily, frequency: "weekly" as const, daysOfWeek: [1] };
+    for (const p of playlists) expect((await as(account.jar, () => saveAutomationAction({ playlistId: p.id, settings: weekly }))).ok).toBe(true);
+    const before = (await automation(playlists[0]!.id)).enabledAt;
+    // Editing the oldest doesn't move it.
+    expect((await as(account.jar, () => saveAutomationAction({ playlistId: playlists[0]!.id, settings: { ...weekly, rotationPercent: 30 } }))).ok).toBe(true);
+    expect((await automation(playlists[0]!.id)).enabledAt.getTime()).toBe(before.getTime());
+    // Pausing and resuming it does.
+    expect((await as(account.jar, () => setAutomationPausedAction({ playlistId: playlists[0]!.id, paused: true }))).ok).toBe(true);
+    expect((await as(account.jar, () => setAutomationPausedAction({ playlistId: playlists[0]!.id, paused: false }))).ok).toBe(true);
+    expect((await automation(playlists[0]!.id)).enabledAt.getTime()).toBeGreaterThan(before.getTime());
+    await db().delete(schema.entitlementGrants).where(eq(schema.entitlementGrants.userId, account.user.id));
+    const outcomes = [];
+    for (const p of playlists) outcomes.push((await runRefresh({ playlistId: p.id, userId: account.user.id, trigger: "schedule" })).status);
+    expect(outcomes).toEqual(["succeeded", "skipped", "succeeded"]);
   });
 
   it("a removed owner's scheduled refresh runs on the plan they now have", async () => {

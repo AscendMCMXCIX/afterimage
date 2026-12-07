@@ -13,7 +13,9 @@ import type { PlaylistItem, GenerationRequest, IdentityProfile } from "@/lib/pla
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () => ts("created_at").notNull().defaultNow();
 
-export const users = pgTable("users", {
+export const users = pgTable(
+  "users",
+  {
   id: uuid("id").primaryKey().defaultRandom(),
   displayName: text("display_name").notNull(),
   avatarUrl: text("avatar_url"),
@@ -25,7 +27,11 @@ export const users = pgTable("users", {
   isDemo: boolean("is_demo").notNull().default(false),
   createdAt: createdAt(),
   lastActiveAt: ts("last_active_at").notNull().defaultNow(),
-});
+  /** When the person confirmed they are 16 or older (Terms §2). No date of birth is stored. */
+  ageConfirmedAt: ts("age_confirmed_at"),
+  /** Set when the account reaches the inactivity limit; it is deleted after the notice period unless used again. */
+  deletionScheduledAt: ts("deletion_scheduled_at"),
+}, (t) => [index("users_last_active").on(t.lastActiveAt)]);
 
 export interface UserPreferences {
   explicit?: "allow" | "avoid";
@@ -60,6 +66,8 @@ export const providerConnections = pgTable(
     scopes: text("scopes").notNull().default(""),
     status: text("status", { enum: ["active", "revoked", "error"] }).notNull().default("active"),
     lastError: text("last_error"),
+    /** When the person last authorised the app (Spotify refresh tokens expire six months later). */
+    authorizedAt: ts("authorized_at").notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -151,6 +159,8 @@ export const automations = pgTable(
     lastRunAt: ts("last_run_at"),
     lastStatus: text("last_status"),
     consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+    /** When the automation was last turned on or resumed; orders automations when a plan's limit drops. */
+    enabledAt: ts("enabled_at").notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -339,3 +349,27 @@ export const demoRemotePlaylists = pgTable("demo_remote_playlists", {
   trackIds: jsonb("track_ids").$type<string[]>().notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * Notices for the owner (dead jobs, error spikes, failing automations, inactive-account deletions).
+ * One row per open problem (dedupe_key); repeats raise the count instead of adding rows. Holds counts
+ * and anonymous ids only, never a listener's name or music data.
+ */
+export const ownerNotifications = pgTable(
+  "owner_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: ["dead_job", "error_spike", "automation_failing", "accounts_deleted", "scheduler_silent"] }).notNull(),
+    severity: text("severity", { enum: ["info", "warning", "critical"] }).notNull().default("warning"),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    href: text("href"),
+    /** Open notices are unique per key; once read, the next occurrence opens a new one. */
+    dedupeKey: text("dedupe_key").notNull(),
+    occurrences: integer("occurrences").notNull().default(1),
+    firstAt: ts("first_at").notNull().defaultNow(),
+    lastAt: ts("last_at").notNull().defaultNow(),
+    readAt: ts("read_at"),
+  },
+  (t) => [uniqueIndex("owner_notifications_open").on(t.dedupeKey).where(sql`${t.readAt} is null`), index("owner_notifications_last").on(t.lastAt)],
+);

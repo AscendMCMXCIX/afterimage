@@ -3,7 +3,7 @@ import { requirePageOwner } from "@/server/auth/guards";
 import { listGrants, listUsers } from "@/server/admin/users";
 import { revokeGrantAction } from "@/server/actions/admin";
 import { formatDateTime } from "@/lib/format";
-import { formatCount } from "@/lib/costs";
+import { formatCount } from "@/lib/format";
 import { PageHeader } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { Muted, Panel, StatusBadge } from "@/components/admin/ui";
