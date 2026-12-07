@@ -14,6 +14,7 @@ import { assertAllowance, entitlementFor, LimitError, recordUsage } from "../ent
 import { catalogFor, libraryFor, activeProvider } from "../providers";
 import { userFeedback } from "../playlists";
 import { guestKey } from "../guest";
+import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
 import type { Track } from "@/lib/playlist-types";
 
@@ -22,6 +23,7 @@ async function caller() {
   const user = await getCurrentUser();
   if (user) return { user, subject: { userId: user.id }, rateKey: user.id };
   if (previewIsPrivate() && !(await passStillValid(await currentPreviewPass()))) throw new AuthError("unauthenticated");
+  if (!(await getFeatureFlags()).guestMode) throw new AuthError("unauthenticated");
   const g = await guestKey();
   return { user: null, subject: { guestKey: g }, rateKey: `g:${g}` };
 }

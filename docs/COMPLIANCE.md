@@ -33,7 +33,7 @@ The user-facing drafts are in `src/app/legal/` (served at `/legal`). They are in
 3. **Vercel Hobby forbids commercial use** [Infra §A1]. Move to a commercial plan before any revenue.
 4. **A legal entity.** Spotify's extended access is organisation-only [S1]. An individual cannot apply.
 5. **Placeholders** in the legal drafts: legal name, contact address, governing state, database region, EU/UK representative.
-6. **Planned retention limits** that are not yet automated, and the questions about what disconnecting deletes (§8.2).
+6. **Inactive-account deletion** is not automated yet (the other retention limits are, since 7 Dec 2026: `src/server/retention.ts`), and the questions about what disconnecting deletes (§8.2).
 7. **A professional trade mark clearance search** for "AFTERIMAGE" (§10). A registered EU mark for AFTERIMAGE exists in class 9.
 
 ---
@@ -254,15 +254,11 @@ The user-facing drafts are in `src/app/legal/` (served at `/legal`). They are in
 
 ### 8.1 Privacy-relevant gaps (outside the legal pages; for the engineering lane)
 
-1. **Retention not automated:**
-   - `security_events`: planned 90 days;
-   - `app_errors`: planned 30 days;
-   - `audit_log`: planned 2 years;
-   - failed `jobs`: planned 90 days;
-   - inactive accounts: 12–24 months, with in-app notice.
-   - `/legal/data` labels these "Planned" and says they must be automated before public launch.
-2. **JSON export** is described in the drafts, as the brief asked. No export code was found at the start of this review. Later on 7 Dec 2026, the settings page being built in parallel (`src/app/(app)/settings/page.tsx`) offers a JSON download. Before publishing, verify that it works and contains what `/legal/data` lists.
-3. **No 16+ confirmation at sign-in.** The parallel lane has started adding links to `/legal/terms` and `/legal/privacy` (`src/components/shell/standalone.tsx`, settings page). Add a sign-in notice ("By continuing you confirm you are 16 or older and agree to the Terms and Privacy Policy") and footer links.
+1. **Retention:** automated on 7 Dec 2026 in `src/server/retention.ts`, run by the scheduler's hourly housekeeping:
+   - `security_events` 90 days, `app_errors` 30 days, `audit_log` 2 years, failed and dead `jobs` 90 days, successful jobs 30 days, usage events, API usage and track history about 400 days.
+   - **Still open:** inactive accounts (12–24 months, with in-app notice first). `/legal/data` labels it "Planned".
+2. **JSON export:** `/api/account/export` (Account → Download my data) returns the account, connections (without tokens), playlists with every stored version, schedules, refresh runs, feedback, plan grants, usage and security events (without IP hashes).
+3. **16+ notice at sign-in:** the sign-in page states that continuing confirms the person is 16 or older and agrees to the Terms, with links to the Terms and Privacy Policy. It is a notice, not age verification.
 4. **Backups:** none on Supabase Free. Decide a backup schedule and state the backup retention (placeholder in `/legal/data`).
 5. **Error records:** confirm that `app_errors.context` never holds tokens or raw IPs (`src/server/log.ts` redacts logs; the stored context was not audited here).
 
@@ -291,7 +287,7 @@ The user-facing drafts are in `src/app/legal/` (served at `/legal`). They are in
 | 8 | EU and UK Art. 27 representatives | Not appointed | Appoint before offering in the EU or UK | **Yes** (for EU/UK availability) |
 | 9 | Records of processing (Art. 30), LIA notes, DPIA screening note | Starter in §11 | Complete and keep up to date | No (but do before launch) |
 | 10 | Processor DPAs (Vercel, DB host, scheduler) and transfer mechanisms | Not checked | Accept DPAs; check DPF/SCCs | No (but do before launch) |
-| 11 | Automate the planned retention limits (§8.1 item 1) | Not built | Engineering task | **Yes** (the policy promises them) |
+| 11 | Automate the planned retention limits (§8.1 item 1) | Done except inactive accounts | Engineering task | **Yes** for inactive-account deletion (the policy promises it) |
 | 12 | Resolve what disconnect deletes (§8.2) | Display name and Spotify ID kept | Decide; ask Spotify if unclear | Likely yes |
 | 13 | Spotify attribution (logo, link-backs, unmodified artwork) verified across the UI | Not verified here | UI review against [S31] | **Yes** (platform obligation) |
 | 14 | 16+ confirmation and legal links at sign-in; footer links | Legal links being added; 16+ confirmation missing | Engineering task | **Yes** |
@@ -338,8 +334,8 @@ The user-facing drafts are in `src/app/legal/` (served at `/legal`). They are in
 | Playlist creation, management and sync | Users | Playlists, versions, Spotify track metadata, references, feedback, preferences | Core service | Contract | Vercel, DB host, Spotify | As above | Until the user deletes it, disconnects or deletes the account; versions capped by plan |
 | Scheduled refreshes | Users | Schedules, time zone, refresh runs, rotation memory | Core service | Contract | Vercel, DB host, scheduler, Spotify | As above | As above |
 | Allowances | Users, guests | Usage events; hashed guest ID | Fair use, cost control | Legitimate interests | Vercel, DB host | As above | 400 days |
-| Security | Users, visitors | Security events with keyed IP hash; rate-limit keys | Security | Legitimate interests | Vercel, DB host | As above | 90 days (planned); rate limits 1 day |
-| Audit and errors | Users | Audit entries; error messages | Accountability, fault fixing | Legitimate interests | Vercel, DB host | As above | 2 years / 30 days (planned) |
+| Security | Users, visitors | Security events with keyed IP hash; rate-limit keys | Security | Legitimate interests | Vercel, DB host | As above | 90 days; rate limits 1 day |
+| Audit and errors | Users | Audit entries; error messages | Accountability, fault fixing | Legitimate interests | Vercel, DB host | As above | 2 years / 30 days |
 | Private preview | Invitees | Hashed invite codes, labels, use counts | Closed preview | Legitimate interests | DB host | As above | Until the preview ends |
 | Billing (future) | Subscribers | Customer reference, plan, status, country, email (via Stripe) | Sell Pro | Contract; legal obligation (tax records) | Stripe or MoR | US and others | Tax records: as required by law (Australia generally 5 years) |
 

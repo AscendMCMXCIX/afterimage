@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNotNull, lt, lte, sql } from "drizzle-orm";
 import { db, schema } from "../db";
-import { claim, complete, enqueue, fail, purgeOldJobs, type JobRow } from "./queue";
+import { claim, complete, enqueue, fail, type JobRow } from "./queue";
 import { recordAutomationFailure, runRefresh, type RefreshPayload } from "./refresh";
 import { nextRun } from "@/lib/schedule";
 import { purgeExpiredSessions } from "../auth/session";
@@ -9,6 +9,8 @@ import { purgeRateLimits } from "../rate-limit";
 import { errorMessage, log } from "../log";
 import { recordAppError } from "../audit";
 import { randomToken } from "../crypto";
+import { getFeatureFlags } from "../settings";
+import { purgeExpiredRecords } from "../retention";
 
 /*
   The scheduler tick, called every few minutes by an external scheduler (docs/DEPLOYMENT.md →
@@ -29,6 +31,8 @@ export interface TickResult {
 }
 
 export async function scheduleDue(now = new Date(), limit = 100): Promise<number> {
+  // Owner's global switch: due refreshes wait (their slots stay due) until it is turned back on.
+  if (!(await getFeatureFlags()).automation) return 0;
   return db().transaction(async (tx) => {
     const due = await tx
       .select()
@@ -111,7 +115,7 @@ export async function tick(opts: { budgetMs?: number } = {}): Promise<TickResult
   const processed = await processJobs(opts.budgetMs ?? 45_000);
   // Housekeeping roughly once an hour (cheap; safe to run concurrently).
   if (new Date().getUTCMinutes() < 6) {
-    await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeOldJobs(30), db().delete(schema.usageEvents).where(lt(schema.usageEvents.createdAt, sql`now() - interval '400 days'`))]);
+    await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeExpiredRecords()]);
   }
   log.info("tick", { scheduled, ...processed });
   return { scheduled, ...processed };

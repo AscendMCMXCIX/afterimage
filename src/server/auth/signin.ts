@@ -5,6 +5,7 @@ import { ownerSpotifyIds, previewIsPrivate } from "../env";
 import { createSession, destroyCurrentSession, getCurrentUser } from "./session";
 import { currentPreviewPass, passStillValid, setPreviewPass } from "./preview";
 import { recordAudit, recordSecurityEvent } from "../audit";
+import { getFeatureFlags } from "../settings";
 
 export interface ProviderProfile {
   provider: "spotify" | "demo";
@@ -15,7 +16,7 @@ export interface ProviderProfile {
   demoOwner?: boolean;
 }
 
-export type SignInResult = { ok: true; userId: string; created: boolean } | { ok: false; reason: "preview" | "conflict" };
+export type SignInResult = { ok: true; userId: string; created: boolean } | { ok: false; reason: "preview" | "conflict" | "closed" };
 
 /**
  * Finds or creates the account for a provider identity and starts a fresh session.
@@ -52,6 +53,11 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
     user = current;
   }
   if (!user) {
+    // The owner can close new sign-ups (existing members and the owner can still sign in).
+    if (!isOwner && !(await getFeatureFlags()).newAccounts) {
+      await recordSecurityEvent("signin_blocked_closed");
+      return { ok: false, reason: "closed" };
+    }
     const [u] = await db()
       .insert(schema.users)
       .values({ displayName: p.displayName.slice(0, 80) || "Listener", avatarUrl: p.avatarUrl, role: isOwner ? "owner" : "user", previewAccess: true, isDemo: p.provider === "demo" })

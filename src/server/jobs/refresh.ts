@@ -10,6 +10,7 @@ import { catalogFor, libraryFor } from "../providers";
 import { addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { entitlementFor, recordUsage } from "../entitlements";
 import { errorMessage, log } from "../log";
+import { getFeatureFlags } from "../settings";
 
 /*
   One playlist refresh (scheduled or "refresh now"). The steps follow docs/AUTOMATION.md:
@@ -60,6 +61,10 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     if (!user) {
       await finish("failed", "The account no longer exists.");
       return { status: "failed", message: "Account missing" };
+    }
+    if (payload.trigger === "schedule" && !(await getFeatureFlags()).automation) {
+      await finish("skipped", "Automatic refreshes are paused for everyone at the moment.");
+      return { status: "skipped", message: "Automation switched off globally" };
     }
     if (payload.trigger === "schedule" && (!automation || !automation.enabled || automation.paused)) {
       await finish("skipped", "Automation is off for this playlist.");

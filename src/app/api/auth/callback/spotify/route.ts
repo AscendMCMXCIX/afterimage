@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     const tokens = await exchangeCode(code, flow.verifier, spotifyRedirectUri());
     const me = await spotifyFetch<{ id: string; display_name?: string | null; images?: { url: string; width?: number | null }[] }>("/me", { token: tokens.access_token, operation: "me" });
     const result = await signInWithProfile({ provider: "spotify", providerUserId: me.id, displayName: me.display_name ?? "Spotify listener", avatarUrl: image(me.images, 64) });
-    if (!result.ok) return to(result.reason === "preview" ? "/preview?error=invite" : "/signin?error=conflict");
+    if (!result.ok) return to(result.reason === "preview" ? "/preview?error=invite" : result.reason === "closed" ? "/signin?error=closed" : "/signin?error=conflict");
     await storeTokens(result.userId, me.id, tokens);
     return to(safeNext(flow.next, "/create"));
   } catch (err) {

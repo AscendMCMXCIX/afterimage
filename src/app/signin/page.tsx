@@ -19,6 +19,7 @@ const ERRORS: Record<string, { title: string; body: string }> = {
   conflict: { title: "Couldn't sign you in", body: "This Spotify account couldn't be linked. If it keeps happening, contact the owner." },
   spotify: { title: "Spotify didn't respond as expected", body: "Something went wrong while talking to Spotify. Please try again in a moment." },
   demo: { title: "Demo sign-in failed", body: "The demo account couldn't be created." },
+  closed: { title: "New accounts are closed for now", body: "AFTERIMAGE isn't taking new accounts at the moment. Existing members can still sign in." },
 };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
@@ -68,7 +69,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </Link>
       </div>
       <p className="mt-6 text-xs text-fg-subtle">
-        By signing in you agree to the <Link href="/legal/terms" className="underline">Terms</Link> and acknowledge the <Link href="/legal/privacy" className="underline">Privacy Policy</Link>. You can disconnect Spotify and delete your data at any time.
+        By continuing you confirm you are 16 or older and agree to the <Link href="/legal/terms" className="underline">Terms</Link>, and you acknowledge the <Link href="/legal/privacy" className="underline">Privacy Policy</Link>. You can disconnect Spotify and delete your data at any time.
       </p>
     </Standalone>
   );
