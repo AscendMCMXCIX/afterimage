@@ -16,7 +16,8 @@ import { cn } from "@/lib/cn";
   list of buttons with a polite live region announcing how many came back, which works the same
   with a pointer, a keyboard and a screen reader.
 
-  Requests go to GET /api/search, not through a server action: an outdated query is cancelled as
+  Requests go to /api/search (a POST, so what is typed stays out of addresses and logs), not
+  through a server action: an outdated query is cancelled as
   soon as the text changes, and a search never waits behind a slow action on the page (making a
   playlist, Fill, Replace). Requests are debounced; a dropped connection is retried twice with
   backoff (searching changes nothing); every request ends within 15 seconds.
@@ -73,13 +74,13 @@ export function CatalogSearch({
     if (q.length < 2) return;
     const mine = seq.current;
     const ac = new AbortController();
-    const url = source === "open" ? `/api/search?source=open&q=${encodeURIComponent(q)}` : `/api/search?types=${encodeURIComponent(typesKey)}&q=${encodeURIComponent(q)}`;
+    const body = source === "open" ? { source: "open", q } : { types: typesKey.split(","), q };
     const timer = setTimeout(async () => {
-      let res = await getResult<SearchHit[]>(url, { signal: ac.signal, timeoutMs: 15_000 });
+      let res = await getResult<SearchHit[]>("/api/search", { body, signal: ac.signal, timeoutMs: 15_000 });
       for (let i = 0; i < 2 && !res.ok && isTransient(res.code) && res.code !== "offline" && !ac.signal.aborted; i++) {
         await new Promise((r) => setTimeout(r, backoffMs(i, 600, 3000)));
         if (ac.signal.aborted) return;
-        res = await getResult<SearchHit[]>(url, { signal: ac.signal, timeoutMs: 15_000 });
+        res = await getResult<SearchHit[]>("/api/search", { body, signal: ac.signal, timeoutMs: 15_000 });
       }
       if (mine !== seq.current || ac.signal.aborted) return;
       setBusy(false);

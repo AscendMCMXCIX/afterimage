@@ -16,6 +16,8 @@ const listeners = new Set<Listener>();
 let state: Connectivity = "online";
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
 let probeAttempt = 0;
+// A probe request is on its way (probeTimer is null meanwhile): one probe loop at a time.
+let probing = false;
 let started = false;
 
 function set(next: Connectivity) {
@@ -32,18 +34,26 @@ export function backoffMs(attempt: number, baseMs = 1000, capMs = 30_000, random
 
 async function probe() {
   probeTimer = null;
+  if (probing) return;
   if (typeof navigator !== "undefined" && !navigator.onLine) return set("offline");
+  probing = true;
+  let reachable = false;
   try {
     const res = await fetch("/api/ping", { method: "GET", cache: "no-store", signal: AbortSignal.timeout(5000) });
     // Any answer below 500 means the service is reachable (a 401 from the preview gate included);
     // 5xx means it is up but in trouble, so keep checking.
-    if (res.status < 500) {
-      probeAttempt = 0;
-      return set("online");
-    }
+    reachable = res.status < 500;
   } catch {
     // still unreachable
+  } finally {
+    probing = false;
   }
+  if (reachable) {
+    probeAttempt = 0;
+    return set("online");
+  }
+  // Another request answered meanwhile, or the device went offline: this loop ends.
+  if (state !== "reconnecting" || probeTimer) return;
   probeAttempt++;
   probeTimer = setTimeout(probe, backoffMs(probeAttempt));
 }
@@ -61,6 +71,7 @@ function start() {
     // The device says it's back; confirm we can actually reach the service.
     set("reconnecting");
     probeAttempt = 0;
+    if (probeTimer) clearTimeout(probeTimer);
     void probe();
   });
 }
@@ -81,9 +92,9 @@ export const getServerConnectivity = (): Connectivity => "online";
 /** Called when a request to AFTERIMAGE failed on the network although the device is online. */
 export function reportUnreachable(): void {
   if (typeof navigator !== "undefined" && !navigator.onLine) return set("offline");
-  if (state === "reconnecting" && probeTimer) return;
+  if (state === "reconnecting" && (probeTimer || probing)) return;
   set("reconnecting");
-  if (!probeTimer) probeTimer = setTimeout(probe, backoffMs(0));
+  if (!probeTimer && !probing) probeTimer = setTimeout(probe, backoffMs(0));
 }
 
 /** Called when any request to AFTERIMAGE succeeded. */
@@ -99,5 +110,6 @@ export function resetConnectivity(): void {
   if (probeTimer) clearTimeout(probeTimer);
   probeTimer = null;
   probeAttempt = 0;
+  probing = false;
   state = "online";
 }

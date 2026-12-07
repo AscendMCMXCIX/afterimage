@@ -29,11 +29,22 @@ function isResult<T>(x: unknown): x is Result<T> {
   return !!x && typeof x === "object" && "ok" in x;
 }
 
-/** GET a route that answers with a result. `signal` cancels it (an outdated search). */
-export async function getResult<T>(url: string, opts: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<Result<T>> {
+/**
+ * Ask a route that answers with a result: a GET, or a POST of `body` as JSON (for what the person
+ * typed, which then stays out of addresses and request logs). `signal` cancels it (an outdated
+ * search).
+ */
+export async function getResult<T>(url: string, opts: { signal?: AbortSignal; timeoutMs?: number; body?: unknown } = {}): Promise<Result<T>> {
   const signals = [AbortSignal.timeout(opts.timeoutMs ?? 20_000), ...(opts.signal ? [opts.signal] : [])];
+  const post = opts.body !== undefined;
   try {
-    const res = await fetch(url, { signal: AbortSignal.any(signals), cache: "no-store", headers: { Accept: "application/json" } });
+    const res = await fetch(url, {
+      method: post ? "POST" : "GET",
+      body: post ? JSON.stringify(opts.body) : undefined,
+      signal: AbortSignal.any(signals),
+      cache: "no-store",
+      headers: post ? { Accept: "application/json", "Content-Type": "application/json" } : { Accept: "application/json" },
+    });
     reportReachable();
     const body: unknown = await res.json().catch(() => null);
     if (isResult<T>(body)) return body;

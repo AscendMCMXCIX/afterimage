@@ -1,13 +1,14 @@
 import "server-only";
 import { desc, gte, sql } from "drizzle-orm";
 import { db, schema } from "./db";
+import { inBackground } from "./background";
 
 /*
   Operational metrics (op_metrics): how many of each operation ran per UTC day, how each ended
   (a result code: "ok", "rate_limited", "provider_unavailable", "internal"…) and how long they took.
   Anonymous by construction: callers pass a fixed operation name and a code, never a user, input,
-  track or anything from Spotify. Writes are fire and forget, so measuring never slows or breaks
-  the operation measured.
+  track or anything from Spotify. Writes run in the background (after the answer, src/server/background.ts), so measuring
+  never slows or breaks the operation measured.
 */
 
 export const SLOW_MS = 5000;
@@ -18,19 +19,20 @@ export function recordOp(operation: string, outcome: string, ms: number): void {
   const day = new Date().toISOString().slice(0, 10);
   const d = Math.max(0, Math.min(Math.round(ms), 2_000_000_000));
   const slow = d >= SLOW_MS ? 1 : 0;
-  void db()
-    .insert(schema.opMetrics)
-    .values({ day, operation, outcome: outcome.slice(0, 60), count: 1, totalMs: d, maxMs: d, slow })
-    .onConflictDoUpdate({
-      target: [schema.opMetrics.day, schema.opMetrics.operation, schema.opMetrics.outcome],
-      set: {
-        count: sql`${schema.opMetrics.count} + 1`,
-        totalMs: sql`${schema.opMetrics.totalMs} + ${d}`,
-        maxMs: sql`greatest(${schema.opMetrics.maxMs}, ${d})`,
-        slow: sql`${schema.opMetrics.slow} + ${slow}`,
-      },
-    })
-    .catch(() => {});
+  inBackground(() =>
+    db()
+      .insert(schema.opMetrics)
+      .values({ day, operation, outcome: outcome.slice(0, 60), count: 1, totalMs: d, maxMs: d, slow })
+      .onConflictDoUpdate({
+        target: [schema.opMetrics.day, schema.opMetrics.operation, schema.opMetrics.outcome],
+        set: {
+          count: sql`${schema.opMetrics.count} + 1`,
+          totalMs: sql`${schema.opMetrics.totalMs} + ${d}`,
+          maxMs: sql`greatest(${schema.opMetrics.maxMs}, ${d})`,
+          slow: sql`${schema.opMetrics.slow} + ${slow}`,
+        },
+      }),
+  );
 }
 
 /** Times `fn` and records it; the outcome is "ok" or what `outcomeOf` makes of the error. */

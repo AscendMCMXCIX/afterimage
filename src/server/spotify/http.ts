@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { ProviderError } from "@/providers/types";
 import { db, schema } from "../db";
 import { log } from "../log";
+import { inBackground } from "../background";
 
 /*
   Spotify Web API transport: timeouts, Retry-After handling for 429 (rolling 30-second window),
@@ -67,14 +68,15 @@ export interface CallOptions {
 function countUsage(operation: string, kind: "call" | "error" | "rate") {
   const day = new Date().toISOString().slice(0, 10);
   const inc = { calls: kind === "call" ? 1 : 0, errors: kind === "error" ? 1 : 0, rateLimited: kind === "rate" ? 1 : 0 };
-  void db()
-    .insert(schema.apiUsage)
-    .values({ provider: "spotify", operation, day, ...inc })
-    .onConflictDoUpdate({
-      target: [schema.apiUsage.provider, schema.apiUsage.operation, schema.apiUsage.day],
-      set: { calls: sql`${schema.apiUsage.calls} + ${inc.calls}`, errors: sql`${schema.apiUsage.errors} + ${inc.errors}`, rateLimited: sql`${schema.apiUsage.rateLimited} + ${inc.rateLimited}` },
-    })
-    .catch(() => {});
+  inBackground(() =>
+    db()
+      .insert(schema.apiUsage)
+      .values({ provider: "spotify", operation, day, ...inc })
+      .onConflictDoUpdate({
+        target: [schema.apiUsage.provider, schema.apiUsage.operation, schema.apiUsage.day],
+        set: { calls: sql`${schema.apiUsage.calls} + ${inc.calls}`, errors: sql`${schema.apiUsage.errors} + ${inc.errors}`, rateLimited: sql`${schema.apiUsage.rateLimited} + ${inc.rateLimited}` },
+      }),
+  );
 }
 
 export async function spotifyFetch<T>(path: string, opts: CallOptions): Promise<T> {
