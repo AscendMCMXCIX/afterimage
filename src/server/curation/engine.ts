@@ -172,7 +172,7 @@ export async function generateV2(ctx: V2Context, request: GenerationRequest): Pr
   if (matcher.stoppedEarly()) limitations.push("Spotify's search limit was reached, so some chosen tracks could not be looked up.");
   const durationMs = items.reduce((s, i) => s + i.track.durationMs, 0);
   const energyArc = result.items.filter((i) => i.match && recordings[i.match.catalogueId]).map((i) => i.features.energy.value ?? 3);
-  const state: CurationState = { version: 2, intent: result.intent, recordings, recentlyRemoved: [], text, context };
+  const state: CurationState = { version: 2, intent: result.requestIntent, recordings, recentlyRemoved: [], text, context };
   const identity = identityFrom(
     result.intent,
     result.items.filter((i) => i.match).map((i) => ({ recording: i.recording, energy: i.features.energy.value, explicit: i.match!.explicit })),

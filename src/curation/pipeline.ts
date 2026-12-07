@@ -58,7 +58,13 @@ export interface CurationSummary {
 }
 
 export interface CurationResult {
+  /** The intent used for this run: the request with the person's music profile applied. */
   intent: IntentProfile;
+  /**
+   * The request alone, without the music profile. This is what a playlist stores, so that later
+   * refreshes apply the profile as it is then (switched off, reset or deleted means not used).
+   */
+  requestIntent: IntentProfile;
   items: MatchedItem[];
   summary: CurationSummary;
   /** Ranked recordings not used, for replacements and refresh (mbids only). */
@@ -213,8 +219,9 @@ export async function curate(deps: CurationDeps, req: CurationRequest): Promise<
   const parsed = parseText(req.text, now);
   const ai = deps.ai ?? disabledInterpreter;
   const aiRes: AiResult = shouldAskAi(parsed, req.text) ? await ai.interpret(req.text) : { hints: null, status: "off", costUsd: 0 };
-  let intent = mergeIntent(req.controls, parsed, aiRes.hints);
-  if (deps.preferences) intent = applyPreferences(intent, deps.preferences, req.context ?? null);
+  const requestIntent = mergeIntent(req.controls, parsed, aiRes.hints);
+  let intent = requestIntent;
+  if (deps.preferences) intent = applyPreferences(structuredClone(requestIntent), deps.preferences, req.context ?? null);
 
   const pool = await rankPool(deps, intent, req.targetMs, now);
   const { kept, rejected } = pool;
@@ -272,6 +279,7 @@ export async function curate(deps: CurationDeps, req: CurationRequest): Promise<
 
   return {
     intent,
+    requestIntent: { ...requestIntent, notes: [...intent.notes] },
     items,
     reserve,
     summary: {

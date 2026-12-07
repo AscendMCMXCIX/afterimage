@@ -89,6 +89,16 @@ describe("curate (v2, demo catalogue)", () => {
     expect(r2.intent.avoidGenres.metal).toBe("preference");
   });
 
+  it("stores the request without the profile, so switching the profile off takes effect (review finding 1)", async () => {
+    const prefs = emptyProfile();
+    prefs.permanent.avoidGenres = ["metal"];
+    prefs.permanent.avoidRecordings = ["00000000-0000-0000-0000-000000000001"];
+    const r = await run("rock", {}, { preferences: prefs });
+    expect(r.intent.avoidGenres.metal).toBe("preference");
+    expect(r.requestIntent.avoidGenres.metal).toBeUndefined();
+    expect(r.requestIntent.excludedRecordings).not.toContain("00000000-0000-0000-0000-000000000001");
+  });
+
   it("does not call the AI when the parser understood everything", async () => {
     let called = 0;
     const ai = createAiInterpreter({
