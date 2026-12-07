@@ -104,7 +104,16 @@ Differences under about 50 ms on the short pages are within run-to-run noise. Ev
 
 **Simultaneous use, local** (`scripts/perf/load.cjs`: 25 demo members × 4 rounds of pages, search, generation, saves and imports, all at once): 600 requests and 0 failures, before and after. Generation p50 was 1.8 s and p95 2.2–2.5 s; page p95 was 1.3–1.9 s. The differences are within noise: this checks that nothing fails or duplicates under concurrency, not speed.
 
-**Production before** (old build 5088d3e): Home (served as /preview) LCP 2,264 ms and TTFB 1,378 ms in throttled Chromium; privacy LCP 1,360 ms. WebKit: 485 and 941 ms. The after-deployment figures are in the pull request and the final report.
+**Production, public pages** (https://afterimage-phi.vercel.app; signed-out pages only, as the scripts have no sign-in; same conditions as above). Before: build 5088d3e. After: 95232d7, deployed 7 December 2026.
+
+| Page | Engine | LCP before → after | TTFB before → after | INP before → after | CLS |
+|---|---|---|---|---|---|
+| Home (served as /preview) | chromium-mobile | 2,264 → 1,008 ms | 1,378 → 466 ms | 64 → 40 ms | 0 |
+| Privacy | chromium-mobile | 1,360 → 960 ms | 306 → 293 ms | 96 → 24 ms | 0 |
+| Home | webkit | 485 → 436 ms | | 16 → 9 ms | n/a |
+| Privacy | webkit | 941 → 621 ms | | 16 → 9 ms | n/a |
+
+Five loads per page against a serverless deployment: a cold start in either run moves these figures by hundreds of milliseconds, so take them as "within target, and not slower", not as a measured speed-up. After the deployment, the public pages had no sideways scroll at 320 and 430 px in WebKit and no page errors.
 
 ## Tests added
 

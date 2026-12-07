@@ -1,0 +1,100 @@
+{
+  "at": "2026-12-07T23:36:55.255Z",
+  "label": "production-after",
+  "base": "https://afterimage-phi.vercel.app",
+  "runs": 5,
+  "conditions": {
+    "chromium-mobile": "iPhone 13, 150 ms RTT, 1.6 Mbit/s down, 0.75 up, CPU x4",
+    "webkit": "iPhone 13 profile, WebKit, unthrottled"
+  },
+  "results": {
+    "chromium-mobile": [
+      {
+        "path": "/",
+        "finalPath": "/preview",
+        "status": 200,
+        "p75": {
+          "ttfb": 466.2,
+          "fcp": 1008,
+          "lcp": 1008,
+          "cls": 0,
+          "inp": 40,
+          "wall": 4926
+        },
+        "dom": 67,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/legal/privacy",
+        "finalPath": "/legal/privacy",
+        "status": 200,
+        "p75": {
+          "ttfb": 293.2,
+          "fcp": 960,
+          "lcp": 960,
+          "cls": 0,
+          "inp": 24,
+          "wall": 4763
+        },
+        "dom": 389,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      }
+    ],
+    "webkit": [
+      {
+        "path": "/",
+        "finalPath": "/preview",
+        "status": 200,
+        "p75": {
+          "ttfb": 0,
+          "fcp": 436,
+          "lcp": 436,
+          "cls": null,
+          "inp": 9,
+          "wall": 3816
+        },
+        "dom": 67,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/legal/privacy",
+        "finalPath": "/legal/privacy",
+        "status": 200,
+        "p75": {
+          "ttfb": 342,
+          "fcp": 621,
+          "lcp": 621,
+          "cls": null,
+          "inp": 9,
+          "wall": 3651
+        },
+        "dom": 389,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      }
+    ]
+  }
+}
