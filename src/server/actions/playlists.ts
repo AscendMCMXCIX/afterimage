@@ -151,46 +151,55 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
 export async function importPlaylistAction(input: unknown): Promise<ActionResult<{ id: string; existing: boolean }>> {
   return run("action.import", async () => {
     const user = await member();
-    const { providerPlaylistId } = z.object({ idempotencyKey, providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
-    const allowance = await allowanceFor(user);
-    const library = await libraryFor(user.id);
-    const findExisting = async () =>
-      (
-        await db()
-          .select({ id: schema.playlists.id })
-          .from(schema.playlists)
-          .where(and(eq(schema.playlists.userId, user.id), eq(schema.playlists.provider, library.id), eq(schema.playlists.providerPlaylistId, providerPlaylistId)))
-          .limit(1)
-      )[0];
-    const existing = await findExisting();
-    if (existing) return { id: existing.id, existing: true };
-    const reservation = await reserveAllowance(allowance, { userId: user.id }, "import");
-    let p: { id: string };
-    try {
-      if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
-      const info = await library.getPlaylist(providerPlaylistId);
-      if (!info) throw new NotFoundError();
-      if (!info.editable) throw new LimitError("Only playlists you own or collaborate on can be imported (a Spotify restriction for this app).");
-      const catalog = await catalogFor(user.id);
-      const tracks = await catalog.enrichGenres(await library.getPlaylistTracks(providerPlaylistId));
-      if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.");
-      const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
-      const identity = buildIdentity(items, null);
-      const duration = items.reduce((s, i) => s + i.track.durationMs, 0);
-      p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
-    } catch (e) {
-      await releaseAllowance(reservation).catch(() => undefined);
-      // A parallel import of the same playlist won the unique link (playlists_provider_link), or took
-      // the last free slot first (a LimitError under the per-user lock): use its copy.
-      if (isUniqueViolation(e, "playlists_provider_link") || e instanceof LimitError) {
-        const winner = await findExisting();
-        if (winner) return { id: winner.id, existing: true };
-      }
-      throw e;
-    }
-    revalidatePath("/playlists");
-    return { id: p.id, existing: false };
+    const data = z.object({ idempotencyKey, providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
+    const { providerPlaylistId } = data;
+    // "Try again" after a lost answer sends the same key: it gets the first import's answer instead
+    // of reading the whole playlist from Spotify a second time (possibly while the first still runs).
+    return once(user.id, data.idempotencyKey, "import", () => importOnce(user, providerPlaylistId), { request: asked(data), waitMs: 20_000 });
   });
+}
+
+async function importOnce(user: Awaited<ReturnType<typeof member>>, providerPlaylistId: string): Promise<{ id: string; existing: boolean }> {
+  const allowance = await allowanceFor(user);
+  const library = await libraryFor(user.id);
+  const findExisting = async () =>
+    (
+      await db()
+        .select({ id: schema.playlists.id })
+        .from(schema.playlists)
+        .where(and(eq(schema.playlists.userId, user.id), eq(schema.playlists.provider, library.id), eq(schema.playlists.providerPlaylistId, providerPlaylistId)))
+        .limit(1)
+    )[0];
+  const existing = await findExisting();
+  if (existing) return { id: existing.id, existing: true };
+  const reservation = await reserveAllowance(allowance, { userId: user.id }, "import");
+  let p: { id: string };
+  try {
+    if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
+    const info = await library.getPlaylist(providerPlaylistId);
+    if (!info) throw new NotFoundError();
+    if (!info.editable) throw new LimitError("Only playlists you own or collaborate on can be imported (a Spotify restriction for this app).");
+    // No genre lookups here: in Spotify's development mode artist genres come back empty (in
+    // production none of 1,440 imported tracks got one), so they cost up to 25 calls per import
+    // and most of the rate limiting for nothing. Generation enriches what it uses itself.
+    const tracks = await library.getPlaylistTracks(providerPlaylistId);
+    if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.");
+    const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
+    const identity = buildIdentity(items, null);
+    const duration = items.reduce((s, i) => s + i.track.durationMs, 0);
+    p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
+  } catch (e) {
+    await releaseAllowance(reservation).catch(() => undefined);
+    // A parallel import of the same playlist won the unique link (playlists_provider_link), or took
+    // the last free slot first (a LimitError under the per-user lock): use its copy.
+    if (isUniqueViolation(e, "playlists_provider_link") || e instanceof LimitError) {
+      const winner = await findExisting();
+      if (winner) return { id: winner.id, existing: true };
+    }
+    throw e;
+  }
+  revalidatePath("/playlists");
+  return { id: p.id, existing: false };
 }
 
 export interface Proposal {

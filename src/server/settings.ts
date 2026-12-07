@@ -3,7 +3,7 @@ import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { AUDIENCES, DEFAULT_LIMITS, mergeLimits, type Audience, type UsageLimits } from "@/lib/limits";
-import { db, schema } from "./db";
+import { db, schema, withDbRetry } from "./db";
 
 /*
   Owner-controlled settings in app_settings.
@@ -79,7 +79,7 @@ async function writeSetting(key: string, value: unknown, actorUserId: string | n
 
 /** The current feature flags (defaults when unset). Cached per request. */
 export const getFeatureFlags = cache(async (): Promise<FeatureFlags> => {
-  const row = await readSetting(FLAGS_KEY);
+  const row = await withDbRetry(() => readSetting(FLAGS_KEY));
   return readFlags(row?.value);
 });
 

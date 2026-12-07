@@ -35,8 +35,14 @@ export default defineConfig({
     timezoneId: "Australia/Sydney",
   },
   projects: [
-    // An iPhone-sized touch screen, rendered by Chromium (WebKit isn't installed here).
+    // An iPhone-sized touch screen, rendered by Chromium.
     { name: "phone", use: { ...devices["iPhone 13"], browserName: "chromium" } },
+    // The same iPhone with Safari's engine (WebKit): the whole suite. iOS is the main platform, and
+    // Chromium at an iPhone's size is no evidence of how Safari behaves.
+    { name: "iphone-webkit", use: { ...devices["iPhone 13"], browserName: "webkit" } },
+    // The smallest and largest current iPhone screens, in WebKit: the layout and page checks.
+    { name: "iphone-se-webkit", testMatch: /(responsive|one-screen|a11y|ios)\.spec\.ts/, use: { ...devices["iPhone SE (3rd gen)"], browserName: "webkit" } },
+    { name: "iphone-max-webkit", testMatch: /(responsive|one-screen|a11y|ios)\.spec\.ts/, use: { ...devices["iPhone 15 Pro Max"], browserName: "webkit" } },
     { name: "tablet", use: { browserName: "chromium", viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
     { name: "desktop", use: { browserName: "chromium", viewport: { width: 1440, height: 900 } } },
   ],

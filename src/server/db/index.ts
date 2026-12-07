@@ -29,6 +29,10 @@ const globalForDb = globalThis as unknown as { __afterimageSql?: postgres.Sql; _
 export const IDLE_RECYCLE_MS = 15_000;
 
 function connect(): Db {
+  // The pool it replaces may still be finishing a query for another request: close it once that
+  // is done (or after 30 s), so recycled pools don't keep their connections open.
+  const old = globalForDb.__afterimageSql;
+  if (old) void old.end({ timeout: 30 }).catch(() => undefined);
   const url = env().DATABASE_URL;
   const sql = postgres(url, {
     max: Number(process.env.DB_POOL_MAX ?? 5),
@@ -49,6 +53,32 @@ export function db(): Db {
   globalForDb.__afterimageDbUsedAt = now;
   if (globalForDb.__afterimageDb && now - last < IDLE_RECYCLE_MS) return globalForDb.__afterimageDb;
   return connect();
+}
+
+/** Errors that mean the connection was lost, not that the query was wrong. */
+const CONNECTION_ERRORS = new Set(["CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "ECONNRESET", "EPIPE", "ETIMEDOUT", "ECONNREFUSED", "57P01", "08000", "08003", "08006"]);
+
+export function isConnectionError(err: unknown): boolean {
+  for (let e: unknown = err, depth = 0; e && depth < 4; e = (e as { cause?: unknown }).cause, depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === "string" && CONNECTION_ERRORS.has(code)) return true;
+  }
+  return false;
+}
+
+/**
+ * Runs a read once more on a fresh pool when the connection was lost (Supabase's pooler can drop
+ * an idle connection; a frozen instance can wake with a dead socket). Only for reads that are safe
+ * to repeat, such as what every page's shell loads.
+ */
+export async function withDbRetry<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    if (!isConnectionError(err)) throw err;
+    connect();
+    return read();
+  }
 }
 
 export function rawSql(): postgres.Sql {
