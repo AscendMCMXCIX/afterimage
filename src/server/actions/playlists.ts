@@ -146,8 +146,9 @@ export async function importPlaylistAction(input: unknown): Promise<ActionResult
       p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
     } catch (e) {
       await releaseAllowance(reservation).catch(() => undefined);
-      // A parallel import of the same playlist won the unique link (playlists_provider_link): use its copy.
-      if (isUniqueViolation(e, "playlists_provider_link")) {
+      // A parallel import of the same playlist won the unique link (playlists_provider_link), or took
+      // the last free slot first (a LimitError under the per-user lock): use its copy.
+      if (isUniqueViolation(e, "playlists_provider_link") || e instanceof LimitError) {
         const winner = await findExisting();
         if (winner) return { id: winner.id, existing: true };
       }

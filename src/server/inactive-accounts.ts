@@ -86,10 +86,11 @@ export async function processInactiveAccounts(now = new Date()): Promise<Inactiv
 
   let deleted = 0;
   for (const row of batch) {
-    // The same conditions once more in the delete itself, so a sign-in a moment ago wins.
+    // Every condition once more in the delete itself, so a sign-in, a Pro grant or a refresh a
+    // moment ago wins.
     const gone = await db()
       .delete(u)
-      .where(and(eq(u.id, row.id), isNotNull(u.deletionScheduledAt), sql`${u.lastActiveAt} < ${u.deletionScheduledAt}`, ne(u.role, "owner")))
+      .where(and(eq(u.id, row.id), isNotNull(u.deletionScheduledAt), sql`${u.lastActiveAt} < ${u.deletionScheduledAt}`, eligible(now)))
       .returning({ id: u.id });
     if (gone.length === 0) continue;
     deleted++;

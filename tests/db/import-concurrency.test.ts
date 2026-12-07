@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import * as playlistActions from "@/server/actions/playlists";
-import { as, seedDemoUser, truncateAll } from "./helpers";
+import { resetPlanLimitOverrides } from "@/server/settings";
+import { DEFAULT_LIMITS } from "@/lib/plans";
+import { as, savePlaylist, seedDemoUser, truncateAll } from "./helpers";
 
 /* Importing the same music-service playlist several times at once keeps one copy (regression). */
 describe("concurrent imports", () => {
@@ -30,5 +32,16 @@ describe("concurrent imports", () => {
     expect(first.ok && second.ok && first.data.id === second.data.id && second.data.existing).toBe(true);
     const imports = await db().select().from(schema.usageEvents).where(and(eq(schema.usageEvents.userId, account.user.id), eq(schema.usageEvents.kind, "import")));
     expect(imports).toHaveLength(1);
+  });
+
+  it("one slot below the plan limit, parallel imports of one playlist all get the one copy", async () => {
+    await resetPlanLimitOverrides(null);
+    const account = await seedDemoUser("nearlimit");
+    for (let i = 0; i < DEFAULT_LIMITS.free.savedPlaylists - 1; i++) await savePlaylist(account.user.id);
+    const [remote] = await db().select().from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.ownerProviderUserId, account.providerUserId)).limit(1);
+    const results = await Promise.all(Array.from({ length: 4 }, () => as(account.jar, () => playlistActions.importPlaylistAction({ providerPlaylistId: remote!.id }))));
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(new Set(results.map((r) => (r.ok ? r.data.id : null))).size).toBe(1);
+    expect(await db().select().from(schema.playlists).where(eq(schema.playlists.userId, account.user.id))).toHaveLength(DEFAULT_LIMITS.free.savedPlaylists);
   });
 });

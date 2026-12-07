@@ -17,8 +17,8 @@ The detailed steps are in docs/DEPLOYMENT.md, "First deployment". Migrations, th
 - [ ] **3. Keep the Client Secret out of chat, files and commits.** It goes only into Vercel → the project → Settings → Environment Variables, as `SPOTIFY_CLIENT_SECRET`, marked Sensitive, for Production. A development session never needs to see it.
 - [ ] **4. Your Spotify username** (spotify.com/account → Edit profile → Username) goes into Vercel as `OWNER_SPOTIFY_USER_IDS`, beside `SPOTIFY_CLIENT_ID`.
 - [ ] **5. Supabase** (Free plan, no card): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself, Sydney region). Revoke the token after the deployment works.
-- [ ] **6. Vercel** (Hobby, free): sign up with GitHub, install the Vercel GitHub app for only the `afterimage` repository, and create a 30-day token for the session's secure form. Revoke it after the deployment works.
-- [ ] **7. Deploy:** merge the pull request once CI is green (or tell the session it may), then check `/api/health`.
+- [ ] **6. Vercel:** the `afterimage` project already exists, in the account that hosts UNIIVERSE (free allowances are shared: watch Vercel → Usage). Create a 7-day token for the session's secure form so it can set the generated secrets; revoke it straight after, since a Hobby token reaches every project on the account.
+- [ ] **7. Deploy:** merge pull request #1 yourself once CI is green (Hobby deploys only commits you authored, and the merge is yours), then check `/api/health`.
 - [ ] **8. Sign in** from the preview page ("Sign in with Spotify"), then invite testers from Owner → Invites and send each code privately.
 ## Verify the Spotify integration
 

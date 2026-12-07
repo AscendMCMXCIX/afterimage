@@ -2,7 +2,7 @@
 
 _Last updated: 7 December 2026._
 
-**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library). The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Nothing is deployed. The GitHub repository is still public (owner action 1).
+**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Nothing is deployed yet: the Vercel project exists, but its settings and the Supabase database need the owner (docs/OWNER_ACTIONS.md). The GitHub repository is still public (owner action 1).
 
 Status words used here:
 - **Works (demo):** exercised in the browser and by automated tests against the demo provider.
@@ -43,12 +43,25 @@ Status words used here:
 | End-to-end tests on phone, tablet and desktop, with axe (`pnpm test:e2e`) | See below |
 | Engine evaluation on the nine required scenarios (`pnpm eval:engine`) | Length error 0.1–1.3%, no duplicates, genre fit 84–100%, rotation 16.7% per refresh with none recycled |
 | Production build | Passes; every page renders per request (needed for the CSP nonce) |
-| Independent security review | Done; all findings fixed (below) |
+| Independent security reviews | Three rounds; every finding that affects a release fixed (below) |
 | Real Spotify integration | **Not verified** (owner actions 2–15) |
 | Real iPhone and Safari | Not checked; the phone tests render an iPhone 13 viewport in Chromium |
-| Deployment, scheduler, backups | Not done; documented in docs/DEPLOYMENT.md |
+| Deployment, scheduler, backups | Not done. The build step that migrates and sets up the scheduler is written and unit-tested; documented in docs/DEPLOYMENT.md |
 
-### Latest results (7 December 2026)
+### Latest results (7 December 2026, private-testing round)
+
+- `pnpm verify`: typecheck and lint clean (one existing PostCSS warning), 259 unit tests passed, secret scan clean.
+- `pnpm test:db`: 182 database and server tests passed (18 files), with new tests for parallel allowances, parallel imports, inactive-account deletion, owner notices, the 16+ confirmation, owner deletion of an account and the scheduler's work check.
+- `pnpm build` and `pnpm test:e2e`: 145 passed, 2 skipped (desktop-only maintenance test), on phone, tablet and desktop, with axe.
+- GitHub CI on pull request #1: verify, database tests and production build passed. The browser suite runs only on demand in CI and was run locally.
+- Vercel's preview build of the branch failed. The same build passes locally with no settings (`VERCEL_ENV=preview pnpm vercel-build`); the likely cause is Hobby's rule that only the account owner's commits build (docs/DEPLOYMENT.md, step 3). Not verifiable from here without Vercel access.
+- Independent review of this round's diff: no critical or high findings. Fixed with regression tests:
+  1. (Medium) The guest-capable create actions served an account that hadn't confirmed its age as a member. They now refuse it.
+  2. (Low) The final delete of an inactive account re-checks every safeguard, not only the role and recent use.
+  3. (Low) At the plan limit, a parallel import of the same playlist could get a limit error instead of the copy the other request made.
+  Not changed: the `authorized_at` backfill uses the connection's creation date. No deployed data exists yet, so nothing is affected.
+
+### Earlier results (first build, 7 December 2026)
 
 - `pnpm verify`: typecheck and lint clean, 246 unit tests passed, secret scan clean.
 - `pnpm test:db`: 142 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and plan limits.

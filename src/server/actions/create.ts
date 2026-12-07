@@ -22,7 +22,12 @@ import type { Track } from "@/lib/playlist-types";
 /** Who is asking: a signed-in user, or a guest admitted by the preview (verified first, before any other work). */
 async function caller() {
   const user = await getCurrentUser();
-  if (user) return { user, subject: { userId: user.id }, rateKey: user.id };
+  if (user) {
+    // Age eligibility (Terms §2): an account that hasn't confirmed it is 16+ does nothing as a
+    // member until it does (/confirm-age), and isn't treated as a guest either.
+    if (!user.ageConfirmedAt) throw new AuthError("age");
+    return { user, subject: { userId: user.id }, rateKey: user.id };
+  }
   if (previewIsPrivate() && !(await passStillValid(await currentPreviewPass()))) throw new AuthError("unauthenticated");
   if (!(await getFeatureFlags()).guestMode) throw new AuthError("unauthenticated");
   const g = await guestKey();

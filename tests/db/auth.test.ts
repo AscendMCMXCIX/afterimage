@@ -377,6 +377,9 @@ describe("age eligibility (Terms §2)", () => {
     expect(((await requirePageUser("/playlists").catch((e) => e)) as RedirectError).url).toBe("/confirm-age?next=%2Fplaylists");
     const { updatePreferencesAction, confirmAgeAction, deleteAccountAction } = await import("@/server/actions/account");
     expect(await updatePreferencesAction({ explicit: "avoid" })).toMatchObject({ ok: false, code: "age" });
+    // The guest-capable create actions refuse it too, rather than serving it as a member.
+    const { searchCatalogAction } = await import("@/server/actions/create");
+    expect(await searchCatalogAction("night", ["playlist"])).toMatchObject({ ok: false, code: "age" });
     expect(await confirmAgeAction({ confirm: false })).toMatchObject({ ok: false });
     expect(await confirmAgeAction({ confirm: true })).toEqual({ ok: true, data: null });
     expect((await requirePageUser("/playlists")).id).toBe(user.id);
