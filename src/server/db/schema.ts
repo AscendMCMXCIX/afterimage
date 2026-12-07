@@ -176,7 +176,12 @@ export const refreshRuns = pgTable(
     externalChangeDetected: boolean("external_change_detected").notNull().default(false),
     seenAt: ts("seen_at"),
   },
-  (t) => [index("refresh_runs_playlist").on(t.playlistId, t.startedAt), index("refresh_runs_user_unseen").on(t.userId, t.seenAt)],
+  (t) => [
+    index("refresh_runs_playlist").on(t.playlistId, t.startedAt),
+    index("refresh_runs_user_unseen").on(t.userId, t.seenAt),
+    // Concurrency guard: at most one refresh in progress per playlist.
+    uniqueIndex("refresh_runs_one_running").on(t.playlistId).where(sql`status = 'running'`),
+  ],
 );
 
 /** Rotation memory: which tracks a managed playlist has added and removed, so refreshes don't cycle the same songs. */

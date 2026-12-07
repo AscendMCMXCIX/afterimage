@@ -1,0 +1,112 @@
+"use server";
+
+import "server-only";
+import { z } from "zod";
+import type { PlaylistDraft, PlaylistItem, Reference } from "@/lib/playlist-types";
+import { generationRequestSchema, identitySchema, itemsSchema } from "@/lib/validation";
+import { generatePlaylist, replacementsFor } from "@/engine/pipeline";
+import { getCurrentUser } from "../auth/session";
+import { currentPreviewPass, passStillValid } from "../auth/preview";
+import { AuthError } from "../auth/guards";
+import { previewIsPrivate } from "../env";
+import { enforceRateLimit, LIMITS } from "../rate-limit";
+import { assertAllowance, entitlementFor, LimitError, recordUsage } from "../entitlements";
+import { catalogFor, libraryFor, activeProvider } from "../providers";
+import { userFeedback } from "../playlists";
+import { guestKey } from "../guest";
+import { run, type ActionResult } from "./result";
+import type { Track } from "@/lib/playlist-types";
+
+/** Who is asking: a signed-in user, or a guest admitted by the preview (verified first, before any other work). */
+async function caller() {
+  const user = await getCurrentUser();
+  if (user) return { user, subject: { userId: user.id }, rateKey: user.id };
+  if (previewIsPrivate() && !(await passStillValid(await currentPreviewPass()))) throw new AuthError("unauthenticated");
+  const g = await guestKey();
+  return { user: null, subject: { guestKey: g }, rateKey: `g:${g}` };
+}
+
+export interface SearchHit {
+  kind: Reference["kind"];
+  id: string;
+  label: string;
+  sublabel: string;
+  imageUrl: string | null;
+  track?: Track;
+}
+
+/** Catalogue search for references and for adding tracks (Spotify returns at most 10 per type). */
+export async function searchCatalogAction(query: string, types: ("track" | "artist" | "album" | "playlist")[] = ["track", "artist", "album"]): Promise<ActionResult<SearchHit[]>> {
+  return run("action.search", async () => {
+    const who = await caller();
+    await enforceRateLimit(LIMITS.search, who.rateKey);
+    const q = z.string().max(120).parse(query).trim();
+    if (q.length < 2) return [];
+    const wanted = z.array(z.enum(["track", "artist", "album", "playlist"])).max(4).parse(types);
+    const hits: SearchHit[] = [];
+    const catalogTypes = wanted.filter((t): t is "track" | "artist" | "album" => t !== "playlist");
+    if (catalogTypes.length) {
+      const source = await catalogFor(who.user?.id ?? null);
+      const res = await source.search(q, catalogTypes, { limit: 6 });
+      for (const a of res.artists.slice(0, 4)) hits.push({ kind: "artist", id: a.id, label: a.name, sublabel: "Artist", imageUrl: a.imageUrl });
+      for (const t of res.tracks.slice(0, 6)) hits.push({ kind: "track", id: t.id, label: t.title, sublabel: `${t.artists.map((a) => a.name).join(", ")}`, imageUrl: t.album.imageUrl, track: t });
+      for (const al of res.albums.slice(0, 3)) hits.push({ kind: "album", id: al.id, label: al.name, sublabel: `Album · ${al.artists.map((a) => a.name).join(", ")}`, imageUrl: al.imageUrl });
+    }
+    if (wanted.includes("playlist") && who.user) {
+      // The user's own playlists (searching other people's playlists isn't useful: their items can't be read in development mode).
+      try {
+        const lib = await libraryFor(who.user.id);
+        const own = await lib.listPlaylists({ limit: 50 });
+        const needle = q.toLowerCase();
+        for (const p of own.items.filter((p) => p.editable && p.name.toLowerCase().includes(needle)).slice(0, 4)) hits.push({ kind: "playlist", id: p.id, label: p.name, sublabel: `Your playlist · ${p.trackCount} tracks`, imageUrl: p.imageUrl });
+      } catch {
+        // Not connected: playlists simply aren't offered.
+      }
+    }
+    return hits;
+  });
+}
+
+export async function generateAction(input: unknown): Promise<ActionResult<PlaylistDraft>> {
+  return run("action.generate", async () => {
+    const who = await caller();
+    await enforceRateLimit(LIMITS.generate, who.rateKey);
+    const request = generationRequestSchema.parse(input);
+    const ent = await entitlementFor(who.user);
+    if (request.targetDurationMs > ent.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(ent.limits.maxDurationMinutes / 60)} hours on your plan.`, ent.plan !== "pro");
+    await assertAllowance(ent, who.subject, "generate");
+    const source = await catalogFor(who.user?.id ?? null);
+    let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
+    if (who.user && request.references.some((r) => r.kind === "playlist")) {
+      const lib = await libraryFor(who.user.id).catch(() => null);
+      if (lib) playlistTracks = (id) => lib.getPlaylistTracks(id);
+    }
+    const feedback = who.user ? await userFeedback(who.user.id) : undefined;
+    const { draft } = await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60 }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) });
+    await recordUsage(who.subject, "generate");
+    if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
+    return draft;
+  });
+}
+
+const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000) });
+
+export interface Suggestion {
+  item: PlaylistItem;
+}
+
+export async function suggestReplacementsAction(input: unknown): Promise<ActionResult<Suggestion[]>> {
+  return run("action.replace", async () => {
+    const who = await caller();
+    await enforceRateLimit(LIMITS.generate, who.rateKey);
+    const parsed = replaceInput.parse(input);
+    if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
+    const ent = await entitlementFor(who.user);
+    await assertAllowance(ent, who.subject, "replace");
+    const source = await catalogFor(who.user?.id ?? null);
+    const feedback = who.user ? await userFeedback(who.user.id) : undefined;
+    const suggestions = await replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });
+    await recordUsage(who.subject, "replace");
+    return suggestions.map((s) => ({ item: { track: s.track, locked: false, pinned: false, reason: s.reason } }));
+  });
+}

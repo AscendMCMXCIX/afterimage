@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796614098721,
+      "tag": "0000_complete_blindfold",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796614114228,
+      "tag": "0001_lock_down_data_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796614395716,
+      "tag": "0002_one_running_refresh",
+      "breakpoints": true
+    }
+  ]
+}

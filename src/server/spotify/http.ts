@@ -1,0 +1,90 @@
+import "server-only";
+import { sql } from "drizzle-orm";
+import { ProviderError } from "@/providers/types";
+import { db, schema } from "../db";
+import { log } from "../log";
+
+/*
+  Spotify Web API transport: timeouts, Retry-After handling for 429 (rolling 30-second window),
+  one retry for transient 5xx, typed errors, and anonymous per-day usage counters for the owner
+  dashboard. Tokens are passed in by the caller and never logged.
+*/
+export const API_BASE = "https://api.spotify.com/v1";
+const MAX_INLINE_WAIT_S = 5;
+
+export interface CallOptions {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  body?: unknown;
+  operation: string;
+  token: string;
+  /** Called once on 401 to obtain a fresh token. */
+  onUnauthorized?: () => Promise<string>;
+}
+
+function countUsage(operation: string, kind: "call" | "error" | "rate") {
+  const day = new Date().toISOString().slice(0, 10);
+  const inc = { calls: kind === "call" ? 1 : 0, errors: kind === "error" ? 1 : 0, rateLimited: kind === "rate" ? 1 : 0 };
+  void db()
+    .insert(schema.apiUsage)
+    .values({ provider: "spotify", operation, day, ...inc })
+    .onConflictDoUpdate({
+      target: [schema.apiUsage.provider, schema.apiUsage.operation, schema.apiUsage.day],
+      set: { calls: sql`${schema.apiUsage.calls} + ${inc.calls}`, errors: sql`${schema.apiUsage.errors} + ${inc.errors}`, rateLimited: sql`${schema.apiUsage.rateLimited} + ${inc.rateLimited}` },
+    })
+    .catch(() => {});
+}
+
+export async function spotifyFetch<T>(path: string, opts: CallOptions): Promise<T> {
+  let token = opts.token;
+  let refreshed = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    countUsage(opts.operation, "call");
+    let res: Response;
+    try {
+      res = await fetch(path.startsWith("https://") ? path : `${API_BASE}${path}`, {
+        method: opts.method ?? "GET",
+        headers: { Authorization: `Bearer ${token}`, ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}) },
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: AbortSignal.timeout(12_000),
+        cache: "no-store",
+      });
+    } catch {
+      countUsage(opts.operation, "error");
+      if (attempt < 1) continue;
+      throw new ProviderError("Spotify could not be reached. Please try again shortly.", "unavailable");
+    }
+    if (res.ok) {
+      if (res.status === 204) return undefined as T;
+      const text = await res.text();
+      return (text ? JSON.parse(text) : undefined) as T;
+    }
+    if (res.status === 401 && opts.onUnauthorized && !refreshed) {
+      refreshed = true;
+      token = await opts.onUnauthorized();
+      continue;
+    }
+    if (res.status === 429) {
+      countUsage(opts.operation, "rate");
+      const retryAfter = Number(res.headers.get("retry-after") ?? "5") || 5;
+      const body = await res.text().catch(() => "");
+      if (body.includes("QUOTA_EXCEEDED")) throw new ProviderError("Spotify's usage quota for AFTERIMAGE is used up for now.", "quota", retryAfter);
+      if (retryAfter <= MAX_INLINE_WAIT_S && attempt < 2) {
+        await new Promise((r) => setTimeout(r, retryAfter * 1000));
+        continue;
+      }
+      throw new ProviderError("Spotify is limiting requests right now. Please try again in a moment.", "rate_limited", retryAfter);
+    }
+    countUsage(opts.operation, "error");
+    if (res.status >= 500 && attempt < 1) {
+      await new Promise((r) => setTimeout(r, 800));
+      continue;
+    }
+    log.warn("spotify request failed", { operation: opts.operation, status: res.status });
+    if (res.status === 401) throw new ProviderError("Your Spotify connection has expired. Reconnect Spotify to continue.", "auth");
+    if (res.status === 403) throw new ProviderError("Spotify refused this request. In development mode, only accounts added to the app's allowlist can use it, and playlists you don't own can't be read.", "forbidden");
+    if (res.status === 404) throw new ProviderError("Spotify couldn't find that item.", "not_found");
+    if (res.status === 400) throw new ProviderError("Spotify rejected the request.", "invalid");
+    throw new ProviderError("Spotify is unavailable right now. Please try again shortly.", "unavailable");
+  }
+  throw new ProviderError("Spotify is unavailable right now. Please try again shortly.", "unavailable");
+}

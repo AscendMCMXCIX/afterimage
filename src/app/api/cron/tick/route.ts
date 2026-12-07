@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { env } from "@/server/env";
+import { safeEqual } from "@/server/crypto";
+import { tick } from "@/server/jobs/tick";
+import { recordAppError, recordSecurityEvent } from "@/server/audit";
+
+/*
+  Scheduler entry point. Called every 5 minutes by an external scheduler (Supabase pg_cron + pg_net,
+  a Cloudflare Worker cron, or Vercel Cron) with "Authorization: Bearer $CRON_SECRET".
+  Without a configured secret of 32+ characters, the endpoint refuses every request.
+*/
+export const maxDuration = 60;
+
+async function handle(request: Request) {
+  const secret = env().CRON_SECRET;
+  const auth = request.headers.get("authorization") ?? "";
+  if (!secret || secret.length < 32 || !safeEqual(auth, `Bearer ${secret}`)) {
+    await recordSecurityEvent("cron_unauthorised");
+    return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
+  }
+  try {
+    const result = await tick({ budgetMs: 45_000 });
+    return NextResponse.json({ ok: true, ...result });
+  } catch (err) {
+    await recordAppError("cron.tick", err);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}
+
+export const GET = handle;
+export const POST = handle;

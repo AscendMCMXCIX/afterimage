@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "refresh_runs_one_running" ON "refresh_runs" USING btree ("playlist_id") WHERE status = 'running';
