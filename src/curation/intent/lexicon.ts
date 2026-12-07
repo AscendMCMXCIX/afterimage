@@ -48,7 +48,7 @@ export const CONTEXT_RULES: ContextRule[] = [
 
 export const JOURNEY_PHRASES: { journey: EnergyJourney; phrases: string[] }[] = [
   { journey: "build", phrases: ["build up", "building up", "builds up", "that builds", "ramp up", "ramping up", "crescendo", "warm up", "start slow", "slow start", "get faster", "gradually more"] },
-  { journey: "wind-down", phrases: ["wind down", "winding down", "cool down", "cooldown", "come down", "comedown", "end calm", "end slow", "fade out", "drift off"] },
+  { journey: "wind-down", phrases: ["wind down", "winds down", "winding down", "that winds down", "cool down", "cooldown", "come down", "comedown", "end calm", "end slow", "fade out", "drift off"] },
   { journey: "peak", phrases: ["peak in the middle", "peak", "climax"] },
   { journey: "wave", phrases: ["ups and downs", "rollercoaster", "roller coaster", "waves", "back and forth"] },
   { journey: "steady", phrases: ["steady", "consistent", "same energy", "no surprises"] },

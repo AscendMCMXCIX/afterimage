@@ -120,7 +120,9 @@ export interface IntentProfile {
   /** 0 familiar … 1 adventurous: steers popularity, never derived from listening activity. */
   discovery: Weighted<number>;
   maxPerArtist: number;
+  maxPerArtistOrigin: IntentOrigin;
   explicit: "allow" | "avoid";
+  explicitOrigin: IntentOrigin;
   /** Contexts and activities recognised ("focus", "workout", "dinner"). */
   contexts: string[];
   /** Words we could not interpret, kept for the explanation, never guessed. */

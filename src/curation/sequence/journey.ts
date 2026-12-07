@@ -75,15 +75,28 @@ export function sequence(input: SequenceInput): { ordered: Scored[]; note: strin
     const byScore = free.slice().sort((a, b) => b.score - a.score);
     slots.forEach((slot, k) => (placed[slot] = byScore[k]));
   } else {
-    // Pair slots sorted by target energy with tracks sorted by energy (unknown energy takes the centre).
-    const slotOrder = slots.slice().sort((a, b) => curve[a]! - curve[b]!);
-    const trackOrder = free.slice().sort((a, b) => (energyOf(a) ?? centre) - (energyOf(b) ?? centre) || b.score - a.score);
-    slotOrder.forEach((slot, k) => (placed[slot] = trackOrder[k]));
-    // The opener is the strongest fit among the first few slots' candidates for a steady journey.
     if (input.journey === "steady") {
-      const firstFree = slots[0]!;
-      const bestIdx = slots.slice(0, Math.min(4, slots.length)).reduce((b, s) => ((placed[s]?.score ?? 0) > (placed[b]?.score ?? 0) ? s : b), firstFree);
-      [placed[firstFree], placed[bestIdx]] = [placed[bestIdx], placed[firstFree]];
+      // Steady: start with a strong fit near the centre, then always take the closest energy to the
+      // previous track, pulled toward the centre, so the list neither builds nor sags.
+      const left = free.slice();
+      const e = (s: Scored) => energyOf(s) ?? centre;
+      let prev = centre;
+      for (const slot of slots) {
+        let bestIdx = 0;
+        let best = Infinity;
+        left.forEach((s, i) => {
+          const cost = Math.abs(e(s) - prev) + 0.6 * Math.abs(e(s) - centre) - 1.5 * s.score;
+          if (cost < best) [best, bestIdx] = [cost, i];
+        });
+        const [next] = left.splice(bestIdx, 1);
+        placed[slot] = next;
+        prev = next ? e(next) : prev;
+      }
+    } else {
+      // Pair slots sorted by target energy with tracks sorted by energy (unknown energy takes the centre).
+      const slotOrder = slots.slice().sort((a, b) => curve[a]! - curve[b]!);
+      const trackOrder = free.slice().sort((a, b) => (energyOf(a) ?? centre) - (energyOf(b) ?? centre) || b.score - a.score);
+      slotOrder.forEach((slot, k) => (placed[slot] = trackOrder[k]));
     }
   }
 
