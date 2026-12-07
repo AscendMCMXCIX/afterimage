@@ -11,7 +11,7 @@ import { AuthError } from "../auth/guards";
 import { previewIsPrivate } from "../env";
 import { enforceRateLimit, LIMITS, type Limit } from "../rate-limit";
 import { guestIpKey } from "../audit";
-import { assertAllowance, entitlementFor, LimitError, recordUsage } from "../entitlements";
+import { entitlementFor, LimitError, withAllowance } from "../entitlements";
 import { catalogFor, libraryFor, activeProvider } from "../providers";
 import { userFeedback } from "../playlists";
 import { guestKey } from "../guest";
@@ -89,16 +89,16 @@ export async function generateAction(input: unknown): Promise<ActionResult<Playl
     const request = generationRequestSchema.parse(input);
     const ent = await entitlementFor(who.user);
     if (request.targetDurationMs > ent.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(ent.limits.maxDurationMinutes / 60)} hours on your plan.`, ent.plan !== "pro");
-    await assertAllowance(ent, who.subject, "generate");
-    const source = await catalogFor(who.user?.id ?? null);
-    let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
-    if (who.user && request.references.some((r) => r.kind === "playlist")) {
-      const lib = await libraryFor(who.user.id).catch(() => null);
-      if (lib) playlistTracks = (id) => lib.getPlaylistTracks(id);
-    }
-    const feedback = who.user ? await userFeedback(who.user.id) : undefined;
-    const { draft } = await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60 }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) });
-    await recordUsage(who.subject, "generate");
+    const draft = await withAllowance(ent, who.subject, "generate", async () => {
+      const source = await catalogFor(who.user?.id ?? null);
+      let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
+      if (who.user && request.references.some((r) => r.kind === "playlist")) {
+        const lib = await libraryFor(who.user.id).catch(() => null);
+        if (lib) playlistTracks = (id) => lib.getPlaylistTracks(id);
+      }
+      const feedback = who.user ? await userFeedback(who.user.id) : undefined;
+      return (await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60 }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) })).draft;
+    });
     if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
     return draft;
   });
@@ -117,11 +117,11 @@ export async function suggestReplacementsAction(input: unknown): Promise<ActionR
     const parsed = replaceInput.parse(input);
     if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
     const ent = await entitlementFor(who.user);
-    await assertAllowance(ent, who.subject, "replace");
-    const source = await catalogFor(who.user?.id ?? null);
-    const feedback = who.user ? await userFeedback(who.user.id) : undefined;
-    const suggestions = await replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });
-    await recordUsage(who.subject, "replace");
+    const suggestions = await withAllowance(ent, who.subject, "replace", async () => {
+      const source = await catalogFor(who.user?.id ?? null);
+      const feedback = who.user ? await userFeedback(who.user.id) : undefined;
+      return replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });
+    });
     return suggestions.map((s) => ({ item: { track: s.track, locked: false, pinned: false, reason: s.reason } }));
   });
 }

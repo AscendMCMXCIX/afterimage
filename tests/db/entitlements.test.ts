@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "@/server/db";
-import { activeGrant, assertAllowance, entitlementFor, LimitError, planLimits, recordUsage, usageInLastDay } from "@/server/entitlements";
+import { activeGrant, entitlementFor, LimitError, planLimits, recordUsage, releaseAllowance, reserveAllowance, usageInLastDay, withAllowance } from "@/server/entitlements";
 import { getPlanLimitSettings, resetPlanLimitOverrides, setPlanLimitOverrides } from "@/server/settings";
 import { DEFAULT_LIMITS, type PlanId, type PlanLimits } from "@/lib/plans";
 import { createUser, truncateAll } from "./helpers";
@@ -130,29 +130,28 @@ describe("allowances", () => {
       { userId: user.id, kind: "generate", createdAt: new Date(Date.now() - 25 * 3_600_000) },
       { userId: user.id, kind: "generate", createdAt: new Date(Date.now() - 26 * 3_600_000) },
     ]);
-    await expect(assertAllowance(ent, { userId: user.id }, "generate")).resolves.toBeUndefined();
-    await recordUsage({ userId: user.id }, "generate");
+    await expect(reserveAllowance(ent, { userId: user.id }, "generate")).resolves.toMatch(/^[0-9a-f-]{36}$/);
     // An event 23 hours ago still counts.
     await db().insert(schema.usageEvents).values({ userId: user.id, kind: "generate", createdAt: new Date(Date.now() - 23 * 3_600_000) });
     expect(await usageInLastDay({ userId: user.id }, "generate")).toBe(2);
-    const err = await assertAllowance(ent, { userId: user.id }, "generate").catch((e) => e);
+    const err = await reserveAllowance(ent, { userId: user.id }, "generate").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LimitError);
     expect((err as LimitError).upgradable).toBe(true);
     // Other kinds and other users are separate.
-    await expect(assertAllowance(ent, { userId: user.id }, "replace")).resolves.toBeUndefined();
+    await expect(reserveAllowance(ent, { userId: user.id }, "replace")).resolves.toBeTruthy();
     const other = await createUser();
-    await expect(assertAllowance(await entitlementFor(other), { userId: other.id }, "generate")).resolves.toBeUndefined();
+    await expect(reserveAllowance(await entitlementFor(other), { userId: other.id }, "generate")).resolves.toBeTruthy();
   });
 
   it("guests are counted by their hashed guest key and told to sign in", async () => {
     const ent = await entitlementFor(null);
     const guest = { guestKey: "g".repeat(32) };
     for (let i = 0; i < ent.limits.generationsPerDay; i++) await recordUsage(guest, "generate");
-    const err = await assertAllowance(ent, guest, "generate").catch((e) => e);
+    const err = await reserveAllowance(ent, guest, "generate").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LimitError);
     expect((err as LimitError).upgradable).toBe(false);
     expect((err as Error).message).toMatch(/Sign in/);
-    await expect(assertAllowance(ent, { guestKey: "h".repeat(32) }, "generate")).resolves.toBeUndefined();
+    await expect(reserveAllowance(ent, { guestKey: "h".repeat(32) }, "generate")).resolves.toBeTruthy();
     // Guest usage rows hold no user id.
     const rows = await db().select().from(schema.usageEvents);
     expect(rows.every((r) => r.userId === null && r.guestKey !== null)).toBe(true);
@@ -163,17 +162,47 @@ describe("allowances", () => {
     await setPlanLimitOverrides(limitsWith((l) => (l.pro.generationsPerDay = 0)), null);
     const ent = await entitlementFor(owner);
     await recordUsage({ userId: owner.id }, "generate");
-    await expect(assertAllowance(ent, { userId: owner.id }, "generate")).resolves.toBeUndefined();
+    await expect(reserveAllowance(ent, { userId: owner.id }, "generate")).resolves.toBeTruthy();
     const user = await createUser();
     const free = await entitlementFor(user);
     for (let i = 0; i < 3; i++) await recordUsage({ userId: user.id }, "refresh");
-    await expect(assertAllowance(free, { userId: user.id }, "refresh")).resolves.toBeUndefined();
-    await expect(assertAllowance(free, { userId: user.id }, "export")).resolves.toBeUndefined();
+    await expect(reserveAllowance(free, { userId: user.id }, "refresh")).resolves.toBeTruthy();
+    await expect(reserveAllowance(free, { userId: user.id }, "export")).resolves.toBeTruthy();
   });
 
   it("a zero allowance blocks the first use", async () => {
     const user = await createUser();
     await setPlanLimitOverrides(limitsWith((l) => (l.free.importsPerDay = 0)), null);
-    await expect(assertAllowance(await entitlementFor(user), { userId: user.id }, "import")).rejects.toBeInstanceOf(LimitError);
+    await expect(reserveAllowance(await entitlementFor(user), { userId: user.id }, "import")).rejects.toBeInstanceOf(LimitError);
+  });
+
+  it("a burst of parallel requests gets exactly the allowance", async () => {
+    const user = await createUser();
+    await setPlanLimitOverrides(limitsWith((l) => (l.free.generationsPerDay = 5)), null);
+    const ent = await entitlementFor(user);
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => reserveAllowance(ent, { userId: user.id }, "generate")));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
+    expect(results.filter((r) => r.status === "rejected" && r.reason instanceof LimitError)).toHaveLength(15);
+    expect(await usageInLastDay({ userId: user.id }, "generate")).toBe(5);
+  });
+
+  it("guests under a burst also get exactly their allowance", async () => {
+    const ent = await entitlementFor(null);
+    const guest = { guestKey: "b".repeat(32) };
+    const results = await Promise.allSettled(Array.from({ length: ent.limits.generationsPerDay + 8 }, () => reserveAllowance(ent, guest, "generate")));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(ent.limits.generationsPerDay);
+  });
+
+  it("a failed action gives its use back; a successful one keeps it", async () => {
+    const user = await createUser();
+    await setPlanLimitOverrides(limitsWith((l) => (l.free.replacementsPerDay = 1)), null);
+    const ent = await entitlementFor(user);
+    await expect(withAllowance(ent, { userId: user.id }, "replace", async () => { throw new Error("provider down"); })).rejects.toThrow("provider down");
+    expect(await usageInLastDay({ userId: user.id }, "replace")).toBe(0);
+    await expect(withAllowance(ent, { userId: user.id }, "replace", async () => "ok")).resolves.toBe("ok");
+    expect(await usageInLastDay({ userId: user.id }, "replace")).toBe(1);
+    await expect(withAllowance(ent, { userId: user.id }, "replace", async () => "again")).rejects.toBeInstanceOf(LimitError);
+    const id = await reserveAllowance(await entitlementFor(await createUser()), { userId: user.id }, "export");
+    await releaseAllowance(id);
   });
 });

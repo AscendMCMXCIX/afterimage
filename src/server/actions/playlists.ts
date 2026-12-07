@@ -14,7 +14,8 @@ import { hashString } from "@/engine/random";
 import { db, schema } from "../db";
 import { requireUser } from "../auth/guards";
 import { enforceRateLimit, LIMITS } from "../rate-limit";
-import { assertAllowance, entitlementFor, LimitError, recordUsage, savedPlaylistCount } from "../entitlements";
+import { isUniqueViolation } from "../db/errors";
+import { entitlementFor, LimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../entitlements";
 import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
@@ -119,25 +120,39 @@ export async function importPlaylistAction(input: unknown): Promise<ActionResult
     const { providerPlaylistId } = z.object({ providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
     const ent = await entitlementFor(user);
     const library = await libraryFor(user.id);
-    const existing = await db()
-      .select({ id: schema.playlists.id })
-      .from(schema.playlists)
-      .where(and(eq(schema.playlists.userId, user.id), eq(schema.playlists.provider, library.id), eq(schema.playlists.providerPlaylistId, providerPlaylistId)))
-      .limit(1);
-    if (existing[0]) return { id: existing[0].id, existing: true };
-    await assertAllowance(ent, { userId: user.id }, "import");
-    if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists.`, ent.plan === "free");
-    const info = await library.getPlaylist(providerPlaylistId);
-    if (!info) throw new NotFoundError();
-    if (!info.editable) throw new LimitError("Only playlists you own or collaborate on can be imported (a Spotify restriction for this app).", false);
-    const catalog = await catalogFor(user.id);
-    const tracks = await catalog.enrichGenres(await library.getPlaylistTracks(providerPlaylistId));
-    if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.", false);
-    const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
-    const identity = buildIdentity(items, null);
-    const duration = items.reduce((s, i) => s + i.track.durationMs, 0);
-    const p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
-    await recordUsage({ userId: user.id }, "import");
+    const findExisting = async () =>
+      (
+        await db()
+          .select({ id: schema.playlists.id })
+          .from(schema.playlists)
+          .where(and(eq(schema.playlists.userId, user.id), eq(schema.playlists.provider, library.id), eq(schema.playlists.providerPlaylistId, providerPlaylistId)))
+          .limit(1)
+      )[0];
+    const existing = await findExisting();
+    if (existing) return { id: existing.id, existing: true };
+    const reservation = await reserveAllowance(ent, { userId: user.id }, "import");
+    let p: { id: string };
+    try {
+      if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists.`, ent.plan === "free");
+      const info = await library.getPlaylist(providerPlaylistId);
+      if (!info) throw new NotFoundError();
+      if (!info.editable) throw new LimitError("Only playlists you own or collaborate on can be imported (a Spotify restriction for this app).", false);
+      const catalog = await catalogFor(user.id);
+      const tracks = await catalog.enrichGenres(await library.getPlaylistTracks(providerPlaylistId));
+      if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.", false);
+      const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
+      const identity = buildIdentity(items, null);
+      const duration = items.reduce((s, i) => s + i.track.durationMs, 0);
+      p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
+    } catch (e) {
+      await releaseAllowance(reservation).catch(() => undefined);
+      // A parallel import of the same playlist won the unique link (playlists_provider_link): use its copy.
+      if (isUniqueViolation(e, "playlists_provider_link")) {
+        const winner = await findExisting();
+        if (winner) return { id: winner.id, existing: true };
+      }
+      throw e;
+    }
     revalidatePath("/playlists");
     return { id: p.id, existing: false };
   });
@@ -186,19 +201,18 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       notes.push("Track selection unchanged; only the order was optimised. Pinned tracks stay where they are.");
     } else {
       const ent = await entitlementFor(user);
-      await assertAllowance(ent, { userId: user.id }, "generate");
-      const catalog = await catalogFor(user.id);
-      const feedback = await userFeedback(user.id);
-      if (data.mode === "smart") {
-        const out = await refreshPlaylist({ source: catalog, feedback, maxCalls: 40 }, { items, identity, targetDurationMs: playlist.targetDurationMs, rotationPercent: data.rotationPercent, memory: await rotationMemory(playlist.id), seed });
-        proposed = out.items;
-        notes.push(...out.notes);
-      } else {
+      proposed = await withAllowance(ent, { userId: user.id }, "generate", async () => {
+        const catalog = await catalogFor(user.id);
+        const feedback = await userFeedback(user.id);
+        if (data.mode === "smart") {
+          const out = await refreshPlaylist({ source: catalog, feedback, maxCalls: 40 }, { items, identity, targetDurationMs: playlist.targetDurationMs, rotationPercent: data.rotationPercent, memory: await rotationMemory(playlist.id), seed });
+          notes.push(...out.notes);
+          return out.items;
+        }
         const out = await rebuildPlaylist({ source: catalog, feedback, maxCalls: 60 }, { items, identity, targetDurationMs: playlist.targetDurationMs, seed });
-        proposed = out.items;
         notes.push("A new selection in the same direction. Locked tracks are kept.", ...out.summary.notes);
-      }
-      await recordUsage({ userId: user.id }, "generate");
+        return out.items;
+      });
     }
     const d: PlaylistDiff = diffPlaylists(items, proposed);
     const removedKeys = new Set(d.removed.map((t) => trackKey(t)));
