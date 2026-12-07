@@ -35,7 +35,9 @@ async function probe() {
   if (typeof navigator !== "undefined" && !navigator.onLine) return set("offline");
   try {
     const res = await fetch("/api/ping", { method: "GET", cache: "no-store", signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
+    // Any answer below 500 means the service is reachable (a 401 from the preview gate included);
+    // 5xx means it is up but in trouble, so keep checking.
+    if (res.status < 500) {
       probeAttempt = 0;
       return set("online");
     }

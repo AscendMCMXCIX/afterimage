@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { PlaylistItem, GenerationRequest, IdentityProfile } from "@/lib/playlist-types";
 
 /*
@@ -392,3 +392,43 @@ export const userPreferences = pgTable("user_preferences", {
   profile: jsonb("profile").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * Operational metrics: per UTC day, operation and outcome, how many there were and how long they
+ * took. Anonymous counts only (no user, no input, no provider data). Operations are fixed names
+ * ("action.generate", "page", "client.render_error:/playlists/:id"); outcomes are result codes.
+ */
+export const opMetrics = pgTable(
+  "op_metrics",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    operation: text("operation").notNull(),
+    outcome: text("outcome").notNull(),
+    count: integer("count").notNull().default(0),
+    totalMs: bigint("total_ms", { mode: "number" }).notNull().default(0),
+    maxMs: integer("max_ms").notNull().default(0),
+    /** Of `count`, how many took 5 seconds or more. */
+    slow: integer("slow").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.operation, t.outcome] })],
+);
+
+/**
+ * One row per write a person asked for once (one press of Save, Sync or Import), so that the same
+ * request sent again (a retry after a lost connection, a second tap) returns the first result
+ * instead of doing the work twice. Kept for a day.
+ */
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    operation: text("operation").notNull(),
+    /** null while the first request is still running. */
+    result: jsonb("result"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] }), index("idempotency_keys_created").on(t.createdAt)],
+);

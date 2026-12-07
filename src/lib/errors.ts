@@ -55,6 +55,8 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
       return { ...base, kind: "unreachable", title: "Couldn't reach AFTERIMAGE", message: opts.write ? "The connection dropped before we heard back, so this may or may not have gone through. Check, then try again if it didn't." : "The connection dropped before an answer came back. Your changes are still here. Try again in a moment.", retryable: true };
     case "timeout":
       return { ...base, kind: "timeout", title: "This took too long", message: opts.write ? "We stopped waiting for an answer. It may still finish on our side, so check before trying again." : "We stopped waiting for an answer. Try again; if it keeps happening, the service may be busy.", retryable: true };
+    case "in_progress":
+      return { ...base, kind: "timeout", title: "Still working on it", message: res.error, retryable: false };
     case "unauthenticated":
       return { ...base, kind: "session", title: "You're signed out", message: "Your session ended. Sign in again to carry on; this page keeps what you entered where it can.", retryable: false, fix: { label: "Sign in again", href: `/signin?next=${encodeURIComponent(here())}` } };
     case "age":

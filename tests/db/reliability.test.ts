@@ -1,0 +1,130 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db, schema } from "@/server/db";
+import { ABANDONED_MS, once, purgeIdempotencyKeys, StillRunningError } from "@/server/idempotency";
+import { opSummary, recordOp } from "@/server/metrics";
+import { run } from "@/server/actions/result";
+import { POST as clientEvents } from "@/app/api/client-events/route";
+import { createUser, truncateAll } from "./helpers";
+import { eq } from "drizzle-orm";
+
+/*
+  Reliability plumbing: one-press writes (idempotency keys), anonymous operation metrics, the
+  browser's anonymous failure reports, and the references that tie a failure message to its log.
+*/
+
+beforeEach(async () => {
+  await truncateAll();
+});
+
+const KEY = "0b2e8f4c-1d2e-4f5a-9b8c-7d6e5f4a3b2c";
+const settle = () => new Promise((r) => setTimeout(r, 150));
+
+describe("once (idempotent writes)", () => {
+  it("runs the work once for one key and returns the first result to a repeat", async () => {
+    const u = await createUser();
+    let runs = 0;
+    const work = async () => ({ id: `p${++runs}` });
+    expect(await once(u.id, KEY, "save", work)).toEqual({ id: "p1" });
+    expect(await once(u.id, KEY, "save", work)).toEqual({ id: "p1" });
+    expect(runs).toBe(1);
+  });
+
+  it("two requests with the same key at the same moment do the work once", async () => {
+    const u = await createUser();
+    let runs = 0;
+    const work = async () => {
+      runs++;
+      await new Promise((r) => setTimeout(r, 300));
+      return { id: "only" };
+    };
+    const [a, b] = await Promise.all([once(u.id, KEY, "save", work), once(u.id, KEY, "save", work)]);
+    expect(a).toEqual({ id: "only" });
+    expect(b).toEqual({ id: "only" });
+    expect(runs).toBe(1);
+  });
+
+  it("a failed first attempt releases the key, so trying again really tries again", async () => {
+    const u = await createUser();
+    await expect(once(u.id, KEY, "save", async () => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+    expect(await once(u.id, KEY, "save", async () => "second")).toBe("second");
+  });
+
+  it("answers 'still working' instead of running twice when the first is slow", async () => {
+    const u = await createUser();
+    const slow = once(u.id, KEY, "save", () => new Promise((r) => setTimeout(() => r("done"), 1500)));
+    await settle();
+    await expect(once(u.id, KEY, "save", async () => "duplicate", { waitMs: 200 })).rejects.toBeInstanceOf(StillRunningError);
+    expect(await slow).toBe("done");
+  });
+
+  it("treats a key whose first attempt never finished as abandoned", async () => {
+    const u = await createUser();
+    await db().insert(schema.idempotencyKeys).values({ userId: u.id, key: KEY, operation: "save", createdAt: new Date(Date.now() - ABANDONED_MS - 1000) });
+    expect(await once(u.id, KEY, "save", async () => "fresh")).toBe("fresh");
+  });
+
+  it("keys belong to one user: another user's same key runs separately", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    expect(await once(a.id, KEY, "save", async () => "a")).toBe("a");
+    expect(await once(b.id, KEY, "save", async () => "b")).toBe("b");
+  });
+
+  it("without a valid key, just runs", async () => {
+    const u = await createUser();
+    expect(await once(u.id, "x", "save", async () => 1)).toBe(1);
+    expect(await once(u.id, undefined, "save", async () => 2)).toBe(2);
+    expect(await db().select().from(schema.idempotencyKeys)).toHaveLength(0);
+  });
+
+  it("old keys are purged", async () => {
+    const u = await createUser();
+    await db().insert(schema.idempotencyKeys).values({ userId: u.id, key: KEY, operation: "save", result: { value: 1 }, createdAt: new Date(Date.now() - 2 * 86_400_000) });
+    expect(await purgeIdempotencyKeys()).toBe(1);
+  });
+});
+
+describe("operation metrics", () => {
+  it("counts each outcome with its timing, and nothing else", async () => {
+    recordOp("action.save", "ok", 120);
+    recordOp("action.save", "ok", 6000);
+    recordOp("action.save", "internal", 50);
+    recordOp("bad name with spaces", "ok", 1);
+    await settle();
+    const rows = await opSummary(1);
+    const ok = rows.find((r) => r.operation === "action.save" && r.outcome === "ok");
+    expect(ok).toMatchObject({ count: 2, avgMs: 3060, maxMs: 6000, slow: 1 });
+    expect(rows.find((r) => r.outcome === "internal")?.count).toBe(1);
+    expect(rows.some((r) => r.operation.includes(" "))).toBe(false);
+  });
+
+  it("every action records its outcome; an internal failure carries a reference that is logged with it", async () => {
+    const res = await run("action.test_fail", async () => {
+      throw new Error("database exploded");
+    });
+    expect(res).toMatchObject({ ok: false, code: "internal" });
+    const ref = !res.ok ? res.ref : undefined;
+    expect(ref).toMatch(/^[0-9a-f]{10}$/);
+    expect(res.ok ? "" : res.error).not.toContain("exploded");
+    const [logged] = await db().select().from(schema.appErrors).where(eq(schema.appErrors.source, "action.test_fail"));
+    expect((logged?.context as { ref?: string }).ref).toBe(ref);
+    await settle();
+    expect((await opSummary(1)).find((r) => r.operation === "action.test_fail")?.outcome).toBe("internal");
+  });
+});
+
+describe("browser failure reports", () => {
+  const post = (body: unknown) => clientEvents(new Request("http://127.0.0.1:3000/api/client-events", { method: "POST", body: JSON.stringify(body) }));
+
+  it("accepts a fixed kind and route template, and counts it", async () => {
+    expect((await post({ kind: "render_error", route: "/playlists/:id" })).status).toBe(204);
+    await settle();
+    expect((await opSummary(1)).find((r) => r.operation === "client.render_error:/playlists/:id")?.count).toBe(1);
+  });
+
+  it("refuses anything else: other kinds, raw paths with spaces or long text", async () => {
+    expect((await post({ kind: "keystrokes", route: "/" })).status).toBe(400);
+    expect((await post({ kind: "render_error", route: "/search?q=my secret" })).status).toBe(400);
+    expect((await post({ kind: "render_error", route: "/", code: "x".repeat(200) })).status).toBe(400);
+  });
+});

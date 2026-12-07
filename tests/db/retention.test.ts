@@ -45,6 +45,10 @@ describe("purgeExpiredRecords", () => {
       { userId: user.id, kind: "generate", createdAt: ago(r.usageEvents + 1) },
       { userId: user.id, kind: "import", createdAt: ago(r.usageEvents - 1) },
     ]);
+    await db().insert(schema.opMetrics).values([
+      { day: dayString(r.opMetrics + 2), operation: "old", outcome: "ok", count: 1 },
+      { day: dayString(r.opMetrics - 2), operation: "keep", outcome: "ok", count: 1 },
+    ]);
     await db().insert(schema.apiUsage).values([
       { provider: "spotify", operation: "old", day: dayString(r.apiUsage + 2), calls: 1 },
       { provider: "spotify", operation: "keep", day: dayString(r.apiUsage - 2), calls: 1 },
@@ -78,7 +82,7 @@ describe("purgeExpiredRecords", () => {
   });
 
   it("reports what it removed", () => {
-    expect(result).toEqual({ securityEvents: 1, appErrors: 1, auditLog: 1, failedJobs: 2, succeededJobs: 1, usageEvents: 1, apiUsage: 1, trackHistory: 1, metadataCache: 1 });
+    expect(result).toEqual({ securityEvents: 1, appErrors: 1, auditLog: 1, failedJobs: 2, succeededJobs: 1, usageEvents: 1, apiUsage: 1, trackHistory: 1, metadataCache: 1, opMetrics: 1, idempotencyKeys: 0 });
   });
 
   it("keeps expired metadata for 30 days as a stale fallback, then removes it", () => {

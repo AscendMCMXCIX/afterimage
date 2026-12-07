@@ -1,4 +1,5 @@
 import type { GenerationRequest, PlaylistDraft, PlaylistItem, Track } from "@/lib/playlist-types";
+import type { StageReporter } from "@/lib/generation-stages";
 import type { CatalogSource } from "@/providers/types";
 import { gatherCandidates } from "./gather";
 import { buildIntent, intentFromIdentity, type Intent, type ResolvedReferences } from "./intent";
@@ -19,6 +20,8 @@ export interface PipelineContext {
   playlistTracks?: (id: string) => Promise<Track[]>;
   feedback?: Feedback;
   maxCalls?: number;
+  /** Told as each stage of a generation starts (shown to the person as progress). */
+  onStage?: StageReporter;
 }
 
 export async function resolveReferences(ctx: PipelineContext, request: GenerationRequest): Promise<ResolvedReferences & { warnings: string[] }> {
@@ -76,14 +79,17 @@ export function seedFor(request: GenerationRequest): number {
 
 export async function generatePlaylist(ctx: PipelineContext, request: GenerationRequest): Promise<{ draft: PlaylistDraft; pool: ScoredCandidate[]; intent: Intent; calls: number }> {
   const seed = seedFor(request);
+  ctx.onStage?.("understand");
   const refs = await resolveReferences(ctx, request);
   const intent = buildIntent(request, refs);
   if (intent.anchorArtists.length === 0 && Object.keys(intent.genres).length === 0 && intent.searchTerms.length === 0) {
     throw new GenerationInputError("Add at least one song, artist, album, genre or description so AFTERIMAGE knows what to aim for.");
   }
   const wantTracks = Math.ceil(request.targetDurationMs / 210_000);
+  ctx.onStage?.("find");
   const gathered = await gatherCandidates(ctx.source, intent, { seed, wantTracks, maxCalls: ctx.maxCalls });
   const candidates: Candidate[] = [...refs.contextTracks.map((t) => ({ track: t, provenance: "context" as const })), ...gathered.candidates];
+  ctx.onStage?.("build");
   const out = generate({ intent, candidates, targetDurationMs: request.targetDurationMs, seed, feedback: ctx.feedback });
   out.summary.notes.push(...refs.warnings, ...gathered.notes);
   const draft: PlaylistDraft = {

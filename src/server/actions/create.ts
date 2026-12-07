@@ -20,6 +20,7 @@ import { run, type ActionResult } from "./result";
 import { curationStateSchema } from "@/lib/curation-state";
 import { generateV2, metadataProvider, replacementsV2 } from "../curation/engine";
 import type { Track } from "@/lib/playlist-types";
+import type { StageReporter } from "@/lib/generation-stages";
 
 /** Who is asking: a signed-in user, or a guest admitted by the preview (verified first, before any other work). */
 async function caller() {
@@ -105,7 +106,12 @@ export async function searchCatalogAction(query: string, types: ("track" | "arti
   });
 }
 
-export async function generateAction(input: unknown): Promise<ActionResult<PlaylistDraft>> {
+/**
+ * `onStage` is only ever passed on the server (POST /api/generate streams the stages to the
+ * browser); a function can't arrive from the browser, and anything else there is ignored.
+ */
+export async function generateAction(input: unknown, onStage?: unknown): Promise<ActionResult<PlaylistDraft>> {
+  const report: StageReporter | undefined = typeof onStage === "function" ? (onStage as StageReporter) : undefined;
   return run("action.generate", async () => {
     const who = await caller();
     await limitCaller(who, LIMITS.generate, LIMITS.guestGenerateDay);
@@ -116,15 +122,16 @@ export async function generateAction(input: unknown): Promise<ActionResult<Playl
     const draft = await withAllowance(allowance, who.subject, "generate", async () => {
       const source = await catalogFor(who.user?.id ?? null);
       // Curation engine v2 (docs/CURATION_ENGINE.md): independent data chooses, Spotify only matches.
-      if (flags.curationV2) return generateV2({ source, userId: who.user?.id ?? null, flags }, request);
+      if (flags.curationV2) return generateV2({ source, userId: who.user?.id ?? null, flags }, request, report);
       let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
       if (who.user && request.references.some((r) => r.kind === "playlist")) {
         const lib = await libraryFor(who.user.id).catch(() => null);
         if (lib) playlistTracks = (id) => lib.getPlaylistTracks(id);
       }
       const feedback = who.user ? await userFeedback(who.user.id) : undefined;
-      return (await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60 }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) })).draft;
+      return (await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60, onStage: report }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) })).draft;
     });
+    report?.("finish");
     if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
     return draft;
   });

@@ -20,7 +20,9 @@ const SIZES: Record<Size, string> = {
 
 export function buttonClass(variant: Variant = "secondary", size: Size = "md", extra?: string): string {
   return cn(
-    "inline-flex items-center rounded-md whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 select-none",
+    "inline-flex items-center rounded-md whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 select-none",
+    // Pressed: a slight press on tap or click, before any answer comes back.
+    "active:translate-y-px aria-busy:cursor-progress aria-busy:active:translate-y-0",
     "disabled:pointer-events-none disabled:text-fg-disabled disabled:bg-surface-2 disabled:border-border aria-disabled:pointer-events-none aria-disabled:opacity-60",
     "touch-manipulation",
     VARIANTS[variant],
@@ -32,14 +34,31 @@ export function buttonClass(variant: Variant = "secondary", size: Size = "md", e
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
+  /**
+    Working: shows a spinner and ignores presses. The button stays focusable (it isn't disabled),
+    so keyboard focus doesn't jump away, and screen readers hear that it's busy.
+  */
   busy?: boolean;
 }
 
-export function Button({ variant = "secondary", size = "md", busy, className, children, disabled, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", busy, className, children, disabled, onClick, ...rest }: ButtonProps) {
   return (
-    <button className={buttonClass(variant, size, className)} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button
+      className={buttonClass(variant, size, className)}
+      disabled={disabled}
+      aria-busy={busy || undefined}
+      onClick={(e) => {
+        if (busy) {
+          e.preventDefault();
+          return;
+        }
+        onClick?.(e);
+      }}
+      {...rest}
+    >
       {busy ? <Spinner /> : null}
       {children}
+      {busy ? <span className="sr-only"> (working)</span> : null}
     </button>
   );
 }

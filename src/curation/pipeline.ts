@@ -35,6 +35,8 @@ export interface CurationDeps {
   match?: MatchFn;
   preferences?: PreferenceProfile | null;
   now?: () => Date;
+  /** Told as each stage starts (shown to the person as progress; same names as src/lib/generation-stages.ts). */
+  onStage?: (stage: "understand" | "find" | "match" | "build" | "finish") => void;
 }
 
 export interface MatchedItem extends CuratedItem {
@@ -216,6 +218,7 @@ export function usableCount(pool: Scored[], cap: number): number {
 export async function curate(deps: CurationDeps, req: CurationRequest): Promise<CurationResult> {
   const now = (deps.now ?? (() => new Date()))();
   const limitations: string[] = [];
+  deps.onStage?.("understand");
   const parsed = parseText(req.text, now);
   const ai = deps.ai ?? disabledInterpreter;
   const aiRes: AiResult = shouldAskAi(parsed, req.text) ? await ai.interpret(req.text) : { hints: null, status: "off", costUsd: 0 };
@@ -223,6 +226,7 @@ export async function curate(deps: CurationDeps, req: CurationRequest): Promise<
   let intent = requestIntent;
   if (deps.preferences) intent = applyPreferences(structuredClone(requestIntent), deps.preferences, req.context ?? null);
 
+  deps.onStage?.("find");
   const pool = await rankPool(deps, intent, req.targetMs, now);
   const { kept, rejected } = pool;
   limitations.push(...pool.limitations);
@@ -236,6 +240,7 @@ export async function curate(deps: CurationDeps, req: CurationRequest): Promise<
   let matches = new Map<string, Match>();
   let unmatched = 0;
   if (deps.match) {
+    deps.onStage?.("match");
     const tried = new Set<string>();
     for (let round = 0; round < 3; round++) {
       const toTry = picked.filter((p) => !tried.has(p.candidate.recording.mbid));
@@ -259,6 +264,7 @@ export async function curate(deps: CurationDeps, req: CurationRequest): Promise<
   }
   if (intent.explicit === "avoid" && !deps.match) limitations.push("Explicit content can only be checked once tracks are matched on Spotify.");
 
+  deps.onStage?.("build");
   const { ordered, note } = sequence({ items: picked, journey: intent.journey.value, centre: intent.energy?.value ?? null });
   if (note) limitations.push(note);
   if (intent.journey.value !== "steady") intent.notes.push(`Ordered to ${intent.journey.value === "wind-down" ? "wind down" : intent.journey.value === "build" ? "build up" : intent.journey.value === "peak" ? "peak in the middle" : "rise and fall"}, using energy estimated from genres.`);

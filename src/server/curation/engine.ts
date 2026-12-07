@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { findGenre, genreById } from "@/engine/genres";
 import type { GenerationRequest, IdentityProfile, PlaylistDraft, PlaylistItem, Track } from "@/lib/playlist-types";
+import type { StageReporter } from "@/lib/generation-stages";
 import { clampCurationState, curationStateSchema, type CurationState } from "@/lib/curation-state";
 import type { CatalogSource } from "@/providers/types";
 import { createAiInterpreter, disabledInterpreter, type AiInterpreter } from "@/curation/intent/ai";
@@ -167,7 +168,7 @@ export function checkedState(s: CurationState): CurationState {
   return parsed.data;
 }
 
-export async function generateV2(ctx: V2Context, request: GenerationRequest): Promise<PlaylistDraft> {
+export async function generateV2(ctx: V2Context, request: GenerationRequest, onStage?: StageReporter): Promise<PlaylistDraft> {
   const demo = ctx.source.id === "demo";
   const now = new Date();
   const text = requestText(request);
@@ -176,7 +177,7 @@ export async function generateV2(ctx: V2Context, request: GenerationRequest): Pr
   const preferences = await loadPreferences(ctx.userId);
   const context = contextOf(text);
   const result = await curate(
-    { metadata: metadataProvider(), ai: aiInterpreter(ctx.flags), match: matcher.match, preferences, now: () => now },
+    { metadata: metadataProvider(), ai: aiInterpreter(ctx.flags), match: matcher.match, preferences, now: () => now, onStage },
     { text: fromUserInput(text), controls, targetMs: request.targetDurationMs, context },
   );
   const { items, recordings } = itemsFrom(result, matcher.tracks);
