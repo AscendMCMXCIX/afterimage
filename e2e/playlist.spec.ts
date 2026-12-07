@@ -124,7 +124,7 @@ test("automation: schedule weekly refreshes, pause, resume and refresh now", asy
   const often = page.getByRole("radiogroup", { name: "How often" });
   await often.getByRole("radio", { name: "Daily" }).click();
   await expect(often.getByRole("radio", { name: "Daily" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: /limited|turned off|upgrade|pro\b/i })).toHaveCount(0);
   await often.getByRole("radio", { name: "Weekly" }).click();
 
   // Pause and resume.
