@@ -49,7 +49,7 @@ export const TrackRow = React.memo(function TrackRow({ item, index, count, actio
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("group relative flex items-center gap-2 border-b border-border px-1 py-1.5 last:border-b-0 sm:gap-3 sm:px-2", isDragging ? "z-10 bg-surface-3 shadow-xl" : "bg-surface", highlight && "bg-accent/5")}
+      className={cn("group relative flex items-center gap-2 border-b border-border px-1 py-1.5 first:rounded-t-panel last:rounded-b-panel last:border-b-0 sm:gap-3 sm:px-2", isDragging ? "z-10 bg-surface-3 shadow-xl" : "bg-surface", highlight && "bg-accent/5")}
       data-testid="track-row"
     >
       <button

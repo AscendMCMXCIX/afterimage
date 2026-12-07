@@ -765,7 +765,8 @@ export function Editor(props: EditorProps) {
             items={items.map((i) => i.track.id)}
             strategy={verticalListSortingStrategy}
           >
-            <ol className="panel overflow-hidden p-0" aria-label="Tracks">
+            {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
+            <ol className="panel p-0" aria-label="Tracks">
               {items.map((item, i) => (
                 <TrackRow
                   key={item.track.id}

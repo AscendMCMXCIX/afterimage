@@ -1,10 +1,10 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 /*
-  Every test is a separate visitor. Guests are rate-limited per IP as well as per cookie
-  (src/server/actions/create.ts), and every test connects from 127.0.0.1, so each test sends its own
-  address in X-Forwarded-For (from 198.18.0.0/15, the range reserved for benchmarking). Without it
-  the whole suite would share one guest allowance and a second run on the same day would be refused.
+  Every test is a separate visitor: each sends its own address in X-Forwarded-For (from
+  198.18.0.0/15, reserved for benchmarking). Guests are rate-limited per IP as well as per cookie
+  (src/server/actions/create.ts); that limit is skipped on a loopback APP_URL today, but if it ever
+  applies, a whole suite run from 127.0.0.1 would otherwise share one guest allowance.
 */
 function visitorIp(): string {
   const n = Math.floor(Math.random() * 2 ** 17);
