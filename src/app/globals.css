@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+/*
+  AFTERIMAGE design tokens (docs/DESIGN.md).
+  A neutral, slightly warm graphite in clear steps: the page, panels on it, raised rows and
+  controls, the selected or hovered. Text in four tiers: primary for titles, track names and
+  figures; secondary for labels and supporting text; tertiary for metadata; disabled for inactive
+  controls only. One accent, "ember", marks what can be pressed and what is chosen. Nothing else
+  is coloured except states (good / warn / bad / info). No gradients behind content.
+*/
+@theme {
+  --color-bg: #0b0b0d;
+  --color-chrome: #0f0f12;
+  --color-surface: #141417;
+  --color-surface-2: #1b1b1f;
+  --color-surface-3: #25252a;
+  --color-elevated: #1e1e23;
+  --color-border: #28282e;
+  --color-border-strong: #3a3a42;
+  --color-border-control: #6a6a75; /* 3:1 against page and panels (WCAG 1.4.11) */
+
+  --color-fg: #f2f1ee; /* 16:1 on bg */
+  --color-fg-muted: #c9c7c1; /* 11:1 on surface-3 */
+  --color-fg-subtle: #a3a19b; /* 6.4:1 on surface-3 */
+  --color-fg-disabled: #74726d; /* disabled controls only */
+
+  --color-accent: #f2a365; /* ember: 9.6:1 on bg */
+  --color-accent-strong: #ffc597;
+  --color-accent-ink: #1c1109; /* text on an accent fill */
+  --color-accent-soft: color-mix(in srgb, #f2a365 14%, transparent);
+
+  --color-good: #63cf94;
+  --color-warn: #e8bb55;
+  --color-bad: #f2777f;
+  --color-info: #80b9f2;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem; /* 11px: badges, captions, column headings */
+  --text-md: 0.9375rem; /* 15px: a row's primary text */
+
+  --tracking-label: 0.1em;
+  --tracking-wordmark: 0.26em;
+
+  --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-panel: 8px;
+  --radius-card: 12px;
+}
+
+:root {
+  color-scheme: dark;
+  --content-max: 72rem;
+  --nav-width: 15rem;
+  --tabbar-height: 3.5rem;
+}
+
+html {
+  background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100dvh;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  color: var(--color-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Panels: opaque, with a hairline of light on the top edge. */
+@utility panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--color-fg) 5%, transparent);
+}
+
+@utility panel-inset {
+  background-color: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
+
+@utility label-text {
+  font-size: var(--text-2xs);
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-fg-subtle);
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-enter {
+  animation: enter 180ms var(--ease-emphasized) both;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-surface-3) 50%, var(--color-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: var(--radius-md);
+}

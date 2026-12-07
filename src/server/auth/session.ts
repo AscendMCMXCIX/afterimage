@@ -1,0 +1,80 @@
+import "server-only";
+import { cookies, headers } from "next/headers";
+import { and, eq, gt, lt, or } from "drizzle-orm";
+import { cache } from "react";
+import { db, schema } from "../db";
+import { randomToken, sha256Hex } from "../crypto";
+import { baseCookie, sessionCookieName } from "./cookies";
+
+/*
+  Server-side sessions (docs/SECURITY.md → Sessions).
+  - The cookie holds a random 256-bit token; the database holds only its SHA-256.
+  - Absolute lifetime 30 days (7 for the owner), idle timeout 7 days, renewed at most hourly.
+  - Signing out, disconnecting and deleting the account delete the row, so the cookie stops working at once.
+*/
+const DAY = 24 * 60 * 60 * 1000;
+export const SESSION_ABSOLUTE_MS = 30 * DAY;
+export const OWNER_SESSION_ABSOLUTE_MS = 7 * DAY;
+export const SESSION_IDLE_MS = 7 * DAY;
+const TOUCH_EVERY_MS = 60 * 60 * 1000;
+
+export type SessionUser = typeof schema.users.$inferSelect;
+
+export async function createSession(userId: string, role: "user" | "owner"): Promise<void> {
+  const token = randomToken(32);
+  const now = Date.now();
+  const absolute = role === "owner" ? OWNER_SESSION_ABSOLUTE_MS : SESSION_ABSOLUTE_MS;
+  const ua = (await headers()).get("user-agent")?.slice(0, 160) ?? null;
+  await db().insert(schema.sessions).values({
+    id: sha256Hex(token),
+    userId,
+    expiresAt: new Date(now + absolute),
+    idleExpiresAt: new Date(now + SESSION_IDLE_MS),
+    userAgent: ua,
+  });
+  (await cookies()).set(sessionCookieName(), token, baseCookie(Math.floor(absolute / 1000)));
+}
+
+/** The signed-in user for this request, or null. Cached per request. */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const token = (await cookies()).get(sessionCookieName())?.value;
+  if (!token || token.length < 30 || token.length > 100) return null;
+  const id = sha256Hex(token);
+  const now = new Date();
+  const rows = await db()
+    .select({ session: schema.sessions, user: schema.users })
+    .from(schema.sessions)
+    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+    .where(and(eq(schema.sessions.id, id), gt(schema.sessions.expiresAt, now), gt(schema.sessions.idleExpiresAt, now)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  if (now.getTime() - row.session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
+    await db()
+      .update(schema.sessions)
+      .set({ lastSeenAt: now, idleExpiresAt: new Date(Math.min(now.getTime() + SESSION_IDLE_MS, row.session.expiresAt.getTime())) })
+      .where(eq(schema.sessions.id, id));
+    await db().update(schema.users).set({ lastActiveAt: now }).where(eq(schema.users.id, row.user.id));
+  }
+  return row.user;
+});
+
+export async function destroyCurrentSession(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(sessionCookieName())?.value;
+  if (token) await db().delete(schema.sessions).where(eq(schema.sessions.id, sha256Hex(token)));
+  jar.delete(sessionCookieName());
+}
+
+export async function destroyAllSessions(userId: string): Promise<void> {
+  await db().delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+}
+
+export async function purgeExpiredSessions(): Promise<number> {
+  const now = new Date();
+  const res = await db()
+    .delete(schema.sessions)
+    .where(or(lt(schema.sessions.expiresAt, now), lt(schema.sessions.idleExpiresAt, now)))
+    .returning({ id: schema.sessions.id });
+  return res.length;
+}
