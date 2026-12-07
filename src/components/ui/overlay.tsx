@@ -75,6 +75,17 @@ export function Menu({ label, items, trigger, triggerClassName }: { label: strin
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const menuId = React.useId();
+  // From a pointer the menu drops down, or opens upwards when there isn't room below (rows near the
+  // bottom of the window). Measured before the first item takes focus, so focus doesn't scroll the page.
+  const [up, setUp] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const list = listRef.current;
+    const button = buttonRef.current;
+    if (!open || !list || !button || window.matchMedia("(max-width: 639px)").matches) return;
+    const height = list.offsetHeight;
+    const rect = button.getBoundingClientRect();
+    setUp(rect.bottom + height + 8 > window.innerHeight && rect.top - height - 8 > 0);
+  }, [open]);
 
   const close = React.useCallback((focus = true) => {
     setOpen(false);
@@ -129,7 +140,8 @@ export function Menu({ label, items, trigger, triggerClassName }: { label: strin
             onKeyDown={onKeyDown}
             className={cn(
               "safe-bottom fixed inset-x-0 bottom-0 z-50 rounded-t-card border border-border-strong bg-elevated p-2 shadow-2xl",
-              "sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-1 sm:w-60 sm:rounded-panel sm:p-1",
+              "sm:absolute sm:inset-x-auto sm:right-0 sm:w-60 sm:rounded-panel sm:p-1",
+              up ? "sm:bottom-full sm:top-auto sm:mb-1" : "sm:bottom-auto sm:top-full sm:mt-1",
             )}
           >
             <p className="label-text px-3 pb-2 pt-1 sm:hidden">{label}</p>

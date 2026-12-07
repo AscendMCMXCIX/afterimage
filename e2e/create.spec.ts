@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { fillCreateForm, generate, totalSeconds, trackKeys, trackRows } from "./helpers";
+import type { Page } from "@playwright/test";
+import { expect, test, fillCreateForm, generate, totalSeconds, trackKeys, trackRows } from "./helpers";
 
 /*
   The create page: references, the direction panel, advanced controls, and generation across the

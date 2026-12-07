@@ -58,18 +58,21 @@ export async function setAutomationPausedAction(input: unknown): Promise<ActionR
     const playlist = await getOwnedPlaylist(user.id, data.playlistId);
     const [a] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id)).limit(1);
     if (!a) throw new LimitError("This playlist isn't automated yet.", false);
-    if (!data.paused && a.enabled) {
-      // Resuming must fit the current plan, as turning it on would.
-      const ent = await entitlementFor(user);
-      const problem = scheduleProblem(a, ent);
-      if (problem) throw new LimitError(`${problem.message} Change the schedule to resume.`, problem.upgradable);
-      if (!(await withinManagedLimit(user.id, playlist.id, ent))) {
-        const p = managedLimitProblem(ent);
-        throw new LimitError(p.message, p.upgradable);
-      }
-    }
     const next = data.paused ? a.nextRunAt : nextRun({ frequency: a.frequency, daysOfWeek: a.daysOfWeek, timeOfDay: a.timeOfDay, timezone: a.timezone }, new Date());
-    await db().update(schema.automations).set({ paused: data.paused, nextRunAt: next, consecutiveFailures: 0, lastStatus: data.paused ? "Paused" : a.lastStatus, updatedAt: new Date() }).where(eq(schema.automations.id, a.id));
+    const ent = data.paused ? null : await entitlementFor(user);
+    await db().transaction(async (tx) => {
+      if (ent && a.enabled) {
+        // Resuming must fit the current plan, as turning it on would, under the same per-user lock.
+        const problem = scheduleProblem(a, ent);
+        if (problem) throw new LimitError(`${problem.message} Change the schedule to resume.`, problem.upgradable);
+        await lockFor(tx, `automations:${user.id}`);
+        if (!(await withinManagedLimit(user.id, playlist.id, ent, tx))) {
+          const p = managedLimitProblem(ent);
+          throw new LimitError(p.message, p.upgradable);
+        }
+      }
+      await tx.update(schema.automations).set({ paused: data.paused, nextRunAt: next, consecutiveFailures: 0, lastStatus: data.paused ? "Paused" : a.lastStatus, updatedAt: new Date() }).where(eq(schema.automations.id, a.id));
+    });
     revalidatePath(`/playlists/${playlist.id}`);
     return null;
   });

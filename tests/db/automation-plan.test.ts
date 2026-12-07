@@ -67,6 +67,30 @@ describe("automation and the current plan", () => {
     expect((await automation(playlists[2]!.id)).paused).toBe(true);
   });
 
+  it("a removed owner's scheduled refresh runs on the plan they now have", async () => {
+    const { resetEnvCache } = await import("@/server/env");
+    const { signInWithProfile } = await import("@/server/auth/signin");
+    const { newJar } = await import("./next-mocks");
+    process.env.OWNER_SPOTIFY_USER_IDS = "owner-sp";
+    resetEnvCache();
+    try {
+      newJar();
+      const res = await signInWithProfile({ provider: "spotify", providerUserId: "owner-sp", displayName: "Owner", avatarUrl: null });
+      const ownerId = res.ok ? res.userId : "";
+      // Give the owner a daily automation directly (as the owner may), on another account's demo playlist rows.
+      await db().update(schema.playlists).set({ userId: ownerId }).where(eq(schema.playlists.id, playlist.id));
+      await db().insert(schema.automations).values({ playlistId: playlist.id, userId: ownerId, enabled: true, paused: false, frequency: "daily", daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timeOfDay: "07:00", timezone: "UTC", rotationPercent: 15, onExternalChange: "adopt", nextRunAt: new Date() });
+      process.env.OWNER_SPOTIFY_USER_IDS = "someone-else";
+      resetEnvCache();
+      const out = await runRefresh({ playlistId: playlist.id, userId: ownerId, trigger: "schedule" });
+      expect(out).toEqual({ status: "skipped", message: "Plan" });
+      expect((await db().select().from(schema.users).where(eq(schema.users.id, ownerId)))[0]!.role).toBe("user");
+    } finally {
+      delete process.env.OWNER_SPOTIFY_USER_IDS;
+      resetEnvCache();
+    }
+  });
+
   it("refresh now works only on the caller's own job", async () => {
     const other = await seedDemoUser();
     const otherPlaylist = await exportedPlaylist(other);

@@ -1,4 +1,23 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+
+/*
+  Every test is a separate visitor. Guests are rate-limited per IP as well as per cookie
+  (src/server/actions/create.ts), and every test connects from 127.0.0.1, so each test sends its own
+  address in X-Forwarded-For (from 198.18.0.0/15, the range reserved for benchmarking). Without it
+  the whole suite would share one guest allowance and a second run on the same day would be refused.
+*/
+function visitorIp(): string {
+  const n = Math.floor(Math.random() * 2 ** 17);
+  return `198.${18 + (n >> 16)}.${(n >> 8) & 255}.${n & 255}`;
+}
+
+export const test = base.extend({
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, provide) => {
+    await provide({ ...extraHTTPHeaders, "x-forwarded-for": visitorIp() });
+  },
+});
+
+export { expect };
 
 /*
   Shared steps for the end-to-end specs. Generation is randomised, so helpers return what was

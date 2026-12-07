@@ -57,15 +57,28 @@ describe("token key rotation", () => {
     expect((await stored(demo.id)).accessTokenEnc).toBe("demo");
   });
 
-  it("a token whose key was removed asks for a reconnect, once", async () => {
+  it("a token whose key was removed asks for a reconnect, once, and keeps the ciphertext", async () => {
     const user = await connectionWith("access-1", "refresh-1");
     useKeys(KEY_B); // KEY_A dropped without re-encrypting
     const err = await getUserToken(user.id).catch((e) => e);
     expect(err).toBeInstanceOf(ProviderError);
     expect((err as ProviderError).kind).toBe("auth");
+    expect(await getUserToken(user.id).catch((e) => e)).toBeInstanceOf(ProviderError);
     const c = await stored(user.id);
-    expect(c.status).toBe("revoked");
-    expect(c.accessTokenEnc).toBeNull();
+    expect(c.accessTokenEnc).not.toBeNull(); // kept: the key may only be misconfigured
     expect(await db().select().from(schema.securityEvents).where(eq(schema.securityEvents.kind, "token_unreadable"))).toHaveLength(1);
+    // Restoring the key recovers the connection.
+    useKeys(KEY_A);
+    expect(await getUserToken(user.id)).toBe("access-1");
+  });
+
+  it("re-encryption walks past unreadable rows", async () => {
+    await connectionWith("lost", "lost"); // written with A
+    useKeys(KEY_B, KEY_A);
+    await connectionWith("x", "y"); // written with B
+    const KEY_C = Buffer.alloc(32, 11).toString("base64");
+    useKeys(KEY_C, KEY_B); // A is gone: the first row is unreadable, the second can move to C
+    const out = await reencryptStaleTokens(1); // batches of one: the walk must not stop at the unreadable row
+    expect(out).toEqual({ reencrypted: 1, remaining: 1 });
   });
 });

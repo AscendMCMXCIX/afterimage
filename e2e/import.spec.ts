@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { signIn, trackRows } from "./helpers";
+import { expect, test, signIn, trackRows } from "./helpers";
 
 /*
   Import from the (simulated) music library. Every demo account starts with two playlists in its

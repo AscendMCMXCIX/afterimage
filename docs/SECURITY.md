@@ -14,7 +14,7 @@ To report a vulnerability, contact the owner privately (contact address to be co
 
 ## Authorisation
 
-- **Owner role:** granted only from server configuration (`OWNER_SPOTIFY_USER_IDS`) and re-checked on every request: an account stays owner only while one of its Spotify identities is configured, so removing an id demotes it at once, live sessions included (audited as `role.owner_removed`). An owner-configured identity is never linked into another signed-in account. There is no owner registration endpoint, no promotion UI, no hard-coded password.
+- **Owner role:** granted only from server configuration (`OWNER_SPOTIFY_USER_IDS`) and re-checked on every request and every scheduled refresh: an account stays owner only while one of its Spotify identities is configured, so removing an id demotes it at once, live sessions included (audited once as `role.owner_removed`). A deployment with no owners configured at all (for example a preview sharing the database) treats the account as a member without rewriting its role. An owner-configured identity is never linked into another signed-in account. There is no owner registration endpoint, no promotion UI, no hard-coded password.
 - **Every page checks access itself** (`requirePageUser` / `requirePageOwner`); a layout's check never stands in, because layouts and pages render in parallel.
 - **Every server action establishes the caller before any other asynchronous step**, then applies a rate limit and zod validation. `requireOwner` records denied attempts as `admin_denied` security events. Static tests hold both rules: `src/server/actions/guards.test.ts` (every exported action's first `await` is a guard) and `src/app/page-guards.test.ts` (every page checks access itself).
 - **No insecure direct object references:** every playlist query is scoped by the caller's user id (`getOwnedPlaylist`); another user's id gives "not found".
@@ -33,7 +33,7 @@ To report a vulnerability, contact the owner privately (contact address to be co
 
 1. Generate a new key. Set `TOKEN_ENCRYPTION_KEY_PREVIOUS` to the old key and `TOKEN_ENCRYPTION_KEY` to the new one; redeploy.
 2. The scheduler's hourly housekeeping re-encrypts every stored token written with the old key (idle accounts included) and logs `token re-encryption` with the number remaining. Tokens refreshed in the meantime are written with the new key anyway.
-3. Once it reports 0 remaining, remove `TOKEN_ENCRYPTION_KEY_PREVIOUS` and redeploy. A token that can no longer be decrypted marks that connection as needing a reconnect (security event `token_unreadable`) instead of failing repeatedly.
+3. Once it reports 0 remaining, remove `TOKEN_ENCRYPTION_KEY_PREVIOUS` and redeploy. A token that can no longer be decrypted makes that user's refreshes stop with "Reconnect Spotify" (security event `token_unreadable`, recorded once) instead of failing repeatedly; the encrypted values are kept, so restoring a key that was only misconfigured recovers the connection.
 4. Rotate `SESSION_SECRET` by replacing it: preview passes, in-flight OAuth flows and IP hashes change (people re-enter their invite or restart sign-in); sessions are unaffected because they are random tokens, not signed values. Rotate `CRON_SECRET` in the host and the scheduler together.
 
 On every deployment (production or preview) the app refuses the development fallbacks for `SESSION_SECRET` and `TOKEN_ENCRYPTION_KEY`; the preview gate answers 503 until `SESSION_SECRET` is set.
@@ -48,8 +48,8 @@ On every deployment (production or preview) the app refuses the development fall
 ## Abuse controls
 
 - Fixed-window rate limits in Postgres (`src/server/rate-limit.ts`): OAuth start 20/10 min per IP hash, invite redemption 10/15 min per IP hash, generation 30/10 min, search 120/min, mutations 120/min, admin actions 60/min, "refresh now" 20/hour per user.
-- Guests are limited per hashed IP as well as per guest cookie (a cookie is free to discard): 240 calls per 10 minutes, 40 generations and 200 replacements per day per IP.
-- IP addresses come from `X-Real-IP` / `X-Forwarded-For` only where they can be trusted: on Vercel, locally, or with `TRUST_PROXY_HEADERS=1`. Otherwise all clients share one bucket.
+- Guests are limited per hashed network as well as per guest cookie (a cookie is free to discard): 240 calls per 10 minutes, 40 generations and 200 replacements per day per IPv4 address or IPv6 /64. Where no trustworthy address is available (and on a local machine) only the per-cookie limit applies, rather than one bucket for everyone.
+- IP addresses come from `X-Real-IP` / `X-Forwarded-For` only where they can be trusted: on Vercel, locally, or with `TRUST_PROXY_HEADERS=1`. Otherwise per-IP limits on sign-in and invites share one bucket (stricter, never looser).
 - Security events from unauthenticated requests (bad cron secret, bad OAuth state, failed Origin check) are recorded at most 20 per IP hash per 10 minutes, and a refused request records one `rate_limited` event per window, so floods can't fill the log.
 - Limits on saved and automated playlists are counted and written under a per-user advisory lock; automations are re-checked against the current plan before each scheduled run.
 - Plan allowances (daily generations, replacements, imports; saved and automated playlist counts) are enforced on the server.

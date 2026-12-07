@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { createSavedPlaylist, openTab, rowMenu, saveToLibrary, trackRows, trackTitles } from "./helpers";
+import type { Page } from "@playwright/test";
+import { expect, test, createSavedPlaylist, openTab, rowMenu, saveToLibrary, trackRows, trackTitles } from "./helpers";
 
 /*
   A signed-in member's saved playlist: library sync, versions, the refresh modes, automation and

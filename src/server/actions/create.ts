@@ -10,7 +10,7 @@ import { currentPreviewPass, passStillValid } from "../auth/preview";
 import { AuthError } from "../auth/guards";
 import { previewIsPrivate } from "../env";
 import { enforceRateLimit, LIMITS, type Limit } from "../rate-limit";
-import { clientIpKey } from "../audit";
+import { guestIpKey } from "../audit";
 import { assertAllowance, entitlementFor, LimitError, recordUsage } from "../entitlements";
 import { catalogFor, libraryFor, activeProvider } from "../providers";
 import { userFeedback } from "../playlists";
@@ -26,7 +26,7 @@ async function caller() {
   if (previewIsPrivate() && !(await passStillValid(await currentPreviewPass()))) throw new AuthError("unauthenticated");
   if (!(await getFeatureFlags()).guestMode) throw new AuthError("unauthenticated");
   const g = await guestKey();
-  return { user: null, subject: { guestKey: g }, rateKey: `g:${g}`, ipKey: await clientIpKey() };
+  return { user: null, subject: { guestKey: g }, rateKey: `g:${g}`, ipKey: await guestIpKey() };
 }
 
 /**
@@ -36,6 +36,7 @@ async function caller() {
 async function limitCaller(who: Awaited<ReturnType<typeof caller>>, limit: Limit, daily?: Limit) {
   await enforceRateLimit(limit, who.rateKey);
   if (who.user) return;
+  if (!who.ipKey) return;
   await enforceRateLimit(LIMITS.guestIp, who.ipKey);
   if (daily) await enforceRateLimit(daily, who.ipKey);
 }

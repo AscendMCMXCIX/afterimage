@@ -45,8 +45,8 @@ Status words used here:
 
 ### Latest results (7 December 2026)
 
-- `pnpm verify`: typecheck and lint clean, 239 unit tests passed, secret scan clean.
-- `pnpm test:db`: 139 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and plan limits.
+- `pnpm verify`: typecheck and lint clean, 241 unit tests passed, secret scan clean.
+- `pnpm test:db`: 142 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and plan limits.
 - `pnpm test:e2e`: pending (see below).
 - Database test work found and fixed two defects: an open redirect through dot segments in `safeNext`, and the one-running-refresh guard never firing (it matched a wrapped error message).
 - Independent security review: no critical or high findings. Nine medium and low findings, all fixed with regression tests:
@@ -61,6 +61,13 @@ Status words used here:
   9. IP headers are trusted only on Vercel, locally, or with `TRUST_PROXY_HEADERS=1`.
 
   Also fixed: preview passes from a sign-in stop counting once the account is deleted.
+- A second, independent review of the fixes themselves found two medium and six low issues. All but one are fixed with tests:
+  - guest per-IP limits no longer collapse into one site-wide bucket where there is no trustworthy IP, and IPv6 is keyed by /64;
+  - unreadable tokens are kept, so restoring the key recovers the connection;
+  - scheduled refreshes settle a removed owner's role;
+  - demotion isn't written by a deployment with no owners configured, and is audited once;
+  - resuming an automation runs under the per-user lock;
+  - re-encryption walks past unreadable rows.
 
 ## Launch blockers (docs/COMPLIANCE.md)
 
@@ -79,4 +86,5 @@ Status words used here:
 - Moving `formatCount` and `formatBytes` from `src/lib/costs.ts` into `src/lib/format.ts`.
 - Daily allowances (generations, replacements, imports) are check-then-record. A burst of parallel requests can exceed one by a few, bounded by the rate limits.
 - Two concurrent imports of the same Spotify playlist can create two copies (no unique index yet).
+- When a plan's automation count is lowered, the automations that keep running are the earliest created, not the most recently enabled. A choice for the user, or an "enabled at" column, would match expectations better.
 - Real-device Safari checks.

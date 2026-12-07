@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db";
 import { ownerSpotifyIds, previewIsPrivate } from "../env";
-import { createSession, destroyCurrentSession, getCurrentUser, ownerStillConfigured } from "./session";
+import { createSession, destroyCurrentSession, getCurrentUser, settleOwnerRole } from "./session";
 import { currentPreviewPass, passStillValid, setPreviewPass } from "./preview";
 import { recordAudit, recordSecurityEvent } from "../audit";
 import { getFeatureFlags } from "../settings";
@@ -72,12 +72,10 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
   } else {
     const updates: Partial<typeof schema.users.$inferInsert> = { displayName: p.displayName.slice(0, 80) || user.displayName, avatarUrl: p.avatarUrl, previewAccess: true, lastActiveAt: new Date() };
     // The role follows configuration both ways (getCurrentUser also re-checks it on every request).
-    const role = isOwner ? "owner" : user.role === "owner" && (await ownerStillConfigured(user)) ? "owner" : "user";
-    if (role !== user.role) updates.role = role;
+    if (isOwner && user.role !== "owner") updates.role = "owner";
     await db().update(schema.users).set(updates).where(eq(schema.users.id, user.id));
     if (updates.role === "owner") await recordAudit(user.id, "role.owner_from_config", { type: "user", id: user.id });
-    if (updates.role === "user") await recordAudit(null, "role.owner_removed", { type: "user", id: user.id }, { reason: "not in OWNER_SPOTIFY_USER_IDS" });
-    user = { ...user, ...updates } as typeof user;
+    user = await settleOwnerRole({ ...user, ...updates } as typeof user);
   }
 
   // Session fixation: always a new session at sign-in.

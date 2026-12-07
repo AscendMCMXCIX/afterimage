@@ -12,6 +12,7 @@ import { entitlementFor, recordUsage } from "../entitlements";
 import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../automation-policy";
 import { errorMessage, log } from "../log";
 import { getFeatureFlags } from "../settings";
+import { settleOwnerRole } from "../auth/session";
 
 /*
   One playlist refresh (scheduled or "refresh now"). The steps follow docs/AUTOMATION.md:
@@ -60,7 +61,9 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
   try {
     const playlist = await getOwnedPlaylist(payload.userId, payload.playlistId);
     const [automation] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id)).limit(1);
-    const [user] = await db().select().from(schema.users).where(eq(schema.users.id, payload.userId)).limit(1);
+    const [row] = await db().select().from(schema.users).where(eq(schema.users.id, payload.userId)).limit(1);
+    // A removed owner loses unlimited automation even if they never sign in again.
+    const user = row ? await settleOwnerRole(row) : null;
     if (!user) {
       await finish("failed", "The account no longer exists.");
       return { status: "failed", message: "Account missing" };

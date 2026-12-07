@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { createDraft, createSavedPlaylist, openTab, saveToLibrary, signIn, trackRows, trackTitles } from "./helpers";
+import type { Page } from "@playwright/test";
+import { expect, test, createDraft, createSavedPlaylist, openTab, saveToLibrary, signIn, trackRows, trackTitles } from "./helpers";
 
 /*
   Accessibility: axe (WCAG 2.0 A/AA and 2.1 AA) on every main screen, with zero serious or

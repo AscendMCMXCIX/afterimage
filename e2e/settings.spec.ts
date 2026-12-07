@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
-import { createSavedPlaylist, signIn } from "./helpers";
+import { expect, test, createSavedPlaylist, signIn } from "./helpers";
 
 /* The Account page: preferences, data export, disconnecting the music service and deleting the account. */
 

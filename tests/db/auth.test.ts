@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { resetEnvCache } from "@/server/env";
 import { sha256Hex } from "@/server/crypto";
-import { createSession, destroyAllSessions, destroyCurrentSession, getCurrentUser, OWNER_SESSION_ABSOLUTE_MS, purgeExpiredSessions, SESSION_ABSOLUTE_MS, SESSION_IDLE_MS } from "@/server/auth/session";
+import { createSession, destroyAllSessions, destroyCurrentSession, getCurrentUser, OWNER_SESSION_ABSOLUTE_MS, purgeExpiredSessions, SESSION_ABSOLUTE_MS, SESSION_IDLE_MS, settleOwnerRole } from "@/server/auth/session";
 import { signInWithProfile, type ProviderProfile } from "@/server/auth/signin";
 import { requireOwner, requirePageOwner, requirePageUser, requireUser } from "@/server/auth/guards";
 import { setPreviewPass } from "@/server/auth/preview";
@@ -226,6 +226,23 @@ describe("sign-in", () => {
     newJar();
     await signInWithProfile(spotify("former-owner"));
     await expect(requireOwner()).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("a deployment with no owners configured doesn't rewrite the owner's role; demotion is audited once", async () => {
+    setEnv({ OWNER_SPOTIFY_USER_IDS: "boss-id" });
+    newJar();
+    const res = await signInWithProfile(spotify("boss-id"));
+    const id = res.ok ? res.userId : "";
+    // A preview deployment sharing the database, without the setting: not an owner here, but not written.
+    setEnv({ OWNER_SPOTIFY_USER_IDS: undefined });
+    await expect(requireOwner()).rejects.toMatchObject({ code: "forbidden" });
+    expect((await db().select().from(schema.users).where(eq(schema.users.id, id)))[0]!.role).toBe("owner");
+    // Removed while another owner is configured: demoted once, however many requests see it.
+    setEnv({ OWNER_SPOTIFY_USER_IDS: "someone-else" });
+    await Promise.all([settleOwnerRole((await db().select().from(schema.users).where(eq(schema.users.id, id)))[0]!), requireOwner().catch(() => null)]);
+    newJar();
+    await signInWithProfile(spotify("boss-id"));
+    expect(await db().select().from(schema.auditLog).where(eq(schema.auditLog.action, "role.owner_removed"))).toHaveLength(1);
   });
 
   it("an owner identity is never linked into a member's account", async () => {

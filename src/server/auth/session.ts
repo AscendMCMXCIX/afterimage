@@ -58,9 +58,18 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       .where(eq(schema.sessions.id, id));
     await db().update(schema.users).set({ lastActiveAt: now }).where(eq(schema.users.id, row.user.id));
   }
-  if (row.user.role === "owner" && !(await ownerStillConfigured(row.user))) return demoteOwner(row.user);
-  return row.user;
+  return settleOwnerRole(row.user);
 });
+
+/**
+ * The account with the role its configuration gives it now. Used for every request (above) and by
+ * background work that acts for a user (scheduled refreshes), so a removed owner loses the role
+ * whether or not they come back.
+ */
+export async function settleOwnerRole(user: SessionUser): Promise<SessionUser> {
+  if (user.role !== "owner" || (await ownerStillConfigured(user))) return user;
+  return demoteOwner(user);
+}
 
 /**
  * The owner role follows server configuration at every request, not only at sign-in: an account
@@ -79,9 +88,18 @@ export async function ownerStillConfigured(user: SessionUser): Promise<boolean> 
 }
 
 async function demoteOwner(user: SessionUser): Promise<SessionUser> {
-  await db().update(schema.users).set({ role: "user" }).where(and(eq(schema.users.id, user.id), eq(schema.users.role, "owner")));
-  await recordAudit(null, "role.owner_removed", { type: "user", id: user.id }, { reason: "not in OWNER_SPOTIFY_USER_IDS" });
-  return { ...user, role: "user" };
+  const demoted: SessionUser = { ...user, role: "user" };
+  // A deployment with no owners configured at all (a preview sharing the database, a missing
+  // setting) treats the account as a member for this request but doesn't rewrite the database.
+  if (!user.isDemo && ownerSpotifyIds().size === 0) return demoted;
+  const changed = await db()
+    .update(schema.users)
+    .set({ role: "user" })
+    .where(and(eq(schema.users.id, user.id), eq(schema.users.role, "owner")))
+    .returning({ id: schema.users.id });
+  // Audited once, by whichever request actually made the change.
+  if (changed.length) await recordAudit(null, "role.owner_removed", { type: "user", id: user.id }, { reason: "not in OWNER_SPOTIFY_USER_IDS" });
+  return demoted;
 }
 
 export async function destroyCurrentSession(): Promise<void> {

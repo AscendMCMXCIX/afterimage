@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
 import { ProviderError } from "@/providers/types";
 import { db, schema } from "../db";
 import { currentKeyId, decryptSecret, encryptSecret, needsReencryption, UnknownKeyError } from "../crypto";
@@ -149,18 +149,21 @@ async function refreshUserToken(conn: typeof schema.providerConnections.$inferSe
 
 /**
  * Decrypts a stored token. A value written with a key that is no longer configured can't be read:
- * the connection is marked as needing a reconnect (instead of failing as "unexpected" and retrying).
+ * callers get an "auth" error (automations pause with "Reconnect Spotify") instead of failing as
+ * "unexpected" and retrying.
  */
 async function readSecret(conn: typeof schema.providerConnections.$inferSelect, stored: string): Promise<string> {
   try {
     return decryptSecret(stored);
   } catch (err) {
     if (!(err instanceof UnknownKeyError)) throw err;
-    await db()
-      .update(schema.providerConnections)
-      .set({ status: "revoked", accessTokenEnc: null, refreshTokenEnc: null, lastError: "Stored Spotify access could not be read. Reconnect to continue.", updatedAt: new Date() })
-      .where(eq(schema.providerConnections.id, conn.id));
-    await recordSecurityEvent("token_unreadable", { userId: conn.userId });
+    // Nothing is deleted or revoked: if the key was only misconfigured, restoring it recovers the
+    // connection (reconnecting overwrites the values anyway). Recorded once, not on every attempt.
+    const message = "Stored Spotify access could not be read. Reconnect to continue.";
+    if (conn.lastError !== message) {
+      await db().update(schema.providerConnections).set({ lastError: message, updatedAt: new Date() }).where(eq(schema.providerConnections.id, conn.id));
+      await recordSecurityEvent("token_unreadable", { userId: conn.userId });
+    }
     throw new ProviderError("Reconnect Spotify to continue.", "auth");
   }
 }
@@ -172,22 +175,35 @@ async function readSecret(conn: typeof schema.providerConnections.$inferSelect, 
  */
 export async function reencryptStaleTokens(limit = 200): Promise<{ reencrypted: number; remaining: number }> {
   const kid = currentKeyId();
-  const stale = sql`(${schema.providerConnections.accessTokenEnc} like 'v1.%' and split_part(${schema.providerConnections.accessTokenEnc}, '.', 2) <> ${kid})
-    or (${schema.providerConnections.refreshTokenEnc} like 'v1.%' and split_part(${schema.providerConnections.refreshTokenEnc}, '.', 2) <> ${kid})`;
-  const rows = await db().select().from(schema.providerConnections).where(stale).limit(limit);
+  const stale = sql`((${schema.providerConnections.accessTokenEnc} like 'v1.%' and split_part(${schema.providerConnections.accessTokenEnc}, '.', 2) <> ${kid})
+    or (${schema.providerConnections.refreshTokenEnc} like 'v1.%' and split_part(${schema.providerConnections.refreshTokenEnc}, '.', 2) <> ${kid}))`;
   let reencrypted = 0;
-  for (const c of rows) {
-    const re = (v: string | null) => (v && needsReencryption(v) ? encryptSecret(decryptSecret(v)) : v);
-    try {
-      await db()
-        .update(schema.providerConnections)
-        // Only if unchanged since it was read (a concurrent token refresh wins).
-        .set({ accessTokenEnc: re(c.accessTokenEnc), refreshTokenEnc: re(c.refreshTokenEnc) })
-        .where(and(eq(schema.providerConnections.id, c.id), c.accessTokenEnc === null ? isNull(schema.providerConnections.accessTokenEnc) : eq(schema.providerConnections.accessTokenEnc, c.accessTokenEnc)));
-      reencrypted++;
-    } catch (err) {
-      if (!(err instanceof UnknownKeyError)) throw err; // unreadable: left for readSecret to handle on use
+  let after: string | null = null;
+  // Walk in id order with a cursor, so unreadable rows (left for readSecret) never block the rest.
+  for (let page = 0; page < 50; page++) {
+    const rows: (typeof schema.providerConnections.$inferSelect)[] = await db()
+      .select()
+      .from(schema.providerConnections)
+      .where(after ? and(stale, gt(schema.providerConnections.id, after)) : stale)
+      .orderBy(asc(schema.providerConnections.id))
+      .limit(limit);
+    if (rows.length === 0) break;
+    after = rows[rows.length - 1]!.id;
+    for (const c of rows) {
+      const re = (v: string | null) => (v && needsReencryption(v) ? encryptSecret(decryptSecret(v)) : v);
+      try {
+        const updated = await db()
+          .update(schema.providerConnections)
+          // Only if unchanged since it was read (a concurrent token refresh wins).
+          .set({ accessTokenEnc: re(c.accessTokenEnc), refreshTokenEnc: re(c.refreshTokenEnc) })
+          .where(and(eq(schema.providerConnections.id, c.id), c.accessTokenEnc === null ? isNull(schema.providerConnections.accessTokenEnc) : eq(schema.providerConnections.accessTokenEnc, c.accessTokenEnc)))
+          .returning({ id: schema.providerConnections.id });
+        reencrypted += updated.length;
+      } catch (err) {
+        if (!(err instanceof UnknownKeyError)) throw err; // unreadable: left for readSecret to handle on use
+      }
     }
+    if (rows.length < limit) break;
   }
   const [left] = await db().select({ n: count() }).from(schema.providerConnections).where(stale);
   return { reencrypted, remaining: Number(left?.n ?? 0) };

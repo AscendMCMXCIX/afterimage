@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { createDraft, createSavedPlaylist, isDesktop, openTab, saveToLibrary, signIn, trackRows } from "./helpers";
+import type { Page } from "@playwright/test";
+import { expect, test, createDraft, createSavedPlaylist, isDesktop, openTab, saveToLibrary, signIn, trackRows } from "./helpers";
 
 /*
   Responsive layout on every project (phone, tablet, desktop): no sideways scrolling, the right
