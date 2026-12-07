@@ -40,6 +40,7 @@ Scheduled refreshes run from `pnpm jobs:worker` locally, or from an external sch
 
 | Document | Contents |
 |---|---|
+| [HANDOVER.md](HANDOVER.md) | The handover: what exists, what's verified, what you need to do next |
 | [PROJECT_STATUS.md](PROJECT_STATUS.md) | What works, what's verified, what's blocked |
 | [docs/OWNER_ACTIONS.md](docs/OWNER_ACTIONS.md) | Persistent checklist of things only the owner can do |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Structure, data model, request flow, decisions |
