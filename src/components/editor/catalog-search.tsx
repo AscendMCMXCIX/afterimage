@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import { Search } from "lucide-react";
-import { searchCatalogAction, type SearchHit } from "@/server/actions/create";
-import type { ActionResult } from "@/server/actions/result";
+import type { SearchHit } from "@/server/actions/create";
+import { getResult } from "@/lib/api-client";
+import { describeError, isTransient } from "@/lib/errors";
+import { backoffMs } from "@/lib/connectivity";
 import { Input } from "@/components/ui/field";
 import { Artwork } from "@/components/ui/misc";
 import { Spinner } from "@/components/ui/button";
@@ -12,7 +14,12 @@ import { cn } from "@/lib/cn";
 /*
   Search the music catalogue (and, for signed-in users, their own playlists). Results are a plain
   list of buttons with a polite live region announcing how many came back, which works the same
-  with a pointer, a keyboard and a screen reader. Requests are debounced and stale replies dropped.
+  with a pointer, a keyboard and a screen reader.
+
+  Requests go to GET /api/search, not through a server action: an outdated query is cancelled as
+  soon as the text changes, and a search never waits behind a slow action on the page (making a
+  playlist, Fill, Replace). Requests are debounced; a dropped connection is retried twice with
+  backoff (searching changes nothing); every request ends within 15 seconds.
 */
 
 type Kind = "track" | "artist" | "album" | "playlist";
@@ -26,7 +33,7 @@ export function CatalogSearch({
   actionLabel = "Add",
   autoFocus,
   id,
-  search,
+  source = "catalog",
   delayMs = 320,
 }: {
   types: Kind[];
@@ -37,14 +44,15 @@ export function CatalogSearch({
   actionLabel?: string;
   autoFocus?: boolean;
   id: string;
-  /** Another search to run in place of the catalogue (curation v2 searches MusicBrainz). */
-  search?: (query: string) => Promise<ActionResult<SearchHit[]>>;
+  /** "open": search open music data in place of the catalogue (curation v2). */
+  source?: "catalog" | "open";
   delayMs?: number;
 }) {
   const [query, setQuery] = React.useState("");
   const [hits, setHits] = React.useState<SearchHit[]>([]);
   const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<{ text: string; retryable: boolean } | null>(null);
+  const [retryTick, setRetryTick] = React.useState(0);
   const seq = React.useRef(0);
   const typesKey = types.join(",");
 
@@ -59,25 +67,43 @@ export function CatalogSearch({
     } else setBusy(true);
   };
 
-  // Debounced search; replies to an older query are dropped.
+  // Debounced search. Changing the text cancels the request for the old text.
   React.useEffect(() => {
     const q = query.trim();
     if (q.length < 2) return;
     const mine = seq.current;
+    const ac = new AbortController();
+    const url = source === "open" ? `/api/search?source=open&q=${encodeURIComponent(q)}` : `/api/search?types=${encodeURIComponent(typesKey)}&q=${encodeURIComponent(q)}`;
     const timer = setTimeout(async () => {
-      const res = search ? await search(q) : await searchCatalogAction(q, typesKey.split(",") as Kind[]);
-      if (mine !== seq.current) return;
+      let res = await getResult<SearchHit[]>(url, { signal: ac.signal, timeoutMs: 15_000 });
+      for (let i = 0; i < 2 && !res.ok && isTransient(res.code) && res.code !== "offline" && !ac.signal.aborted; i++) {
+        await new Promise((r) => setTimeout(r, backoffMs(i, 600, 3000)));
+        if (ac.signal.aborted) return;
+        res = await getResult<SearchHit[]>(url, { signal: ac.signal, timeoutMs: 15_000 });
+      }
+      if (mine !== seq.current || ac.signal.aborted) return;
       setBusy(false);
       if (res.ok) {
         setHits(res.data);
         setError(null);
       } else {
         setHits([]);
-        setError(res.error);
+        const err = describeError(res, { write: false });
+        setError({ text: err.kind === "invalid" || err.kind === "rate_limited" || err.kind === "spotify" ? err.message : `${err.title}. ${err.kind === "offline" ? "Search needs a connection." : "Search didn't answer."}`, retryable: err.retryable });
       }
     }, delayMs);
-    return () => clearTimeout(timer);
-  }, [query, typesKey, search, delayMs]);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
+  }, [query, typesKey, source, delayMs, retryTick]);
+
+  const retry = () => {
+    seq.current++;
+    setBusy(true);
+    setError(null);
+    setRetryTick((t) => t + 1);
+  };
 
   const resultsId = `${id}-results`;
   return (
@@ -91,11 +117,16 @@ export function CatalogSearch({
         {busy ? <Spinner className="absolute right-3 top-3 text-fg-subtle" /> : null}
       </div>
       <p className="sr-only" aria-live="polite">
-        {query.trim().length >= 2 && !busy ? `${hits.length} results` : ""}
+        {query.trim().length < 2 ? "" : busy ? "Searching…" : error ? "" : `${hits.length} results`}
       </p>
       {error ? (
-        <p className="mt-2 text-sm text-bad" role="alert">
-          {error}
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-bad" role="alert">
+          <span>{error.text}</span>
+          {error.retryable ? (
+            <button type="button" onClick={retry} className="font-medium text-fg underline underline-offset-2 hover:text-accent">
+              Try again
+            </button>
+          ) : null}
         </p>
       ) : null}
       {hits.length > 0 ? (

@@ -62,6 +62,11 @@ import { Input, Label, Select, Textarea } from "@/components/ui/field";
 import { Artwork, Notice } from "@/components/ui/misc";
 import { Dialog, Menu } from "@/components/ui/overlay";
 import { useHistory } from "./use-history";
+import { setUnsaved } from "./unsaved";
+import { callAction, newIdempotencyKey } from "@/lib/call-action";
+import { describeError, isTransient, type AppError } from "@/lib/errors";
+import { useOperation } from "@/components/ui/use-operation";
+import { ErrorLine } from "@/components/ui/op-status";
 import { TrackRow, type RowActions } from "./track-row";
 import { CatalogSearch } from "./catalog-search";
 import { DURATION_PRESETS, durationOptions } from "./durations";
@@ -72,7 +77,19 @@ import { cn } from "@/lib/cn";
   Every change to the track list is one undoable step. Pinned tracks keep their position through
   drags, moves and "optimise order"; locked tracks are kept through refreshes and can't be
   removed or replaced until unlocked. Nothing is written until the user saves.
+
+  Changes that wait on the server (Fill, Not for me) are applied to the latest list when their
+  answer arrives, so edits made meanwhile are kept. Unsaved edits to a saved playlist are kept in
+  this tab (sessionStorage), and a link that would leave them asks first.
 */
+
+const editsKey = (playlistId: string) => `afterimage:edits:${playlistId}`;
+interface StoredEdits {
+  version: number;
+  name: string;
+  description: string;
+  list: { items: PlaylistItem[]; targetDurationMs: number };
+}
 
 export const DRAFT_STORAGE_KEY = "afterimage:draft:v1";
 
@@ -137,13 +154,20 @@ export function Editor(props: EditorProps) {
     text: string;
   } | null>(null);
   const [conflict, setConflict] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
+  const saveOp = useOperation<{ id?: string; version?: number }>({ slowAfterMs: 8000 });
+  const saving = saveOp.busy;
+  // One key per press of Save; pressing again after a lost answer sends the same key.
+  const saveKey = React.useRef<string | null>(null);
+  const [restoredEdits, setRestoredEdits] = React.useState(false);
   const [showReasons, setShowReasons] = React.useState(false);
   const [detailsOpen, setDetailsOpen] = React.useState(props.mode === "draft");
   const [addOpen, setAddOpen] = React.useState(false);
   const [replace, setReplace] = React.useState<ReplaceState | null>(null);
   const replaceSeq = React.useRef(0);
-  const [filling, setFilling] = React.useState(false);
+  const fillOp = useOperation<PlaylistItem[]>({ write: false });
+  const filling = fillOp.busy;
+  const [feedbackBusy, setFeedbackBusy] = React.useState(false);
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const [recent, setRecent] = React.useState<string | null>(null);
   const kinds = React.useRef(new Set<string>());
 
@@ -151,6 +175,81 @@ export function Editor(props: EditorProps) {
     history.value !== saved.list ||
     name !== saved.name ||
     description !== saved.description;
+  const playlistId = props.mode === "saved" ? props.playlistId : null;
+
+  // Tell the rest of the page (Sync) whether what's on screen is saved.
+  React.useEffect(() => {
+    if (!playlistId) return;
+    setUnsaved(playlistId, dirty);
+    return () => setUnsaved(playlistId, false);
+  }, [playlistId, dirty]);
+
+  // A newer version arrived from the server (a restore or refresh while this page was open).
+  const propVersion = props.mode === "saved" ? props.version : 0;
+  const [seenVersion, setSeenVersion] = React.useState(propVersion);
+  if (propVersion !== seenVersion) {
+    setSeenVersion(propVersion);
+    if (propVersion !== version) {
+      if (dirty) setConflict(true);
+      else {
+        const list = { items: props.items, targetDurationMs: props.targetDurationMs };
+        history.reset(list);
+        setSaved({ list, name: props.name, description: props.description });
+        setName(props.name);
+        setDescription(props.description);
+        setVersion(propVersion);
+      }
+    }
+  }
+
+  // Unsaved edits to a saved playlist survive leaving by the browser's Back button or a reload.
+  React.useEffect(() => {
+    if (!playlistId) return;
+    try {
+      const raw = sessionStorage.getItem(editsKey(playlistId));
+      const kept = raw ? (JSON.parse(raw) as StoredEdits) : null;
+      if (kept && kept.version === propVersion && Array.isArray(kept.list?.items)) {
+        // sessionStorage exists only in the browser, so kept edits come back once after hydration.
+        /* eslint-disable react-hooks/set-state-in-effect */
+        history.commit(kept.list, "unsaved edits");
+        setName(kept.name);
+        setDescription(kept.description);
+        setRestoredEdits(true);
+        /* eslint-enable react-hooks/set-state-in-effect */
+      } else if (kept) sessionStorage.removeItem(editsKey(playlistId));
+    } catch {
+      // Unreadable: start from the saved version.
+    }
+    // Only when this playlist's editor first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playlistId]);
+  React.useEffect(() => {
+    if (!playlistId) return;
+    try {
+      if (dirty) sessionStorage.setItem(editsKey(playlistId), JSON.stringify({ version, name, description, list: history.value } satisfies StoredEdits));
+      else sessionStorage.removeItem(editsKey(playlistId));
+    } catch {
+      // Storage full or blocked: edits are only kept on this page.
+    }
+  }, [playlistId, dirty, version, name, description, history.value]);
+
+  // Links that would leave unsaved edits ask first (a reload or closing the tab is handled below).
+  React.useEffect(() => {
+    if (!playlistId || !dirty) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]");
+      if (!(a instanceof HTMLAnchorElement) || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || (url.pathname === window.location.pathname && url.search === window.location.search)) return;
+      if (window.confirm("You have unsaved changes to this playlist. Leave without saving? They stay in this tab if you come back.")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [playlistId, dirty]);
+
   const total = totalDuration(items);
   const fit = durationStatus(total, targetDurationMs);
   const artists = new Set(items.map((i) => i.track.artists[0]?.id)).size;
@@ -253,13 +352,13 @@ export function Editor(props: EditorProps) {
       replace: (index) => {
         const req = ++replaceSeq.current;
         setReplace({ index, loading: true, suggestions: [] });
-        void suggestReplacementsAction({
+        void callAction(() => suggestReplacementsAction({
           items,
           index,
           identity: props.identity,
           targetDurationMs,
           ...(props.mode === "saved" ? { playlistId: props.playlistId } : { curation: props.request?.curation }),
-        }).then((res) => {
+        }), { timeoutMs: 30_000 }).then((res) => {
           if (req !== replaceSeq.current) return;
           if (res.ok)
             setReplace({
@@ -273,7 +372,7 @@ export function Editor(props: EditorProps) {
             setReplace({
               index,
               loading: false,
-              error: res.error,
+              error: describeError(res, { write: false }),
               suggestions: [],
             });
         });
@@ -281,9 +380,11 @@ export function Editor(props: EditorProps) {
       feedback: props.signedIn
         ? async (index, kind) => {
             const it = items[index];
-            if (!it) return;
+            if (!it || feedbackBusy) return;
             const artist = it.track.artists[0];
-            const res = await feedbackAction({
+            setFeedbackBusy(true);
+            setStatus({ tone: "info", text: "Saving your feedback…" });
+            const res = await callAction(() => feedbackAction({
               kind,
               subjectKey:
                 kind === "dislike_track"
@@ -295,21 +396,29 @@ export function Editor(props: EditorProps) {
                   : (artist?.name ?? ""),
               playlistId: props.mode === "saved" ? props.playlistId : undefined,
               trackId: it.track.id,
-            });
-            if (!res.ok) return setStatus({ tone: "bad", text: res.error });
-            if (!it.locked)
-              commit({ items: removeAt(items, index) }, "remove track");
+            }), { timeoutMs: 20_000 });
+            setFeedbackBusy(false);
+            if (!res.ok) {
+              const err = describeError(res);
+              return setStatus({ tone: "bad", text: `${err.title}: your feedback wasn't saved. ${err.message}` });
+            }
+            // Removed from the latest list by its track, so edits made while waiting are kept.
+            if (!it.locked) {
+              kinds.current.add("edit");
+              history.update((v) => {
+                const at = v.items.findIndex((x) => x.track.id === it.track.id);
+                return at < 0 || v.items[at]!.locked ? v : { ...v, items: removeAt(v.items, at) };
+              }, "remove track");
+            }
+            const what = kind === "dislike_track" ? "It won't be suggested again." : `${artist?.name ?? "This artist"} will be suggested less from now on.`;
             setStatus({
               tone: "info",
-              text:
-                kind === "dislike_track"
-                  ? "Removed. It won't be suggested again."
-                  : `Removed. ${artist?.name ?? "This artist"} will be suggested less from now on.`,
+              text: it.locked ? `Noted. ${what} It stays here because it's locked.` : `Removed. ${what}`,
             });
           }
         : undefined,
     }),
-    [items, commit, props, targetDurationMs],
+    [items, commit, props, targetDurationMs, feedbackBusy, history],
   );
 
   const sensors = useSensors(
@@ -379,50 +488,51 @@ export function Editor(props: EditorProps) {
 
   const fill = async () => {
     if (items.length === 0) return;
-    setFilling(true);
-    let next = items;
-    let added = 0;
-    for (
-      let round = 0;
-      round < 3 && totalDuration(next) < targetDurationMs - 2 * 60_000;
-      round++
-    ) {
-      const res = await suggestReplacementsAction({
-        items: next,
-        index: next.length - 1,
-        identity: props.identity,
-        targetDurationMs,
-        ...(props.mode === "saved" ? { playlistId: props.playlistId } : { curation: props.request?.curation }),
-      });
-      if (!res.ok) {
-        setStatus({ tone: "bad", text: res.error });
-        break;
+    const res = await fillOp.run(async () => {
+      let next = items;
+      const found: PlaylistItem[] = [];
+      for (let round = 0; round < 3 && totalDuration(next) < targetDurationMs - 2 * 60_000; round++) {
+        const r = await callAction(
+          () =>
+            suggestReplacementsAction({
+              items: next,
+              index: next.length - 1,
+              identity: props.identity,
+              targetDurationMs,
+              ...(props.mode === "saved" ? { playlistId: props.playlistId } : { curation: props.request?.curation }),
+            }),
+          { timeoutMs: 30_000 },
+        );
+        if (!r.ok) {
+          // Keep what earlier rounds found; report the failure only if nothing was found.
+          if (found.length) break;
+          return r;
+        }
+        const fresh = r.data.map((x) => x.item).filter((x) => !containsTrack(next, x.track));
+        if (fresh.length === 0) break;
+        for (const x of fresh) {
+          if (totalDuration(next) >= targetDurationMs - 60_000) break;
+          next = insertAt(next, bestInsertionIndex(next, x.track), x);
+          found.push(x);
+        }
       }
-      const fresh = res.data
-        .map((s) => s.item)
-        .filter((s) => !containsTrack(next, s.track));
-      if (fresh.length === 0) break;
-      for (const s of fresh) {
-        if (totalDuration(next) >= targetDurationMs - 60_000) break;
-        next = insertAt(next, bestInsertionIndex(next, s.track), s);
-        added++;
-      }
+      return { ok: true as const, data: found };
+    });
+    if (!res.ok) return;
+    const found = res.data;
+    // Added to the latest list, so edits made while Fill was working are kept.
+    const fresh = found.filter((x) => !containsTrack(history.value.items, x.track));
+    if (fresh.length === 0) {
+      setStatus((st) => st ?? { tone: "info", text: "No more fitting tracks were found right now." });
+      return;
     }
-    setFilling(false);
-    if (added > 0) {
-      commit({ items: next }, "fill to length");
-      setStatus({
-        tone: "good",
-        text: `Added ${plural(added, "track")} that fit the playlist's direction.`,
-      });
-    } else
-      setStatus(
-        (s) =>
-          s ?? {
-            tone: "info",
-            text: "No more fitting tracks were found right now.",
-          },
-      );
+    kinds.current.add("edit");
+    history.update((v) => {
+      let list = v.items;
+      for (const x of fresh) if (!containsTrack(list, x.track)) list = insertAt(list, bestInsertionIndex(list, x.track), x);
+      return list === v.items ? v : { ...v, items: list };
+    }, "fill to length");
+    setStatus({ tone: "good", text: `Added ${plural(fresh.length, "track")} that fit the playlist's direction.` });
   };
 
   const addTrack = (item: PlaylistItem) => {
@@ -442,63 +552,82 @@ export function Editor(props: EditorProps) {
         tone: "bad",
         text: "Give the playlist a name before saving.",
       });
-    setSaving(true);
     setStatus(null);
-    try {
-      if (props.mode === "draft") {
-        const res = await saveDraftAction({
+    saveKey.current ??= newIdempotencyKey();
+    const idempotencyKey = saveKey.current;
+    const keepKeyFor = (err: AppError) => {
+      // Trying again after a lost answer must send the same key; anything else is a new press.
+      if (!isTransient(err.code) && err.code !== "in_progress") saveKey.current = null;
+    };
+    // What is being saved; edits made while the save is on its way stay unsaved, and on screen.
+    const sent = { list: history.value, name, description };
+    if (props.mode === "draft") {
+      await saveOp.run(
+        () =>
+          saveDraftAction({
+            idempotencyKey,
+            name: name.trim(),
+            description,
+            targetDurationMs,
+            items,
+            identity: props.identity,
+            request: props.request ? { ...props.request, name: name.trim() } : undefined,
+          }),
+        {
+          onSuccess: (data) => {
+            saveKey.current = null;
+            try {
+              sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+            } catch {
+              // ignore
+            }
+            // Stays "Saving…" until the playlist page has arrived, so it can't be saved twice.
+            router.push(`/playlists/${data.id}?saved=1`);
+          },
+          onError: keepKeyFor,
+        },
+      );
+      return;
+    }
+    const reason =
+      kinds.current.size === 1 &&
+      kinds.current.has("order") &&
+      name === saved.name &&
+      description === saved.description
+        ? "optimised"
+        : "edited";
+    await saveOp.run(
+      () =>
+        updatePlaylistAction({
+          idempotencyKey,
+          id: props.playlistId,
+          expectedVersion: version,
           name: name.trim(),
           description,
           targetDurationMs,
           items,
-          identity: props.identity,
-          request: props.request
-            ? { ...props.request, name: name.trim() }
-            : undefined,
-        });
-        if (!res.ok) return setStatus({ tone: "bad", text: res.error });
-        try {
-          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-        } catch {
-          // ignore
-        }
-        router.push(`/playlists/${res.data.id}?saved=1`);
-        return;
-      }
-      const reason =
-        kinds.current.size === 1 &&
-        kinds.current.has("order") &&
-        name === saved.name &&
-        description === saved.description
-          ? "optimised"
-          : "edited";
-      const res = await updatePlaylistAction({
-        id: props.playlistId,
-        expectedVersion: version,
-        name: name.trim(),
-        description,
-        targetDurationMs,
-        items,
-        reason,
-      });
-      if (!res.ok) {
-        if (/changed in another tab|automatic refresh/i.test(res.error))
-          setConflict(true);
-        return setStatus({ tone: "bad", text: res.error });
-      }
-      setVersion(res.data.version);
-      setSaved({ list: history.value, name, description });
-      kinds.current.clear();
-      setStatus({
-        tone: "good",
-        text: props.linked
-          ? "Saved in AFTERIMAGE. Sync to Spotify to update the playlist there."
-          : "Saved.",
-      });
-      router.refresh();
-    } finally {
-      setSaving(false);
-    }
+          reason,
+        }),
+      {
+        onSuccess: (data) => {
+          saveKey.current = null;
+          setVersion(data.version!);
+          setSeenVersion(data.version!);
+          setSaved(sent);
+          kinds.current.clear();
+          setRestoredEdits(false);
+          setStatus({
+            tone: "good",
+            text: props.linked ? "Saved in AFTERIMAGE. Sync to Spotify to update the playlist there." : "Saved.",
+          });
+          router.refresh();
+        },
+        onError: (err) => {
+          keepKeyFor(err);
+          if (err.code === "conflict") setConflict(true);
+        },
+      },
+    );
   };
 
   const signInToSave = () => {
@@ -650,11 +779,13 @@ export function Editor(props: EditorProps) {
               </Button>
             ) : (
               <Button size="sm" variant="ghost" onClick={fill} busy={filling}>
-                Fill to length
+                {filling ? "Finding tracks…" : "Fill to length"}
               </Button>
             )}
+            {fillOp.phase === "slow" ? <span role="status">Still looking. This is taking longer than usual…</span> : null}
           </div>
         ) : null}
+        {fillOp.phase === "failed" && fillOp.error ? <ErrorLine error={fillOp.error} onRetry={fillOp.error.retryable ? () => void fill() : undefined} className="mt-3" /> : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
           <Button
@@ -732,6 +863,11 @@ export function Editor(props: EditorProps) {
         </div>
       </div>
 
+      {restoredEdits && dirty ? (
+        <Notice tone="info" title="Your unsaved changes are back">
+          They were kept in this tab. Save them, or undo to go back to the saved version.
+        </Notice>
+      ) : null}
       {conflict ? (
         <Notice tone="warn" title="This playlist changed elsewhere">
           It was changed in another tab or by an automatic refresh since you
@@ -787,13 +923,20 @@ export function Editor(props: EditorProps) {
       )}
 
       <p className="sr-only" aria-live="polite">
-        {status?.text ?? ""}
+        {saveOp.phase === "pending" ? "Saving…" : saveOp.phase === "slow" ? "Still saving. This is taking longer than usual." : (status?.text ?? "")}
       </p>
       {/* Save bar: always for a draft; for a saved playlist only while there is something to save or report. */}
-      {props.mode === "draft" || dirty || status ? (
+      {props.mode === "draft" || dirty || status || saving || saveOp.error ? (
         <div className="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom)+0.5rem)] z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border-strong bg-elevated/95 px-3 py-2.5 backdrop-blur lg:bottom-4">
+          {saveOp.phase === "failed" && saveOp.error ? <ErrorLine error={saveOp.error} onRetry={saveOp.error.retryable ? () => void save() : undefined} className="w-full" /> : null}
           <p className="min-w-0 flex-1 text-sm text-fg-subtle">
-            {status ? (
+            {confirmDiscard ? (
+              <span className="text-fg-muted">Discard this draft? It can&apos;t be brought back.</span>
+            ) : saveOp.phase === "pending" ? (
+              <span className="text-fg-muted">Saving…</span>
+            ) : saveOp.phase === "slow" ? (
+              <span className="text-fg-muted">Still saving. This is taking longer than usual…</span>
+            ) : status ? (
               <span
                 className={cn(
                   status.tone === "bad"
@@ -826,12 +969,23 @@ export function Editor(props: EditorProps) {
           </p>
           <div className="flex items-center gap-2">
             {props.mode === "draft" && props.onDiscard ? (
-              <Button size="sm" variant="ghost" onClick={props.onDiscard}>
-                Start over
-              </Button>
+              confirmDiscard ? (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmDiscard(false)}>
+                    Keep it
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={props.onDiscard} data-testid="confirm-discard">
+                    Discard
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => setConfirmDiscard(true)} disabled={saving}>
+                  Start over
+                </Button>
+              )
             ) : null}
             {props.mode === "draft" && !props.signedIn ? (
-              <Button size="sm" variant="primary" onClick={signInToSave}>
+              <Button size="sm" variant="primary" onClick={signInToSave} className={confirmDiscard ? "hidden" : undefined}>
                 Sign in to save
               </Button>
             ) : (
@@ -840,6 +994,7 @@ export function Editor(props: EditorProps) {
                 variant="primary"
                 onClick={save}
                 busy={saving}
+                className={confirmDiscard ? "hidden" : undefined}
                 disabled={props.mode === "saved" && !dirty}
                 data-testid="save-playlist"
               >
@@ -891,6 +1046,7 @@ export function Editor(props: EditorProps) {
           replaceSeq.current++;
           setReplace(null);
         }}
+        onRetry={(index) => actions.replace(index)}
         onPick={(index, s) => {
           const prev = items[index];
           commit({ items: replaceAt(items, index, s.item) }, "replace track");
@@ -910,7 +1066,7 @@ export function Editor(props: EditorProps) {
 interface ReplaceState {
   index: number;
   loading: boolean;
-  error?: string;
+  error?: AppError;
   suggestions: Suggestion[];
 }
 
@@ -919,10 +1075,12 @@ function ReplaceDialog({
   items,
   onClose,
   onPick,
+  onRetry,
 }: {
   state: ReplaceState | null;
   items: PlaylistItem[];
   onClose: () => void;
+  onRetry?: (index: number) => void;
   onPick: (index: number, s: Suggestion) => void;
 }) {
   const index = state?.index ?? null;
@@ -946,9 +1104,7 @@ function ReplaceDialog({
           ))}
         </ul>
       ) : state?.error ? (
-        <p className="text-sm text-bad" role="alert">
-          {state.error}
-        </p>
+        <ErrorLine error={state.error} onRetry={state.error.retryable && onRetry ? () => onRetry(state.index) : undefined} />
       ) : state && state.suggestions.length === 0 ? (
         <p className="text-sm text-fg-subtle">
           No good alternatives were found right now. Try again later, or add a

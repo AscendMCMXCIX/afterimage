@@ -6,6 +6,7 @@ import { pageContext } from "@/server/page-context";
 import { formatDateTime, formatDuration, plural, relativeTime } from "@/lib/format";
 import { Artwork, Badge, EmptyState, PageHeader } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
+import { PlaylistLink } from "@/components/playlist/playlist-link";
 
 export const metadata: Metadata = { title: "Playlists" };
 
@@ -38,14 +39,15 @@ export default async function PlaylistsPage() {
         <ul className="panel divide-y divide-border p-0" data-testid="playlist-list">
           {rows.map((p) => {
             const automated = p.automationEnabled && !p.automationPaused;
+            const summary = `${plural(Number(p.trackCount), "track")} · ${formatDuration(Number(p.durationMs))}`;
             return (
               <li key={p.id}>
-                <Link href={`/playlists/${p.id}`} className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-2 sm:gap-4 sm:px-4">
+                <PlaylistLink id={p.id} name={p.name} summary={summary}>
                   <Artwork src={p.artwork} alt="" size={48} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-fg">{p.name}</p>
                     <p className="truncate text-xs text-fg-subtle">
-                      {plural(Number(p.trackCount), "track")} · {formatDuration(Number(p.durationMs))}
+                      {summary}
                       <span className="hidden sm:inline"> · edited {relativeTime(p.updatedAt)}</span>
                     </p>
                     {automated && p.nextRunAt ? <p className="mt-0.5 truncate text-xs text-fg-subtle sm:hidden">Next refresh {formatDateTime(p.nextRunAt, tz)}</p> : null}
@@ -59,7 +61,7 @@ export default async function PlaylistsPage() {
                     {automated && p.nextRunAt ? <span className="text-xs text-fg-subtle">Next {formatDateTime(p.nextRunAt, tz)}</span> : null}
                   </div>
                   {automated ? <span className="h-2 w-2 shrink-0 rounded-full bg-accent sm:hidden" aria-label="Auto-refresh on" /> : null}
-                </Link>
+                </PlaylistLink>
               </li>
             );
           })}

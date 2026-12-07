@@ -4,7 +4,12 @@ import * as React from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { AdvancedControls, ArtistRef, PlaylistDraft, ProviderId, Reference } from "@/lib/playlist-types";
 import { parseText } from "@/engine/intent";
-import { generateAction, searchOpenArtistsAction, type SearchHit } from "@/server/actions/create";
+import { useRouter } from "next/navigation";
+import type { SearchHit } from "@/server/actions/create";
+import { generateWithProgress } from "@/lib/api-client";
+import { STAGE_LABELS, STAGE_ORDER, type GenerationStage } from "@/lib/generation-stages";
+import { useOperation } from "@/components/ui/use-operation";
+import { OpStatus } from "@/components/ui/op-status";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Select, Switch, Textarea, Range } from "@/components/ui/field";
 import { Artwork, Notice } from "@/components/ui/misc";
@@ -18,7 +23,20 @@ import { cn } from "@/lib/cn";
   moods or a description), with optional advanced controls. The "direction" panel shows what the
   engine will understand from the words given, before anything is generated, so a vague request
   can be sharpened up front. Generation returns a draft that opens straight in the editor.
+
+  Generating goes through POST /api/generate, which reports each stage as it really starts; the
+  form is kept in this tab (sessionStorage) so a reload, a lost connection or "Start over" never
+  loses what was entered.
 */
+
+const FORM_STORAGE_KEY = "afterimage:create-form:v1";
+interface StoredForm {
+  name: string;
+  durationMs: number;
+  refs: Reference[];
+  text: string;
+  adv: AdvancedControls;
+}
 
 const MOODS = ["calm", "focus", "energetic", "party", "dark", "melancholic", "bright", "uplifting", "nocturnal", "driving", "dreamy", "aggressive", "romantic", "atmospheric", "groovy", "nostalgic"];
 const MOOD_LABEL: Record<string, string> = { nocturnal: "late night" };
@@ -37,7 +55,7 @@ interface Props {
 
 export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels, generationsLeft, engineV2 = false }: Props) {
   // In demo mode the fictional catalogue doubles as the open data; otherwise v2 searches MusicBrainz.
-  const openSearch = engineV2 && provider !== "demo" ? searchOpenArtistsAction : undefined;
+  const openSearch = engineV2 && provider !== "demo";
   const [name, setName] = React.useState("");
   const [durationMs, setDurationMs] = React.useState(Math.min(60, maxDurationMinutes) * 60_000);
   const [refs, setRefs] = React.useState<Reference[]>([]);
@@ -45,8 +63,12 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const [genreInput, setGenreInput] = React.useState("");
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [adv, setAdv] = React.useState<AdvancedControls>({ energy: null, vocals: "any", maxPerArtist: 3, explicit: "allow", yearFrom: null, yearTo: null, excludedArtists: [], includeReferenceTracks: true });
-  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [stage, setStage] = React.useState<GenerationStage | null>(null);
+  const op = useOperation<PlaylistDraft>({ slowAfterMs: 20_000, timeoutMs: 95_000 });
+  const busy = op.busy;
+  const router = useRouter();
+  const [formLoaded, setFormLoaded] = React.useState(false);
   const [draft, setDraft] = React.useState<StoredDraft | null>(null);
   const [draftKey, setDraftKey] = React.useState(0);
   const [restored, setRestored] = React.useState(false);
@@ -67,7 +89,32 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
     } catch {
       // Unreadable: start fresh.
     }
-  }, []);
+    try {
+      const raw = sessionStorage.getItem(FORM_STORAGE_KEY);
+      const f = raw ? (JSON.parse(raw) as Partial<StoredForm>) : null;
+      if (f) {
+        // As above: the form is restored once after hydration.
+        if (typeof f.name === "string") setName(f.name.slice(0, 100));
+        if (typeof f.durationMs === "number" && f.durationMs >= 60_000 && f.durationMs <= maxDurationMinutes * 60_000) setDurationMs(f.durationMs);
+        if (Array.isArray(f.refs)) setRefs(f.refs.slice(0, 12));
+        if (typeof f.text === "string") setText(f.text.slice(0, 300));
+        if (f.adv && typeof f.adv === "object") setAdv((a) => ({ ...a, ...f.adv }));
+      }
+    } catch {
+      // Unreadable: start with an empty form.
+    }
+    setFormLoaded(true);
+  }, [maxDurationMinutes]);
+
+  // Keep the form in this tab as it changes (after the saved copy has been read back).
+  React.useEffect(() => {
+    if (!formLoaded) return;
+    try {
+      sessionStorage.setItem(FORM_STORAGE_KEY, JSON.stringify({ name, durationMs, refs, text, adv } satisfies StoredForm));
+    } catch {
+      // Storage full or blocked: the form still works, it just isn't kept.
+    }
+  }, [formLoaded, name, durationMs, refs, text, adv]);
 
   const pickedIds = new Set(refs.map((r) => `${r.kind}:${r.id ?? r.label}`));
   const addRef = (r: Reference) => {
@@ -103,18 +150,20 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const generate = async () => {
     setError(null);
     if (!canGenerate) return setError("Add at least one artist, track, genre, mood or a few words describing the playlist.");
-    setBusy(true);
     const references: Reference[] = [...refs];
     if (text.trim()) references.push({ kind: "text", label: text.trim().slice(0, 300) });
     const finalName = name.trim() || suggestName(references);
-    const res = await generateAction({ name: finalName, targetDurationMs: durationMs, references, advanced: adv });
-    setBusy(false);
-    if (!res.ok) return setError(res.error);
-    const d: PlaylistDraft = res.data;
-    setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
-    setDraftKey((k) => k + 1);
-    setRestored(false);
-    requestAnimationFrame(() => document.getElementById("draft-top")?.scrollIntoView({ block: "start" }));
+    setStage(null);
+    await op.run((signal) => generateWithProgress<PlaylistDraft>({ name: finalName, targetDurationMs: durationMs, references, advanced: adv }, setStage, { signal, timeoutMs: 90_000 }), {
+      onSuccess: (d) => {
+        setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
+        setDraftKey((k) => k + 1);
+        setRestored(false);
+        requestAnimationFrame(() => document.getElementById("draft-top")?.scrollIntoView({ block: "start" }));
+        // The day's remaining generations shown on this page are now one fewer.
+        router.refresh();
+      },
+    });
   };
 
   const discard = () => {
@@ -188,7 +237,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
             )}
           </div>
           {engineV2 ? (
-            <CatalogSearch id="ref-search" types={["artist"]} search={openSearch} delayMs={openSearch ? 600 : 320} label="Search for artists" placeholder="Search artists" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
+            <CatalogSearch id="ref-search" types={["artist"]} source={openSearch ? "open" : "catalog"} delayMs={openSearch ? 600 : 320} label="Search for artists" placeholder="Search artists" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
           ) : (
             <CatalogSearch id="ref-search" types={signedIn ? ["artist", "track", "album", "playlist"] : ["artist", "track", "album"]} label="Search for artists, tracks or albums" placeholder="Search artists, tracks, albums" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
           )}
@@ -199,7 +248,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
                 <li key={`${r.kind}:${r.id ?? r.label}`} className="flex h-9 max-w-full items-center gap-2 rounded-md border border-border-strong bg-surface-2 pl-1.5 pr-1 text-sm">
                   {r.source !== "musicbrainz" && (r.kind === "artist" || r.kind === "track" || r.kind === "album" || r.kind === "playlist") ? <Artwork src={r.imageUrl} alt="" size={24} className={r.kind === "artist" ? "rounded-full" : undefined} /> : <span className="pl-1 text-2xs uppercase tracking-label text-fg-subtle">{KIND_LABEL[r.kind]}</span>}
                   <span className="truncate text-fg">{MOOD_LABEL[r.label] ?? r.label}</span>
-                  <button type="button" onClick={() => removeRef(k)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-fg-subtle hover:bg-surface-3 hover:text-fg" aria-label={`Remove ${KIND_LABEL[r.kind].toLowerCase()} ${r.label}`}>
+                  <button type="button" onClick={() => removeRef(k)} className="-my-px inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm text-fg-subtle hover:bg-surface-3 hover:text-fg active:bg-surface-3" aria-label={`Remove ${KIND_LABEL[r.kind].toLowerCase()} ${r.label}`}>
                     <X size={14} aria-hidden />
                   </button>
                 </li>
@@ -278,9 +327,11 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
             {error}
           </p>
         ) : null}
-        <Button type="submit" variant="primary" size="lg" busy={busy} disabled={!canGenerate} className="w-full justify-center" data-testid="generate">
+        <Button type="submit" variant="primary" size="lg" busy={busy} disabled={!canGenerate && !busy} className="w-full justify-center" data-testid="generate">
           {busy ? "Building your playlist…" : "Generate playlist"}
         </Button>
+        {busy ? <GenerationProgress stage={stage} /> : null}
+        <OpStatus op={op} working={stage ? undefined : "Sending your request…"} slow="This is taking longer than usual. Still working on it…" allowCancel />
         <p className="text-xs text-fg-subtle">
           {generationsLeft !== null ? `${generationsLeft} generation${generationsLeft === 1 ? "" : "s"} left today. ` : ""}
           {provider === "demo" ? "Demo mode uses a fictional catalogue." : "Nothing is saved to Spotify until you choose to."}
@@ -288,6 +339,37 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
         </p>
       </aside>
     </form>
+  );
+}
+
+/**
+ * Where generation is, from the stages the server reported. Stages the request doesn't use are
+ * left out; nothing here is timed or estimated.
+ */
+function GenerationProgress({ stage }: { stage: GenerationStage | null }) {
+  const at = stage ? STAGE_ORDER.indexOf(stage) : -1;
+  const steps = STAGE_ORDER.filter((s) => s !== "finish" && (s !== "match" || stage === "match" || at > STAGE_ORDER.indexOf("match")));
+  return (
+    <div className="panel p-4" data-testid="generation-progress">
+      <p role="status" aria-live="polite" className="text-sm font-medium text-fg">
+        {stage ? STAGE_LABELS[stage] : "Starting…"}
+      </p>
+      <ol className="mt-2.5 flex flex-col gap-1.5 text-sm" aria-label="Steps">
+        {steps.map((s) => {
+          const i = STAGE_ORDER.indexOf(s);
+          const state = i < at ? "done" : i === at ? "now" : "later";
+          return (
+            <li key={s} className={cn("flex items-center gap-2", state === "later" ? "text-fg-subtle" : "text-fg-muted")}>
+              <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", state === "done" ? "bg-fg-muted" : state === "now" ? "bg-accent" : "bg-border-strong")} />
+              <span>
+                {STAGE_LABELS[s].replace("…", "")}
+                <span className="sr-only">{state === "done" ? " (done)" : state === "now" ? " (in progress)" : ""}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -327,7 +409,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function AdvancedPanel({ adv, setAdv, engineV2, openSearch }: { adv: AdvancedControls; setAdv: React.Dispatch<React.SetStateAction<AdvancedControls>>; engineV2: boolean; openSearch?: typeof searchOpenArtistsAction }) {
+function AdvancedPanel({ adv, setAdv, engineV2, openSearch }: { adv: AdvancedControls; setAdv: React.Dispatch<React.SetStateAction<AdvancedControls>>; engineV2: boolean; openSearch: boolean }) {
   const set = <K extends keyof AdvancedControls>(k: K, v: AdvancedControls[K]) => setAdv((a) => ({ ...a, [k]: v }));
   const energyValue = adv.energy == null ? "auto" : String(adv.energy);
   const year = (v: string) => {
@@ -403,7 +485,7 @@ function AdvancedPanel({ adv, setAdv, engineV2, openSearch }: { adv: AdvancedCon
           label="Search for an artist to leave out"
           placeholder="Search artists"
           actionLabel="Leave out"
-          search={openSearch}
+          source={openSearch ? "open" : "catalog"}
           delayMs={openSearch ? 600 : 320}
           isPicked={(h) => (adv.excludedArtists ?? []).some((a) => a.id === h.id)}
           onPick={(h) => {
@@ -416,7 +498,7 @@ function AdvancedPanel({ adv, setAdv, engineV2, openSearch }: { adv: AdvancedCon
             {(adv.excludedArtists ?? []).map((a: ArtistRef) => (
               <li key={a.id} className="flex h-8 items-center gap-1 rounded-md border border-border-strong pl-2.5 pr-1 text-sm text-fg-muted">
                 {a.name}
-                <button type="button" aria-label={`Stop leaving out ${a.name}`} onClick={() => setAdv((x) => ({ ...x, excludedArtists: (x.excludedArtists ?? []).filter((y) => y.id !== a.id) }))} className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-fg-subtle hover:text-fg">
+                <button type="button" aria-label={`Stop leaving out ${a.name}`} onClick={() => setAdv((x) => ({ ...x, excludedArtists: (x.excludedArtists ?? []).filter((y) => y.id !== a.id) }))} className="-my-px inline-flex h-8 w-8 items-center justify-center rounded-sm text-fg-subtle hover:text-fg active:bg-surface-3">
                   <X size={13} aria-hidden />
                 </button>
               </li>

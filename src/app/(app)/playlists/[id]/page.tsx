@@ -17,7 +17,7 @@ import { ModesPanel } from "@/components/playlist/modes-panel";
 import { AutomationPanel } from "@/components/playlist/automation-panel";
 import { HistoryPanel } from "@/components/playlist/history-panel";
 import { DeletePlaylist } from "@/components/playlist/delete-playlist";
-import { cn } from "@/lib/cn";
+import { PlaylistTabs } from "@/components/playlist/playlist-tabs";
 
 export const metadata: Metadata = { title: "Playlist" };
 
@@ -101,21 +101,14 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
         </div>
       ) : null}
 
-      <nav aria-label="Playlist sections" className="-mx-4 mb-5 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
-        <ul className="flex gap-1">
-          {TABS.map((t) => (
-            <li key={t.id}>
-              <Link href={t.id === "tracks" ? `/playlists/${playlist.id}` : `/playlists/${playlist.id}?tab=${t.id}`} aria-current={tab === t.id ? "page" : undefined} scroll={false} className={cn("relative inline-flex h-10 items-center px-3 text-sm transition-colors", tab === t.id ? "text-fg after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "text-fg-subtle hover:text-fg")}>
-                {t.label}
-                {t.id === "automation" && automated && automation?.nextRunAt ? <span className="sr-only"> (on)</span> : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <PlaylistTabs
+        current={tab}
+        playlist={{ id: playlist.id, name: playlist.name, summary: `${plural(items.length, "track")} · ${formatDuration(totalDuration(items))}` }}
+        tabs={TABS.map((t) => ({ id: t.id, label: t.label, href: t.id === "tracks" ? `/playlists/${playlist.id}` : `/playlists/${playlist.id}?tab=${t.id}`, note: t.id === "automation" && automated && automation?.nextRunAt ? "on" : undefined }))}
+      />
 
       {tab === "tracks" ? (
-        <Editor key={playlist.currentVersion} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.allowance.limits.maxDurationMinutes} signedIn />
+        <Editor key={playlist.id} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.allowance.limits.maxDurationMinutes} signedIn />
       ) : null}
       {tab === "refresh" ? <ModesPanel playlistId={playlist.id} origin={playlist.origin} linked={linked} /> : null}
       {tab === "automation" ? (

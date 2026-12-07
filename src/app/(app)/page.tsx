@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlaylistLink } from "@/components/playlist/playlist-link";
 import { and, asc, desc, eq, gt, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { pageContext } from "@/server/page-context";
@@ -67,20 +68,23 @@ export default async function HomePage() {
               </Link>
             </div>
             <ul className="panel divide-y divide-border p-0">
-              {playlists.slice(0, 6).map((p) => (
-                <li key={p.id}>
-                  <Link href={`/playlists/${p.id}`} className="flex items-center gap-3 px-3 py-3 hover:bg-surface-2 sm:px-4">
-                    <Artwork src={p.artwork} alt="" size={44} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-fg">{p.name}</p>
-                      <p className="truncate text-xs text-fg-subtle">
-                        {plural(Number(p.trackCount), "track")} · {formatDuration(Number(p.durationMs))} · {relativeTime(p.updatedAt)}
-                      </p>
-                    </div>
-                    {p.automationEnabled && !p.automationPaused ? <Badge tone="accent">Auto</Badge> : null}
-                  </Link>
-                </li>
-              ))}
+              {playlists.slice(0, 6).map((p) => {
+                const summary = `${plural(Number(p.trackCount), "track")} · ${formatDuration(Number(p.durationMs))}`;
+                return (
+                  <li key={p.id}>
+                    <PlaylistLink id={p.id} name={p.name} summary={summary} className="sm:gap-3">
+                      <Artwork src={p.artwork} alt="" size={44} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-fg">{p.name}</p>
+                        <p className="truncate text-xs text-fg-subtle">
+                          {summary} · {relativeTime(p.updatedAt)}
+                        </p>
+                      </div>
+                      {p.automationEnabled && !p.automationPaused ? <Badge tone="accent">Auto</Badge> : null}
+                    </PlaylistLink>
+                  </li>
+                );
+              })}
             </ul>
           </section>
           <div className="flex flex-col gap-6">
