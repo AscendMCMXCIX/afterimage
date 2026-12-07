@@ -9,7 +9,8 @@ import { getCurrentUser } from "../auth/session";
 import { currentPreviewPass, passStillValid } from "../auth/preview";
 import { AuthError } from "../auth/guards";
 import { previewIsPrivate } from "../env";
-import { enforceRateLimit, LIMITS } from "../rate-limit";
+import { enforceRateLimit, LIMITS, type Limit } from "../rate-limit";
+import { clientIpKey } from "../audit";
 import { assertAllowance, entitlementFor, LimitError, recordUsage } from "../entitlements";
 import { catalogFor, libraryFor, activeProvider } from "../providers";
 import { userFeedback } from "../playlists";
@@ -25,7 +26,18 @@ async function caller() {
   if (previewIsPrivate() && !(await passStillValid(await currentPreviewPass()))) throw new AuthError("unauthenticated");
   if (!(await getFeatureFlags()).guestMode) throw new AuthError("unauthenticated");
   const g = await guestKey();
-  return { user: null, subject: { guestKey: g }, rateKey: `g:${g}` };
+  return { user: null, subject: { guestKey: g }, rateKey: `g:${g}`, ipKey: await clientIpKey() };
+}
+
+/**
+ * Rate limits for the caller. A guest's cookie is free to discard, so guests are also limited per
+ * hashed IP: a short-window cap on every call, and a daily cap on generations and replacements.
+ */
+async function limitCaller(who: Awaited<ReturnType<typeof caller>>, limit: Limit, daily?: Limit) {
+  await enforceRateLimit(limit, who.rateKey);
+  if (who.user) return;
+  await enforceRateLimit(LIMITS.guestIp, who.ipKey);
+  if (daily) await enforceRateLimit(daily, who.ipKey);
 }
 
 export interface SearchHit {
@@ -41,7 +53,7 @@ export interface SearchHit {
 export async function searchCatalogAction(query: string, types: ("track" | "artist" | "album" | "playlist")[] = ["track", "artist", "album"]): Promise<ActionResult<SearchHit[]>> {
   return run("action.search", async () => {
     const who = await caller();
-    await enforceRateLimit(LIMITS.search, who.rateKey);
+    await limitCaller(who, LIMITS.search);
     const q = z.string().max(120).parse(query).trim();
     if (q.length < 2) return [];
     const wanted = z.array(z.enum(["track", "artist", "album", "playlist"])).max(4).parse(types);
@@ -72,7 +84,7 @@ export async function searchCatalogAction(query: string, types: ("track" | "arti
 export async function generateAction(input: unknown): Promise<ActionResult<PlaylistDraft>> {
   return run("action.generate", async () => {
     const who = await caller();
-    await enforceRateLimit(LIMITS.generate, who.rateKey);
+    await limitCaller(who, LIMITS.generate, LIMITS.guestGenerateDay);
     const request = generationRequestSchema.parse(input);
     const ent = await entitlementFor(who.user);
     if (request.targetDurationMs > ent.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(ent.limits.maxDurationMinutes / 60)} hours on your plan.`, ent.plan !== "pro");
@@ -100,7 +112,7 @@ export interface Suggestion {
 export async function suggestReplacementsAction(input: unknown): Promise<ActionResult<Suggestion[]>> {
   return run("action.replace", async () => {
     const who = await caller();
-    await enforceRateLimit(LIMITS.generate, who.rateKey);
+    await limitCaller(who, LIMITS.generate, LIMITS.guestReplaceDay);
     const parsed = replaceInput.parse(input);
     if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
     const ent = await entitlementFor(who.user);

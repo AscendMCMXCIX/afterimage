@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { ProviderError } from "@/providers/types";
 import { db, schema } from "../db";
-import { decryptSecret, encryptSecret } from "../crypto";
+import { currentKeyId, decryptSecret, encryptSecret, needsReencryption, UnknownKeyError } from "../crypto";
 import { env, spotifyConfigured } from "../env";
 import { recordSecurityEvent } from "../audit";
 
@@ -97,7 +97,7 @@ export async function getUserToken(userId: string, force = false): Promise<strin
     .limit(1);
   const conn = rows[0];
   if (!conn || conn.status === "revoked" || !conn.accessTokenEnc) throw new ProviderError("Connect Spotify to continue.", "auth");
-  if (!force && conn.expiresAt && conn.expiresAt.getTime() > Date.now() + 60_000) return decryptSecret(conn.accessTokenEnc);
+  if (!force && conn.expiresAt && conn.expiresAt.getTime() > Date.now() + 60_000) return readSecret(conn, conn.accessTokenEnc);
   const existing = refreshing.get(userId);
   if (existing) return existing;
   const p = refreshUserToken(conn).finally(() => refreshing.delete(userId));
@@ -110,7 +110,7 @@ async function refreshUserToken(conn: typeof schema.providerConnections.$inferSe
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { Authorization: `Basic ${basicAuth()}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: decryptSecret(conn.refreshTokenEnc) }),
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: await readSecret(conn, conn.refreshTokenEnc) }),
     signal: AbortSignal.timeout(10_000),
     cache: "no-store",
   });
@@ -131,8 +131,13 @@ async function refreshUserToken(conn: typeof schema.providerConnections.$inferSe
     .update(schema.providerConnections)
     .set({
       accessTokenEnc: encryptSecret(tokens.access_token),
-      // Spotify may rotate the refresh token; keep the old one when it doesn't.
-      ...(tokens.refresh_token ? { refreshTokenEnc: encryptSecret(tokens.refresh_token) } : {}),
+      // Spotify may rotate the refresh token; keep the old one when it doesn't (re-encrypted with
+      // the current key if it was written with a previous one).
+      ...(tokens.refresh_token
+        ? { refreshTokenEnc: encryptSecret(tokens.refresh_token) }
+        : needsReencryption(conn.refreshTokenEnc)
+          ? { refreshTokenEnc: encryptSecret(decryptSecret(conn.refreshTokenEnc)) }
+          : {}),
       expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
       status: "active",
       lastError: null,
@@ -140,4 +145,50 @@ async function refreshUserToken(conn: typeof schema.providerConnections.$inferSe
     })
     .where(eq(schema.providerConnections.id, conn.id));
   return tokens.access_token;
+}
+
+/**
+ * Decrypts a stored token. A value written with a key that is no longer configured can't be read:
+ * the connection is marked as needing a reconnect (instead of failing as "unexpected" and retrying).
+ */
+async function readSecret(conn: typeof schema.providerConnections.$inferSelect, stored: string): Promise<string> {
+  try {
+    return decryptSecret(stored);
+  } catch (err) {
+    if (!(err instanceof UnknownKeyError)) throw err;
+    await db()
+      .update(schema.providerConnections)
+      .set({ status: "revoked", accessTokenEnc: null, refreshTokenEnc: null, lastError: "Stored Spotify access could not be read. Reconnect to continue.", updatedAt: new Date() })
+      .where(eq(schema.providerConnections.id, conn.id));
+    await recordSecurityEvent("token_unreadable", { userId: conn.userId });
+    throw new ProviderError("Reconnect Spotify to continue.", "auth");
+  }
+}
+
+/**
+ * Key rotation: re-encrypts tokens written with a previous key (TOKEN_ENCRYPTION_KEY_PREVIOUS)
+ * using the current one, a batch at a time. Run by the scheduler's hourly housekeeping, so idle
+ * accounts are covered too and the previous key can be removed once this reports 0 remaining.
+ */
+export async function reencryptStaleTokens(limit = 200): Promise<{ reencrypted: number; remaining: number }> {
+  const kid = currentKeyId();
+  const stale = sql`(${schema.providerConnections.accessTokenEnc} like 'v1.%' and split_part(${schema.providerConnections.accessTokenEnc}, '.', 2) <> ${kid})
+    or (${schema.providerConnections.refreshTokenEnc} like 'v1.%' and split_part(${schema.providerConnections.refreshTokenEnc}, '.', 2) <> ${kid})`;
+  const rows = await db().select().from(schema.providerConnections).where(stale).limit(limit);
+  let reencrypted = 0;
+  for (const c of rows) {
+    const re = (v: string | null) => (v && needsReencryption(v) ? encryptSecret(decryptSecret(v)) : v);
+    try {
+      await db()
+        .update(schema.providerConnections)
+        // Only if unchanged since it was read (a concurrent token refresh wins).
+        .set({ accessTokenEnc: re(c.accessTokenEnc), refreshTokenEnc: re(c.refreshTokenEnc) })
+        .where(and(eq(schema.providerConnections.id, c.id), c.accessTokenEnc === null ? isNull(schema.providerConnections.accessTokenEnc) : eq(schema.providerConnections.accessTokenEnc, c.accessTokenEnc)));
+      reencrypted++;
+    } catch (err) {
+      if (!(err instanceof UnknownKeyError)) throw err; // unreadable: left for readSecret to handle on use
+    }
+  }
+  const [left] = await db().select({ n: count() }).from(schema.providerConnections).where(stale);
+  return { reencrypted, remaining: Number(left?.n ?? 0) };
 }

@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { env, spotifyConfigured, spotifyRedirectUri } from "@/server/env";
-import { safeEqual, verifyPayload } from "@/server/crypto";
+import { hashIp, safeEqual, verifyPayload } from "@/server/crypto";
 import { oauthCookieName } from "@/server/auth/cookies";
 import { exchangeCode, storeTokens } from "@/server/spotify/tokens";
 import { spotifyFetch } from "@/server/spotify/http";
 import { image } from "@/server/spotify/map";
 import { signInWithProfile } from "@/server/auth/signin";
-import { recordAppError, recordSecurityEvent } from "@/server/audit";
+import { ipFromHeaders, recordAppError } from "@/server/audit";
+import { recordThrottledSecurityEvent } from "@/server/rate-limit";
 import { safeNext } from "@/lib/safe-next";
 
 interface OAuthState {
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
   const code = sp.get("code");
   const state = sp.get("state");
   if (!spotifyConfigured() || !code || !state || !flow || flow.exp < Date.now() || !safeEqual(flow.state, state)) {
-    await recordSecurityEvent("oauth_state_invalid", { details: { hasFlow: !!flow } });
+    await recordThrottledSecurityEvent("oauth_state_invalid", hashIp(ipFromHeaders(request.headers)) ?? "unknown", { hasFlow: !!flow });
     return to("/signin?error=state");
   }
 

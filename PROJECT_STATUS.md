@@ -38,14 +38,29 @@ Status words used here:
 | End-to-end tests on phone, tablet and desktop, with axe (`pnpm test:e2e`) | See below |
 | Engine evaluation on the nine required scenarios (`pnpm eval:engine`) | Length error 0.1–1.3%, no duplicates, genre fit 84–100%, rotation 16.7% per refresh with none recycled |
 | Production build | Passes; every page renders per request (needed for the CSP nonce) |
-| Independent security review | See below |
+| Independent security review | Done; all findings fixed (below) |
 | Real Spotify integration | **Not verified** (owner actions 2–15) |
 | Real iPhone and Safari | Not checked; the phone tests render an iPhone 13 viewport in Chromium |
 | Deployment, scheduler, backups | Not done; documented in docs/DEPLOYMENT.md |
 
-### Latest results
+### Latest results (7 December 2026)
 
-To be completed when the current test and review runs finish.
+- `pnpm verify`: typecheck and lint clean, 239 unit tests passed, secret scan clean.
+- `pnpm test:db`: 139 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and plan limits.
+- `pnpm test:e2e`: pending (see below).
+- Database test work found and fixed two defects: an open redirect through dot segments in `safeNext`, and the one-running-refresh guard never firing (it matched a wrapped error message).
+- Independent security review: no critical or high findings. Nine medium and low findings, all fixed with regression tests:
+  1. The owner role is re-checked against `OWNER_SPOTIFY_USER_IDS` on every request; removing an id demotes the account at once. An owner identity is never linked into another account.
+  2. Guests are rate-limited per hashed IP as well as per cookie, with daily caps.
+  3. Automations are re-checked against the current plan before each run and on resume. "Refresh now" is capped and works only on the caller's own job.
+  4. Key rotation finishes: hourly re-encryption of tokens written with the previous key. Unreadable tokens ask for a reconnect.
+  5. Database error text (query parameters) no longer reaches logs or stored errors.
+  6. Security events from unauthenticated requests and rate-limit refusals are throttled.
+  7. Saved and automated playlist limits are counted under a per-user lock.
+  8. Development fallback secrets are refused on every deployment; the preview gate answers 503 without `SESSION_SECRET`.
+  9. IP headers are trusted only on Vercel, locally, or with `TRUST_PROXY_HEADERS=1`.
+
+  Also fixed: preview passes from a sign-in stop counting once the account is deleted.
 
 ## Launch blockers (docs/COMPLIANCE.md)
 
@@ -62,4 +77,6 @@ To be completed when the current test and review runs finish.
 - Automatic deletion of inactive accounts.
 - Notifying the owner of dead jobs and error spikes.
 - Moving `formatCount` and `formatBytes` from `src/lib/costs.ts` into `src/lib/format.ts`.
+- Daily allowances (generations, replacements, imports) are check-then-record. A burst of parallel requests can exceed one by a few, bounded by the rate limits.
+- Two concurrent imports of the same Spotify playlist can create two copies (no unique index yet).
 - Real-device Safari checks.

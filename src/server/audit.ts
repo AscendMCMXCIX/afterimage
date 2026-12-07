@@ -2,15 +2,26 @@ import "server-only";
 import { headers } from "next/headers";
 import { db, schema } from "./db";
 import { hashIp } from "./crypto";
+import { trustProxyHeaders } from "./env";
 import { errorMessage, log } from "./log";
+
+/** The client's IP from the platform's proxy headers, when they can be trusted (env.trustProxyHeaders). */
+export function ipFromHeaders(h: Headers): string | null {
+  if (!trustProxyHeaders()) return null;
+  return h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+}
 
 async function clientIp(): Promise<string | null> {
   try {
-    const h = await headers();
-    return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+    return ipFromHeaders(await headers());
   } catch {
     return null;
   }
+}
+
+/** A keyed hash of the client's IP for rate limits ("unknown" when there is none: one shared bucket). */
+export async function clientIpKey(): Promise<string> {
+  return hashIp(await clientIp()) ?? "unknown";
 }
 
 export async function recordSecurityEvent(kind: string, opts: { userId?: string | null; details?: Record<string, unknown> } = {}): Promise<void> {

@@ -35,7 +35,9 @@ Owner dashboard → Pro, or a user's page: grant Pro permanently or until a date
 
 ## When limits are lowered
 
-Nothing is deleted. A user over a new limit keeps what they have but can't add more (for example, a 16th saved playlist on Free). Automations beyond the automated-playlist limit keep running until edited; scheduled refreshes skip if the plan no longer includes automation.
+Nothing is deleted. A user over a new limit keeps what they have but can't add more (for example, a 16th saved playlist on Free).
+
+Automations are checked against the current plan before every scheduled run, not only when saved: a daily (or several-days-a-week) schedule on a plan that now allows weekly, or an automation beyond the plan's count (the earliest-created keep running), is paused with the reason shown on the playlist. Resuming requires a schedule that fits. Limits on saved and automated playlists are counted under a per-user lock, so parallel requests can't exceed them together.
 
 ## Before Pro can be sold
 

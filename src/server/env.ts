@@ -47,6 +47,14 @@ export function isProductionDeployment(): boolean {
   return e.VERCEL_ENV === "production" || (e.NODE_ENV === "production" && appUrlIsPublic());
 }
 
+/**
+ * Whether X-Real-IP / X-Forwarded-For can be believed. Vercel overwrites them; behind another host
+ * they are only trustworthy if its proxy sets them (TRUST_PROXY_HEADERS=1). Locally it doesn't matter.
+ */
+export function trustProxyHeaders(): boolean {
+  return !!process.env.VERCEL || process.env.TRUST_PROXY_HEADERS === "1" || !appUrlIsPublic();
+}
+
 function appUrlIsPublic(): boolean {
   const host = new URL(env().APP_URL).hostname;
   return !(host === "127.0.0.1" || host === "localhost" || host === "::1");
@@ -92,10 +100,18 @@ export function ownerSpotifyIds(): Set<string> {
  * The secret for signing cookies. Required on a deployment; development falls back to a fixed
  * value so `pnpm dev` works out of the box (never acceptable in production).
  */
+/**
+ * Fixed development secrets are only acceptable on a local machine: never on any Vercel
+ * deployment (production or preview) and never with a public APP_URL. src/proxy.ts mirrors this.
+ */
+export function devFallbackAllowed(): boolean {
+  return !env().VERCEL_ENV && !appUrlIsPublic();
+}
+
 export function sessionSecret(): string {
   const s = env().SESSION_SECRET;
   if (s && s.length >= 32) return s;
-  if (isProductionDeployment()) throw new Error("SESSION_SECRET (32+ characters) is required in production");
+  if (!devFallbackAllowed()) throw new Error("SESSION_SECRET (32+ characters) is required on a deployment");
   return "development-only-session-secret-not-for-production-use";
 }
 

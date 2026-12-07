@@ -1,6 +1,8 @@
 import "server-only";
 import { env } from "../env";
-import { recordSecurityEvent } from "../audit";
+import { hashIp } from "../crypto";
+import { ipFromHeaders } from "../audit";
+import { recordThrottledSecurityEvent } from "../rate-limit";
 
 /**
  * CSRF defence for state-changing route handlers: the Origin (or, failing that, Referer) must be
@@ -21,6 +23,6 @@ export async function assertSameOrigin(request: Request): Promise<boolean> {
       ok = false;
     }
   }
-  if (!ok) await recordSecurityEvent("csrf_rejected", { details: { path: new URL(request.url).pathname } });
+  if (!ok) await recordThrottledSecurityEvent("csrf_rejected", hashIp(ipFromHeaders(request.headers)) ?? "unknown", { path: new URL(request.url).pathname });
   return ok;
 }

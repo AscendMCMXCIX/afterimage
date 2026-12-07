@@ -19,7 +19,8 @@ All configuration is read on the server by `src/server/env.ts` and validated onc
 | `CRON_SECRET` | Production | Authorises the external scheduler's calls to `/api/cron/tick`. | At least 32 random characters, sent as `Authorization: Bearer …`. Shorter values are refused. |
 | `PREVIEW_MODE` | No | `private`: invite-only access, `noindex` on every page. `open`: no gate. | Defaults to private on a deployment and open locally. Opening it is a launch decision for the owner. |
 | `AFTERIMAGE_DEMO_MODE` | No | `1` turns on the local demo (fictional catalogue, simulated library, one-click demo sign-in). | Refused whenever `VERCEL_ENV` is set or `APP_URL` is not loopback, whatever the value. |
-| `VERCEL_ENV` | Set by Vercel | Marks a deployment (`production`, `preview`). | Don't set it yourself. |
+| `VERCEL_ENV` | Set by Vercel | Marks a deployment (`production`, `preview`). | Don't set it yourself. On any deployment the development fallbacks for `SESSION_SECRET` and `TOKEN_ENCRYPTION_KEY` are refused, and the preview gate answers 503 until `SESSION_SECRET` is set. |
+| `TRUST_PROXY_HEADERS` | Only off Vercel | `1` makes the app believe `X-Real-IP` / `X-Forwarded-For` for per-IP rate limits. | Vercel sets these headers itself and is trusted automatically. Behind another host, set `1` only if its proxy overwrites them; otherwise every client shares one rate-limit bucket (safe, but stricter). |
 
 ## Generating secrets
 

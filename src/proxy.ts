@@ -19,7 +19,11 @@ export async function proxy(request: NextRequest) {
   const dev = env.NODE_ENV === "development";
 
   if (isPrivate && !isOpenPath(pathname)) {
-    const secret = env.SESSION_SECRET && env.SESSION_SECRET.length >= 32 ? env.SESSION_SECRET : DEV_SECRET;
+    // The development secret is public (it's in this file): only a local machine may use it, as in
+    // src/server/env.ts devFallbackAllowed(). A deployment without SESSION_SECRET is closed instead.
+    const configured = env.SESSION_SECRET && env.SESSION_SECRET.length >= 32 ? env.SESSION_SECRET : null;
+    if (!configured && !localOnly(env)) return new NextResponse("Service unavailable: configuration incomplete.", { status: 503, headers: { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" } });
+    const secret = configured ?? DEV_SECRET;
     const cookieName = https ? "__Host-ai_preview" : "ai_preview";
     const pass = await verifyPreviewPass(request.cookies.get(cookieName)?.value, secret);
     if (!pass) {
@@ -39,6 +43,16 @@ export async function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", csp);
   if (isPrivate) response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   return response;
+}
+
+function localOnly(env: Record<string, string | undefined>): boolean {
+  if (env.VERCEL_ENV) return false;
+  try {
+    const host = new URL(env.APP_URL ?? "http://127.0.0.1:3000").hostname;
+    return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
 }
 
 export const config = {

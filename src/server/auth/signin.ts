@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db";
 import { ownerSpotifyIds, previewIsPrivate } from "../env";
-import { createSession, destroyCurrentSession, getCurrentUser } from "./session";
+import { createSession, destroyCurrentSession, getCurrentUser, ownerStillConfigured } from "./session";
 import { currentPreviewPass, passStillValid, setPreviewPass } from "./preview";
 import { recordAudit, recordSecurityEvent } from "../audit";
 import { getFeatureFlags } from "../settings";
@@ -37,7 +37,7 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
   const pass = await currentPreviewPass();
   const passOk = !!pass && (await passStillValid(pass));
   let user = existing[0]?.user ?? null;
-  const allowed = !previewIsPrivate() || isOwner || user?.previewAccess || user?.role === "owner" || passOk;
+  const allowed = !previewIsPrivate() || isOwner || user?.previewAccess || passOk;
   if (!allowed) {
     await recordSecurityEvent("signin_blocked_preview", { userId: user?.id ?? null });
     return { ok: false, reason: "preview" };
@@ -46,6 +46,9 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
   // Linking a provider identity to the account that is already signed in (connect flow).
   const current = await getCurrentUser();
   if (current && user && current.id !== user.id) return { ok: false, reason: "conflict" };
+
+  // An owner-configured identity is never linked into another account (that would make it owner).
+  if (!user && current && isOwner && current.role !== "owner") return { ok: false, reason: "conflict" };
 
   let created = false;
   if (!user && current) {
@@ -68,10 +71,12 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
     await recordAudit(user.id, "account.created", { type: "user", id: user.id }, { provider: p.provider, viaInvite: pass?.src.startsWith("invite:") ? pass.src.slice(7) : null });
   } else {
     const updates: Partial<typeof schema.users.$inferInsert> = { displayName: p.displayName.slice(0, 80) || user.displayName, avatarUrl: p.avatarUrl, previewAccess: true, lastActiveAt: new Date() };
-    // Promotion follows configuration; demotion of a configured owner happens only by removing them from it.
-    if (isOwner && user.role !== "owner") updates.role = "owner";
+    // The role follows configuration both ways (getCurrentUser also re-checks it on every request).
+    const role = isOwner ? "owner" : user.role === "owner" && (await ownerStillConfigured(user)) ? "owner" : "user";
+    if (role !== user.role) updates.role = role;
     await db().update(schema.users).set(updates).where(eq(schema.users.id, user.id));
     if (updates.role === "owner") await recordAudit(user.id, "role.owner_from_config", { type: "user", id: user.id });
+    if (updates.role === "user") await recordAudit(null, "role.owner_removed", { type: "user", id: user.id }, { reason: "not in OWNER_SPOTIFY_USER_IDS" });
     user = { ...user, ...updates } as typeof user;
   }
 

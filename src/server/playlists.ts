@@ -4,7 +4,8 @@ import type { IdentityProfile, PlaylistItem, Track } from "@/lib/playlist-types"
 import { trackKey } from "@/engine/track-text";
 import { diffPlaylists, type RotationMemory } from "@/engine/operations";
 import type { UserLibrary } from "@/providers/types";
-import { db, schema, type Db } from "./db";
+import { db, lockFor, schema, type Tx } from "./db";
+import { LimitError } from "./entitlements";
 
 /*
   Playlist storage. Every read and write is scoped by user id: a playlist id from the browser is
@@ -67,8 +68,23 @@ export async function listPlaylists(userId: string) {
     .limit(500);
 }
 
+/**
+ * Creates a playlist within the plan's limit on saved playlists. The count and the insert run in
+ * one transaction under a per-user lock, so concurrent saves can't exceed the limit together.
+ */
+export async function createPlaylistWithinLimit(input: Parameters<typeof createPlaylist>[1], limit: number | null, upgradable: boolean): Promise<PlaylistRow> {
+  return db().transaction(async (tx) => {
+    await lockFor(tx, `playlists:${input.userId}`);
+    if (limit !== null) {
+      const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.playlists).where(eq(schema.playlists.userId, input.userId));
+      if ((row?.n ?? 0) >= limit) throw new LimitError(`Your plan keeps up to ${limit} playlists. Delete one or upgrade to keep more.`, upgradable);
+    }
+    return createPlaylist(tx, input);
+  });
+}
+
 export async function createPlaylist(
-  tx: Db,
+  tx: Tx,
   input: { userId: string; name: string; description: string; origin: PlaylistRow["origin"]; targetDurationMs: number; items: PlaylistItem[]; identity: IdentityProfile | null; request?: PlaylistRow["request"]; provider?: PlaylistRow["provider"]; providerPlaylistId?: string | null; providerSnapshotId?: string | null; reason: Reason },
 ): Promise<PlaylistRow> {
   const [p] = await tx
@@ -98,7 +114,7 @@ export async function createPlaylist(
  * the caller read, so two writers can't silently overwrite each other (optimistic locking).
  */
 export async function addVersion(
-  tx: Db,
+  tx: Tx,
   playlist: PlaylistRow,
   items: PlaylistItem[],
   opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert> },
@@ -125,7 +141,7 @@ export class ConflictError extends Error {
   }
 }
 
-async function recordTrackEvents(tx: Db, playlistId: string, before: PlaylistItem[], after: PlaylistItem[]) {
+async function recordTrackEvents(tx: Tx, playlistId: string, before: PlaylistItem[], after: PlaylistItem[]) {
   const d = diffPlaylists(before, after);
   const rows = [...d.added.map((t) => ({ playlistId, trackKey: trackKey(t), event: "added" as const })), ...d.removed.map((t) => ({ playlistId, trackKey: trackKey(t), event: "removed" as const }))];
   if (rows.length) await tx.insert(schema.trackHistory).values(rows);
@@ -211,7 +227,7 @@ export function adoptRemote(local: PlaylistItem[], remote: Track[]): PlaylistIte
   });
 }
 
-export async function markSynced(tx: Db, playlistId: string, snapshotId: string, providerPlaylistId?: string, provider?: PlaylistRow["provider"]) {
+export async function markSynced(tx: Tx, playlistId: string, snapshotId: string, providerPlaylistId?: string, provider?: PlaylistRow["provider"]) {
   await tx
     .update(schema.playlists)
     .set({ providerSnapshotId: snapshotId, lastSyncedAt: new Date(), ...(providerPlaylistId ? { providerPlaylistId, provider } : {}) })

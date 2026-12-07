@@ -23,15 +23,17 @@ export async function enqueue(type: string, payload: Record<string, unknown>, op
   return { id: existing[0]!.id, created: false };
 }
 
-export async function claim(workerId: string, limit: number, leaseSeconds = 120): Promise<JobRow[]> {
+export async function claim(workerId: string, limit: number, leaseSeconds = 120, onlyJobId?: string): Promise<JobRow[]> {
   const sqlc = rawSql();
+  const only = onlyJobId ?? null;
   const rows = await sqlc<Record<string, unknown>[]>`
     update jobs set status = 'running', locked_by = ${workerId}, locked_until = now() + make_interval(secs => ${leaseSeconds}),
       attempts = attempts + 1, updated_at = now()
     where id in (
       select id from jobs
-      where (status = 'queued' and run_at <= now())
-         or (status = 'running' and locked_until < now())
+      where ((status = 'queued' and run_at <= now())
+          or (status = 'running' and locked_until < now()))
+        and (${only}::uuid is null or id = ${only}::uuid)
       order by run_at
       for update skip locked
       limit ${limit}

@@ -211,6 +211,34 @@ describe("sign-in", () => {
     expect(await db().select().from(schema.auditLog).where(eq(schema.auditLog.action, "role.owner_from_config"))).toHaveLength(1);
   });
 
+  it("removing an id from OWNER_SPOTIFY_USER_IDS demotes the account on its next request", async () => {
+    setEnv({ OWNER_SPOTIFY_USER_IDS: "former-owner" });
+    newJar();
+    const res = await signInWithProfile(spotify("former-owner"));
+    const id = res.ok ? res.userId : "";
+    expect((await requireOwner()).id).toBe(id);
+    // Configuration changes while the session is live.
+    setEnv({ OWNER_SPOTIFY_USER_IDS: "someone-else" });
+    await expect(requireOwner()).rejects.toMatchObject({ code: "forbidden" });
+    expect((await db().select().from(schema.users).where(eq(schema.users.id, id)))[0]!.role).toBe("user");
+    expect(await db().select().from(schema.auditLog).where(eq(schema.auditLog.action, "role.owner_removed"))).toHaveLength(1);
+    // And signing in again does not restore it.
+    newJar();
+    await signInWithProfile(spotify("former-owner"));
+    await expect(requireOwner()).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("an owner identity is never linked into a member's account", async () => {
+    setEnv({ OWNER_SPOTIFY_USER_IDS: "fresh-owner" });
+    newJar();
+    const member = await signInWithProfile(spotify("plain-member"));
+    expect(member.ok).toBe(true);
+    // The same browser (member signed in) completes OAuth as the configured owner id.
+    expect(await signInWithProfile(spotify("fresh-owner"))).toEqual({ ok: false, reason: "conflict" });
+    expect(await db().select().from(schema.identities).where(eq(schema.identities.providerUserId, "fresh-owner"))).toHaveLength(0);
+    expect((await db().select().from(schema.users).where(eq(schema.users.id, member.ok ? member.userId : "")))[0]!.role).toBe("user");
+  });
+
   it("closing new accounts blocks new people but not existing members or the owner", async () => {
     setEnv({ OWNER_SPOTIFY_USER_IDS: "boss" });
     newJar();

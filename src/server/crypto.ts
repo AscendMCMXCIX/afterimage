@@ -1,6 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { env, isProductionDeployment, sessionSecret } from "./env";
+import { env, devFallbackAllowed, sessionSecret } from "./env";
 
 /*
   Cryptographic helpers.
@@ -28,7 +28,7 @@ function keys(): { current: Buffer; all: Map<string, Buffer> } {
   const e = env();
   let current = parseKey(e.TOKEN_ENCRYPTION_KEY);
   if (!current) {
-    if (isProductionDeployment()) throw new Error("TOKEN_ENCRYPTION_KEY is required in production");
+    if (!devFallbackAllowed()) throw new Error("TOKEN_ENCRYPTION_KEY is required on a deployment");
     current = DEV_KEY;
   }
   const all = new Map<string, Buffer>([[keyId(current), current]]);
@@ -51,15 +51,23 @@ export function decryptSecret(stored: string): string {
   if (parts.length !== 5 || parts[0] !== "v1") throw new Error("Unrecognised encrypted value");
   const [, kid, ivB, tagB, ctB] = parts as [string, string, string, string, string];
   const key = keys().all.get(kid);
-  if (!key) throw new Error("Encrypted with an unknown key");
+  if (!key) throw new UnknownKeyError("Encrypted with an unknown key");
   const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivB, "base64url"));
   decipher.setAuthTag(Buffer.from(tagB, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(ctB, "base64url")), decipher.final()]).toString("utf8");
 }
 
+/** Decrypting failed because the value was written with a key that is no longer configured. */
+export class UnknownKeyError extends Error {}
+
 /** True when a stored value was written with a key other than the current one (re-encrypt it). */
 export function needsReencryption(stored: string): boolean {
-  return stored.split(".")[1] !== keyId(keys().current);
+  return stored.startsWith("v1.") && stored.split(".")[1] !== keyId(keys().current);
+}
+
+/** The current key's id (the second field of every value it encrypts). */
+export function currentKeyId(): string {
+  return keyId(keys().current);
 }
 
 export function randomToken(bytes = 32): string {

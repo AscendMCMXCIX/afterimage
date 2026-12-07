@@ -82,7 +82,12 @@ describe("token encryption", () => {
 
   it("requires a key on a production deployment", () => {
     setEnv({ TOKEN_ENCRYPTION_KEY: undefined, VERCEL_ENV: "production" });
-    expect(() => encryptSecret("x")).toThrow(/required in production/);
+    expect(() => encryptSecret("x")).toThrow(/required on a deployment/);
+    // Preview deployments too, and any public APP_URL.
+    setEnv({ TOKEN_ENCRYPTION_KEY: undefined, VERCEL_ENV: "preview" });
+    expect(() => encryptSecret("x")).toThrow(/required on a deployment/);
+    setEnv({ TOKEN_ENCRYPTION_KEY: undefined, VERCEL_ENV: undefined, APP_URL: "https://afterimage.example" });
+    expect(() => encryptSecret("x")).toThrow(/required on a deployment/);
   });
 });
 
@@ -133,7 +138,9 @@ describe("hashing and secrets", () => {
     setEnv({ SESSION_SECRET: undefined });
     expect(sessionSecret()).toMatch(/development-only/);
     setEnv({ SESSION_SECRET: "short", VERCEL_ENV: "production" });
-    expect(() => sessionSecret()).toThrow(/required in production/);
+    expect(() => sessionSecret()).toThrow(/required on a deployment/);
+    setEnv({ SESSION_SECRET: undefined, VERCEL_ENV: "preview" });
+    expect(() => sessionSecret()).toThrow(/required on a deployment/);
     expect(missingProductionSettings()).toContain("SESSION_SECRET");
   });
 

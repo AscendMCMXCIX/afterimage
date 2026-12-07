@@ -18,7 +18,7 @@ Automated playlists are refreshed on the server on a schedule; nobody needs the 
 4. **Enqueue, idempotently.** Each becomes a job keyed by automation and time slot (`refresh:<id>:<slot>`), so a slot is queued once however many ticks see it. The next run time is computed in the user's timezone (daylight-saving aware). A slot missed while the scheduler was down runs once, then the schedule continues.
 5. **Claim.** Workers lease jobs (`FOR UPDATE SKIP LOCKED`, with a lease that expires if a worker dies).
 6. **Run slot.** A partial unique index allows only one running refresh per playlist; a second attempt is retried in 2 minutes.
-7. **Eligibility.** The account must exist, automation must still be on for the playlist and globally, and the plan must include automation.
+7. **Eligibility.** The account must exist, automation must still be on for the playlist and globally, and the schedule must still fit the current plan (frequency, days, number of automated playlists). If the plan changed so it no longer fits, the automation is paused with the reason, and resuming requires a schedule that fits.
 8. **Resume.** If an earlier attempt saved its new version but failed to write it to Spotify, only the write is retried.
 9. **Read Spotify.** The current playlist is read with the user's token (refreshed when it expires). If the playlist was deleted on Spotify, the automation is turned off and the user told.
 10. **External changes.** A different snapshot with different tracks means it was edited elsewhere: those edits are kept as a new version (or the run is skipped, per the setting).
@@ -38,11 +38,11 @@ Automated playlists are refreshed on the server on a schedule; nobody needs the 
 | Repeated failures | After the last attempt (5 for scheduled, 3 for manual) the job is "dead", the automation pauses with the reason, and the owner sees it under Jobs, where it can be retried. |
 | Unexpected error | Recorded in app errors (redacted), retried with backoff. |
 
-"Refresh now" is collapsed to one job per playlist per minute, and runs straight away within the request.
+"Refresh now" is collapsed to one job per playlist per minute, capped at 20 per user per hour, and runs straight away within the request; only the caller's own job is worked on there (everyone else's waits for the scheduler).
 
 ## Housekeeping
 
-Roughly once an hour a tick also deletes expired sessions and rate-limit windows and applies the retention periods (`src/server/retention.ts`).
+Roughly once an hour a tick also deletes expired sessions and rate-limit windows, applies the retention periods (`src/server/retention.ts`), and re-encrypts any Spotify tokens still written with a previous encryption key (docs/SECURITY.md, "Key rotation").
 
 ## Scheduler
 

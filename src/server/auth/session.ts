@@ -5,6 +5,8 @@ import { cache } from "react";
 import { db, schema } from "../db";
 import { randomToken, sha256Hex } from "../crypto";
 import { baseCookie, sessionCookieName } from "./cookies";
+import { isDemoMode, ownerSpotifyIds } from "../env";
+import { recordAudit } from "../audit";
 
 /*
   Server-side sessions (docs/SECURITY.md → Sessions).
@@ -56,8 +58,31 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       .where(eq(schema.sessions.id, id));
     await db().update(schema.users).set({ lastActiveAt: now }).where(eq(schema.users.id, row.user.id));
   }
+  if (row.user.role === "owner" && !(await ownerStillConfigured(row.user))) return demoteOwner(row.user);
   return row.user;
 });
+
+/**
+ * The owner role follows server configuration at every request, not only at sign-in: an account
+ * stays owner only while one of its Spotify identities is in OWNER_SPOTIFY_USER_IDS (or, in local
+ * demo mode, it is a demo account). Removing an id from the configuration takes effect at once.
+ */
+export async function ownerStillConfigured(user: SessionUser): Promise<boolean> {
+  if (user.isDemo) return isDemoMode();
+  const owners = ownerSpotifyIds();
+  if (owners.size === 0) return false;
+  const ids = await db()
+    .select({ providerUserId: schema.identities.providerUserId })
+    .from(schema.identities)
+    .where(and(eq(schema.identities.userId, user.id), eq(schema.identities.provider, "spotify")));
+  return ids.some((i) => owners.has(i.providerUserId));
+}
+
+async function demoteOwner(user: SessionUser): Promise<SessionUser> {
+  await db().update(schema.users).set({ role: "user" }).where(and(eq(schema.users.id, user.id), eq(schema.users.role, "owner")));
+  await recordAudit(null, "role.owner_removed", { type: "user", id: user.id }, { reason: "not in OWNER_SPOTIFY_USER_IDS" });
+  return { ...user, role: "user" };
+}
 
 export async function destroyCurrentSession(): Promise<void> {
   const jar = await cookies();

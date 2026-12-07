@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { env, spotifyConfigured, spotifyRedirectUri } from "@/server/env";
 import { randomToken, signPayload, hashIp } from "@/server/crypto";
 import { baseCookie, oauthCookieName } from "@/server/auth/cookies";
+import { ipFromHeaders } from "@/server/audit";
 import { checkRateLimit, LIMITS } from "@/server/rate-limit";
 import { safeNext } from "@/lib/safe-next";
 import { SPOTIFY_BASE_SCOPES, SPOTIFY_HISTORY_SCOPES } from "@/lib/spotify-scopes";
@@ -14,8 +15,7 @@ import { SPOTIFY_BASE_SCOPES, SPOTIFY_HISTORY_SCOPES } from "@/lib/spotify-scope
 */
 export async function GET(request: NextRequest) {
   if (!spotifyConfigured()) return NextResponse.redirect(new URL("/signin?error=unconfigured", env().APP_URL));
-  const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown";
-  const limit = await checkRateLimit(LIMITS.oauthStart, hashIp(ip) ?? "unknown");
+  const limit = await checkRateLimit(LIMITS.oauthStart, hashIp(ipFromHeaders(request.headers)) ?? "unknown");
   if (!limit.ok) return NextResponse.redirect(new URL("/signin?error=rate", env().APP_URL));
 
   const sp = request.nextUrl.searchParams;

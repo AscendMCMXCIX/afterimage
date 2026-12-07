@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { env } from "@/server/env";
-import { safeEqual } from "@/server/crypto";
 import { tick } from "@/server/jobs/tick";
-import { recordAppError, recordSecurityEvent } from "@/server/audit";
+import { ipFromHeaders, recordAppError } from "@/server/audit";
+import { hashIp, safeEqual } from "@/server/crypto";
+import { recordThrottledSecurityEvent } from "@/server/rate-limit";
 
 /*
   Scheduler entry point. Called every 5 minutes by an external scheduler (Supabase pg_cron + pg_net,
@@ -15,7 +16,7 @@ async function handle(request: Request) {
   const secret = env().CRON_SECRET;
   const auth = request.headers.get("authorization") ?? "";
   if (!secret || secret.length < 32 || !safeEqual(auth, `Bearer ${secret}`)) {
-    await recordSecurityEvent("cron_unauthorised");
+    await recordThrottledSecurityEvent("cron_unauthorised", hashIp(ipFromHeaders(request.headers)) ?? "unknown");
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
   try {

@@ -9,6 +9,7 @@ import { db, schema } from "../db";
 import { catalogFor, libraryFor } from "../providers";
 import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { entitlementFor, recordUsage } from "../entitlements";
+import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../automation-policy";
 import { errorMessage, log } from "../log";
 import { getFeatureFlags } from "../settings";
 
@@ -73,9 +74,14 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       return { status: "skipped", message: "Automation off" };
     }
     const ent = await entitlementFor(user);
-    if (payload.trigger === "schedule" && ent.limits.automationFrequency === "none") {
-      await finish("skipped", "Automated refreshes aren't included in the current plan.");
-      return { status: "skipped", message: "Plan" };
+    if (payload.trigger === "schedule" && automation) {
+      // The plan may have changed since the schedule was set (a Pro grant ended, limits lowered).
+      const problem = scheduleProblem(automation, ent) ?? ((await withinManagedLimit(user.id, playlist.id, ent)) ? null : managedLimitProblem(ent));
+      if (problem) {
+        await db().update(schema.automations).set({ paused: true, lastStatus: `Paused: ${problem.message}`.slice(0, 200), updatedAt: new Date() }).where(eq(schema.automations.id, automation.id));
+        await finish("skipped", `${problem.message} Automation was paused; change the schedule or plan to resume.`);
+        return { status: "skipped", message: "Plan" };
+      }
     }
 
     const library = await libraryFor(user.id);

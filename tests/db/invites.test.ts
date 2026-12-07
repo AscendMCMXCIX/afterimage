@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { sha256Hex } from "@/server/crypto";
-import { normaliseInviteCode, redeemInvite, currentPreviewPass, passStillValid } from "@/server/auth/preview";
+import { normaliseInviteCode, redeemInvite, currentPreviewPass, passStillValid, setPreviewPass } from "@/server/auth/preview";
+import { resetEnvCache } from "@/server/env";
 import { redeemInviteAction } from "@/server/actions/account";
 import { generateInviteCode } from "@/server/admin/invite-code";
 import { currentJar, newJar, RedirectError, setRequestHeaders } from "./next-mocks";
-import { truncateAll } from "./helpers";
+import { createUser, truncateAll } from "./helpers";
 
 async function invite(opts: Partial<typeof schema.previewInvites.$inferInsert> = {}) {
   const code = generateInviteCode();
@@ -70,6 +71,24 @@ describe("preview invites", () => {
     expect(await uses(expired.row.id)).toBe(0);
     expect(await uses(revoked.row.id)).toBe(0);
     expect(await redeemInvite(live.code)).toBe(live.row.id);
+  });
+
+  it("a pass from a sign-in stops counting once the account is gone", async () => {
+    process.env.PREVIEW_MODE = "private";
+    resetEnvCache();
+    try {
+      const user = await createUser();
+      newJar();
+      await setPreviewPass(`user:${user.id}`);
+      const pass = await currentPreviewPass();
+      expect(await passStillValid(pass)).toBe(true);
+      await db().delete(schema.users).where(eq(schema.users.id, user.id));
+      expect(await passStillValid(pass)).toBe(false);
+      expect(await passStillValid({ src: "user:not-a-uuid", exp: Date.now() + 1000 })).toBe(false);
+    } finally {
+      delete process.env.PREVIEW_MODE;
+      resetEnvCache();
+    }
   });
 
   it("redeemInviteAction sets a signed pass and redirects only to a same-site path", async () => {

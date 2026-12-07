@@ -11,6 +11,7 @@ import { recordAppError } from "../audit";
 import { randomToken } from "../crypto";
 import { getFeatureFlags } from "../settings";
 import { purgeExpiredRecords } from "../retention";
+import { reencryptStaleTokens } from "../spotify/tokens";
 
 /*
   The scheduler tick, called every few minutes by an external scheduler (docs/DEPLOYMENT.md →
@@ -83,11 +84,11 @@ async function processJob(job: JobRow, workerId: string): Promise<"succeeded" | 
   return "failed";
 }
 
-export async function processJobs(budgetMs: number, workerId = `w_${randomToken(6)}`): Promise<Omit<TickResult, "scheduled">> {
+export async function processJobs(budgetMs: number, workerId = `w_${randomToken(6)}`, opts: { onlyJobId?: string } = {}): Promise<Omit<TickResult, "scheduled">> {
   const started = Date.now();
   const result = { processed: 0, succeeded: 0, failed: 0, retried: 0 };
   while (Date.now() - started < budgetMs) {
-    const jobs = await claim(workerId, 3, Math.ceil(budgetMs / 1000) + 60);
+    const jobs = await claim(workerId, opts.onlyJobId ? 1 : 3, Math.ceil(budgetMs / 1000) + 60, opts.onlyJobId);
     if (jobs.length === 0) break;
     for (const job of jobs) {
       try {
@@ -115,7 +116,8 @@ export async function tick(opts: { budgetMs?: number } = {}): Promise<TickResult
   const processed = await processJobs(opts.budgetMs ?? 45_000);
   // Housekeeping roughly once an hour (cheap; safe to run concurrently).
   if (new Date().getUTCMinutes() < 6) {
-    await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeExpiredRecords()]);
+    const [, , , rekey] = await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeExpiredRecords(), reencryptStaleTokens()]);
+    if (rekey.status === "fulfilled" && (rekey.value.reencrypted > 0 || rekey.value.remaining > 0)) log.info("token re-encryption", rekey.value);
   }
   log.info("tick", { scheduled, ...processed });
   return { scheduled, ...processed };

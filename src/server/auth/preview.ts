@@ -24,11 +24,17 @@ export async function currentPreviewPass(): Promise<PreviewPass | null> {
   return pass;
 }
 
-/** Whether the pass's invite is still valid (revoked invites stop working for new actions at once). */
+/** Whether the pass is still backed by the database: its invite isn't revoked, or its account still exists. */
 export async function passStillValid(pass: PreviewPass | null): Promise<boolean> {
   if (!previewIsPrivate()) return true;
   if (!pass) return false;
-  if (pass.src.startsWith("user:")) return true;
+  if (pass.src.startsWith("user:")) {
+    // A pass from a sign-in counts only while that account still exists with preview access.
+    const id = pass.src.slice(5);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+    const rows = await db().select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, id), eq(schema.users.previewAccess, true))).limit(1);
+    return rows.length === 1;
+  }
   if (!pass.src.startsWith("invite:")) return false;
   const id = pass.src.slice(7);
   const rows = await db().select({ id: schema.previewInvites.id }).from(schema.previewInvites).where(and(eq(schema.previewInvites.id, id), isNull(schema.previewInvites.revokedAt))).limit(1);

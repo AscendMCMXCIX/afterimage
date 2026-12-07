@@ -16,7 +16,7 @@ import { requireUser } from "../auth/guards";
 import { enforceRateLimit, LIMITS } from "../rate-limit";
 import { assertAllowance, entitlementFor, LimitError, recordUsage, savedPlaylistCount } from "../entitlements";
 import { activeProvider, catalogFor, libraryFor } from "../providers";
-import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylist, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
+import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
 
 async function member() {
@@ -41,7 +41,7 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ id
     const data = saveInput.parse(input);
     const ent = await entitlementFor(user);
     if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists. Delete one or upgrade to keep more.`, ent.plan === "free");
-    const p = await createPlaylist(db(), { userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" });
+    const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
     revalidatePath("/playlists");
     return { id: p.id };
   });
@@ -136,7 +136,7 @@ export async function importPlaylistAction(input: unknown): Promise<ActionResult
     const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
     const identity = buildIdentity(items, null);
     const duration = items.reduce((s, i) => s + i.track.durationMs, 0);
-    const p = await createPlaylist(db(), { userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" });
+    const p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
     await recordUsage({ userId: user.id }, "import");
     revalidatePath("/playlists");
     return { id: p.id, existing: false };
@@ -225,7 +225,7 @@ export async function applyProposalAction(input: unknown): Promise<ActionResult<
     const reason = data.mode === "preserve" ? "optimised" : data.mode === "smart" ? "refreshed" : "rebuilt";
     if (data.target === "new") {
       if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists.`, ent.plan === "free");
-      const p = await createPlaylist(db(), { userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request: playlist.request, reason: "generated" });
+      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request: playlist.request, reason: "generated" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
       revalidatePath("/playlists");
       return { id: p.id, version: 1 };
     }

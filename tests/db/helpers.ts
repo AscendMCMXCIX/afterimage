@@ -34,7 +34,9 @@ export function unique(prefix = "u"): string {
 export async function createUser(opts: { role?: "user" | "owner"; displayName?: string; timezone?: string } = {}): Promise<UserRow> {
   const [u] = await db()
     .insert(schema.users)
-    .values({ displayName: opts.displayName ?? "Test listener", role: opts.role ?? "user", previewAccess: true, timezone: opts.timezone ?? "UTC" })
+    // An owner here is a demo owner: the role is honoured only while it is backed by configuration,
+    // and in the tests' local demo mode a demo account counts (src/server/auth/session.ts).
+    .values({ displayName: opts.displayName ?? "Test listener", role: opts.role ?? "user", previewAccess: true, timezone: opts.timezone ?? "UTC", isDemo: opts.role === "owner" })
     .returning();
   return u!;
 }
