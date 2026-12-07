@@ -40,6 +40,20 @@ const idempotencyKey = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional();
 /** What a request asks for, without its key: the same key with a different request is refused. */
 const asked = <T extends { idempotencyKey?: string }>({ idempotencyKey: _key, ...rest }: T) => rest;
 
+/**
+ * A playlist's target length is bounded by the member's allowance, as on Create, except for a
+ * length the playlist already has: an imported playlist (its own length, which can be longer)
+ * keeps it through edits, and a target the tracks already fill is never refused. Without this,
+ * a hand-made request could set a far longer target that rebuilds and scheduled refreshes then
+ * fill towards.
+ */
+function checkTarget(targetDurationMs: number, allowance: Awaited<ReturnType<typeof allowanceFor>>, items: PlaylistItem[], stored?: number): void {
+  if (allowance.unlimited || targetDurationMs <= allowance.limits.maxDurationMinutes * 60_000 || targetDurationMs === stored) return;
+  const filled = items.reduce((sum, i) => sum + i.track.durationMs, 0);
+  if (targetDurationMs <= filled) return;
+  throw new LimitError(`Playlists can be up to ${Math.round(allowance.limits.maxDurationMinutes / 60)} hours long.`);
+}
+
 const saveInput = z.object({
   idempotencyKey,
   name: z.string().trim().min(1).max(100),
@@ -57,6 +71,7 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ id
     const data = saveInput.parse(input);
     const out = await once(user.id, data.idempotencyKey, "saveDraft", async () => {
       const allowance = await allowanceFor(user);
+      checkTarget(data.targetDurationMs, allowance, data.items as PlaylistItem[]);
       if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
       const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
       return { id: p.id };
@@ -87,6 +102,7 @@ export async function updatePlaylistAction(input: unknown): Promise<ActionResult
       const playlist = await getOwnedPlaylist(user.id, data.id);
       if (playlist.currentVersion !== data.expectedVersion) throw new ConflictError();
       const allowance = await allowanceFor(user);
+      checkTarget(data.targetDurationMs, allowance, data.items as PlaylistItem[], playlist.targetDurationMs);
       const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
       return { version };
     }, { request: asked(data) });
@@ -183,9 +199,12 @@ async function importOnce(user: Awaited<ReturnType<typeof member>>, providerPlay
     // No genre lookups here: in Spotify's development mode artist genres come back empty (in
     // production none of 1,440 imported tracks got one), so they cost up to 25 calls per import
     // and most of the rate limiting for nothing. Generation enriches what it uses itself.
+    const tooLong = () => new LimitError(`AFTERIMAGE can hold playlists of up to ${formatCount(MAX_ITEMS)} tracks, and this one is longer. Importing part of it could remove the rest from Spotify later, so it wasn't imported.`);
+    // The total Spotify reports refuses it before reading every page (up to 21 calls).
+    if (info.trackCount > MAX_ITEMS) throw tooLong();
     const tracks = await library.getPlaylistTracks(providerPlaylistId);
     if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.");
-    if (tracks.length > MAX_ITEMS) throw new LimitError(`AFTERIMAGE can hold playlists of up to ${formatCount(MAX_ITEMS)} tracks, and this one is longer. Importing part of it could remove the rest from Spotify later, so it wasn't imported.`);
+    if (tracks.length > MAX_ITEMS) throw tooLong();
     const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
     const identity = buildIdentity(items, null);
     const duration = items.reduce((s, i) => s + i.track.durationMs, 0);

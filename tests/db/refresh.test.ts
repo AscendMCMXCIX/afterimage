@@ -9,6 +9,7 @@ import { ProviderError } from "@/providers/types";
 import { addVersion } from "@/server/playlists";
 import { saveAutomationAction } from "@/server/actions/automation";
 import type { PlaylistRow } from "@/server/playlists";
+import { MAX_ITEMS } from "@/lib/validation";
 import { as, exportedPlaylist, reload, seedDemoUser, setFlags, versionItems, type DemoAccount } from "./helpers";
 
 const LOCKED = 3;
@@ -255,6 +256,22 @@ describe("runRefresh with the demo provider", () => {
     expect((await reload(playlist.id)).currentVersion).toBe(1);
     const r = await remote(playlist.providerPlaylistId!);
     expect(r!.trackIds).toEqual((await versionItems(playlist.id, 1)).map((i) => i.track.id));
+  });
+
+  it("a linked playlist grown past what AFTERIMAGE holds pauses automation without retrying or reading every page", async () => {
+    const r = (await remote(playlist.providerPlaylistId!))!;
+    const grown = Array.from({ length: MAX_ITEMS + 5 }, (_, i) => r.trackIds[i % r.trackIds.length]!);
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: grown, snapshot: r.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r.id));
+    const pages = vi.spyOn(DemoLibrary.prototype, "getPlaylistTracks");
+    const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "schedule" });
+    expect(out).toEqual({ status: "failed", message: "limit" });
+    expect(pages).not.toHaveBeenCalled();
+    const a = await automation(playlist.id);
+    expect(a.paused).toBe(true);
+    expect(a.lastStatus).toMatch(/more than 1,000 tracks/);
+    const [run] = await runs(playlist.id);
+    expect(run!.message).toMatch(/Automation was paused/);
+    expect((await reload(playlist.id)).currentVersion).toBe(1);
   });
 
   it("pauses automation when the provider connection is revoked", async () => {

@@ -37,6 +37,8 @@ interface Current {
 }
 
 let current: Current | null = null;
+/** The last request started, so "Try again" on a Create page that rejoined a generation (and so has no request of its own to send) repeats it. */
+let lastRequest: object | null = null;
 /** The last generation that finished well, for a Create page that stopped waiting before it did. */
 let finished: { seq: number; draft: PlaylistDraft | null } = { seq: 0, draft: null };
 const listeners = new Set<Listener>();
@@ -82,6 +84,8 @@ function backInForeground(signal: AbortSignal): Promise<void> {
   });
 }
 
+const RECOLLECT = new Set(["network", "offline", "in_progress", "timeout"]);
+
 export interface StartOptions {
   /** Signed-in people's results are kept on the server under the key and can be collected again. */
   signedIn: boolean;
@@ -95,10 +99,13 @@ export interface StartOptions {
  */
 export function runGeneration(request: unknown, opts: StartOptions): Promise<Result<PlaylistDraft>> {
   if (current) return current.promise;
+  const req = request && typeof request === "object" ? request : lastRequest;
+  if (!req) return Promise.resolve({ ok: false, code: "invalid", error: "Choose what the playlist should be, then press Generate." });
+  lastRequest = req;
   const generate = opts.generate ?? generateWithProgress;
   const key = newIdempotencyKey();
   const controller = new AbortController();
-  const body = { ...(request as object), idempotencyKey: key };
+  const body = { ...req, idempotencyKey: key };
   const onStage = (stage: GenerationStage) => {
     if (current?.key !== key) return;
     current.stage = stage;
@@ -106,9 +113,12 @@ export function runGeneration(request: unknown, opts: StartOptions): Promise<Res
   };
   const work = async (): Promise<Result<PlaylistDraft>> => {
     let res = await generate<PlaylistDraft>(body, onStage, { signal: controller.signal, timeoutMs: GENERATE_TIMEOUT_MS });
-    // The stream was cut (the page was suspended, or the connection dropped): the server carries
-    // on, and keeps a signed-in person's result under the key, so ask for it once more.
-    for (let i = 0; i < 2 && !res.ok && opts.signedIn && (res.code === "network" || res.code === "offline" || res.code === "in_progress") && !controller.signal.aborted; i++) {
+    // The stream was cut (the page was suspended, or the connection dropped), or the answer came
+    // too late (a page suspended for longer than the timeout wakes up timed out): the server
+    // carries on and keeps a signed-in person's result under the key, so ask for it again. The key
+    // makes this safe: it collects the stored draft, or waits on the one still running, and never
+    // generates or charges twice.
+    for (let i = 0; i < 2 && !res.ok && opts.signedIn && RECOLLECT.has(res.code ?? "") && !controller.signal.aborted; i++) {
       await backInForeground(controller.signal);
       if (controller.signal.aborted) break;
       res = await generate<PlaylistDraft>(body, onStage, { signal: controller.signal, timeoutMs: GENERATE_TIMEOUT_MS });

@@ -214,8 +214,11 @@ export async function readRemote(library: UserLibrary, playlist: PlaylistRow): P
   if (!info) return { linked: true, externalChange: false, remoteMissing: true, remoteTracks: null, snapshotId: null };
   if (info.snapshotId === playlist.providerSnapshotId) return { linked: true, externalChange: false, remoteMissing: false, remoteTracks: null, snapshotId: info.snapshotId };
   // Snapshot differs: compare actual contents (a rename alone also changes the snapshot).
+  // The total Spotify reports refuses an over-long playlist before reading all its pages.
+  const tooLong = () => new LimitError(`This playlist now has more than ${formatCount(MAX_ITEMS)} tracks on Spotify, more than AFTERIMAGE can hold, so it can't be synced from here.`);
+  if (info.trackCount > MAX_ITEMS) throw tooLong();
   const remoteTracks = await library.getPlaylistTracks(playlist.providerPlaylistId);
-  if (remoteTracks.length > MAX_ITEMS) throw new LimitError(`This playlist now has more than ${formatCount(MAX_ITEMS)} tracks on Spotify, more than AFTERIMAGE can hold, so it can't be synced from here.`);
+  if (remoteTracks.length > MAX_ITEMS) throw tooLong();
   const local = await currentItems(playlist);
   const same = remoteTracks.length === local.length && remoteTracks.every((t, i) => t.id === local[i]!.track.id);
   return { linked: true, externalChange: !same, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId };

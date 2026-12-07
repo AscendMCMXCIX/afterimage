@@ -44,6 +44,28 @@ describe("long imported playlists", () => {
     expect(replace.ok, replace.ok ? "" : replace.error).toBe(true);
   });
 
+  it("a target beyond the allowance is refused unless the playlist already has it or its tracks fill it", async () => {
+    const account = await seedDemoUser("target");
+    const remote = await remoteOf(account.providerUserId, 400);
+    const imported = await as(account.jar, () => playlistActions.importPlaylistAction({ providerPlaylistId: remote }));
+    const id = imported.ok ? imported.data.id : "";
+    const [row] = await db().select().from(schema.playlists).where(eq(schema.playlists.id, id));
+    const items = (await getVersionItems(id, row!.currentVersion))!;
+    const base = { id, expectedVersion: row!.currentVersion, name: row!.name, description: "", items, reason: "edited" };
+    // Raised far past both the allowance and what the tracks fill: refused, nothing changes.
+    const raised = await as(account.jar, () => playlistActions.updatePlaylistAction({ ...base, targetDurationMs: 150 * 60 * 60_000 }));
+    expect(raised).toMatchObject({ ok: false, code: "limit" });
+    expect(raised.ok ? "" : raised.error).toMatch(/up to 10 hours/);
+    // Within what the tracks fill (an imported playlist's own length): allowed.
+    const filled = items.reduce((sum, i) => sum + i.track.durationMs, 0);
+    expect(await as(account.jar, () => playlistActions.updatePlaylistAction({ ...base, targetDurationMs: Math.floor(filled / 60_000) * 60_000 }))).toMatchObject({ ok: true });
+
+    // A generated draft can't be saved with a target beyond the allowance either.
+    const few = items.slice(0, 5);
+    const draft = await as(account.jar, () => playlistActions.saveDraftAction({ name: "x", description: "", targetDurationMs: 50 * 60 * 60_000, items: few, identity: row!.identity }));
+    expect(draft).toMatchObject({ ok: false, code: "limit" });
+  });
+
   it("refuses a playlist longer than AFTERIMAGE can hold rather than importing part of it", async () => {
     const account = await seedDemoUser("toolong");
     const remote = await remoteOf(account.providerUserId, MAX_ITEMS + 5);

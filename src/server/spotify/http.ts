@@ -135,7 +135,8 @@ async function readSharedCooldown(): Promise<void> {
   }
 }
 
-function startCooldown(seconds: number): void {
+/** Exported for tests. */
+export function startCooldown(seconds: number): void {
   const until = Date.now() + Math.min(seconds, 24 * 60 * 60) * 1000;
   if (until <= cooldownUntil) return;
   cooldownUntil = until;
@@ -143,7 +144,13 @@ function startCooldown(seconds: number): void {
     db()
       .insert(schema.appSettings)
       .values({ key: COOLDOWN_KEY, value: { until: new Date(until).toISOString() } })
-      .onConflictDoUpdate({ target: schema.appSettings.key, set: { value: { until: new Date(until).toISOString() }, updatedAt: new Date() } }),
+      // Only ever lengthened: a short Retry-After seen by an instance that hasn't read the shared
+      // value yet must not cut short a longer ban another instance stored.
+      .onConflictDoUpdate({
+        target: schema.appSettings.key,
+        set: { value: { until: new Date(until).toISOString() }, updatedAt: new Date() },
+        setWhere: sql`coalesce((${schema.appSettings.value}->>'until')::timestamptz, '-infinity') < ${new Date(until).toISOString()}::timestamptz`,
+      }),
   );
 }
 

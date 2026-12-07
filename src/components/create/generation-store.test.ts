@@ -71,6 +71,33 @@ describe("generation store", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
+  it("one that timed out (the page was suspended past the timeout) is collected with the same key too", async () => {
+    const s = await load();
+    const generate = vi.fn<Gen>().mockResolvedValueOnce({ ok: false, code: "timeout", error: "No answer in time." }).mockResolvedValueOnce({ ok: true, data: draft("late") });
+    const res = await s.runGeneration({ name: "t" }, { signedIn: true, generate: generate as never });
+    expect(res).toMatchObject({ ok: true });
+    const keys = generate.mock.calls.map((c) => (c[0] as { idempotencyKey: string }).idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("Try again on a page that rejoined a generation repeats the last request, not an empty one", async () => {
+    const s = await load();
+    const generate = vi.fn<Gen>().mockResolvedValueOnce({ ok: false, code: "internal", error: "x" }).mockResolvedValueOnce({ ok: true, data: draft("again") });
+    expect((await s.runGeneration({ name: "first", targetDurationMs: 1_800_000 }, { signedIn: true, generate: generate as never })).ok).toBe(false);
+    // The rejoined page's operation retries with no request of its own.
+    expect((await s.runGeneration(null, { signedIn: true, generate: generate as never })).ok).toBe(true);
+    expect(generate.mock.calls[1]![0]).toMatchObject({ name: "first", targetDurationMs: 1_800_000 });
+    expect((generate.mock.calls[1]![0] as { idempotencyKey: string }).idempotencyKey).not.toBe((generate.mock.calls[0]![0] as { idempotencyKey: string }).idempotencyKey);
+  });
+
+  it("with nothing started before, an empty request is refused without calling the server", async () => {
+    const s = await load();
+    const generate = vi.fn<Gen>();
+    expect(await s.runGeneration(null, { signedIn: true, generate: generate as never })).toMatchObject({ ok: false, code: "invalid" });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
   it("a guest's isn't asked for again (nothing is kept for guests on the server)", async () => {
     const s = await load();
     const generate = vi.fn<Gen>().mockResolvedValue({ ok: false, code: "network", error: "Couldn't reach AFTERIMAGE." });

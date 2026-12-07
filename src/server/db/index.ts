@@ -23,8 +23,9 @@ const globalForDb = globalThis as unknown as { __afterimageSql?: postgres.Sql; _
   Serverless instances are frozen between requests. A connection left open while frozen can be
   dropped by Supabase's pooler without the instance noticing (its idle timer can't run), and the
   first query after waking then fails. So after IDLE_RECYCLE_MS without use the instance starts a
-  fresh pool. The old one is not ended (code that still holds it keeps working); its connections
-  close on their own.
+  fresh pool, and ends the old one once its running queries finish (at most 30 s). A query sent
+  to the old pool after that fails with CONNECTION_ENDED, so code calls db() for each query
+  rather than keeping a handle across awaits.
 */
 export const IDLE_RECYCLE_MS = 15_000;
 
@@ -72,11 +73,15 @@ export function isConnectionError(err: unknown): boolean {
  * to repeat, such as what every page's shell loads.
  */
 export async function withDbRetry<T>(read: () => Promise<T>): Promise<T> {
+  db();
+  const failedPool = globalForDb.__afterimageSql;
   try {
     return await read();
   } catch (err) {
     if (!isConnectionError(err)) throw err;
-    connect();
+    // Replace the pool only if it is still the one that failed: two requests retrying at once
+    // must not end each other's fresh pool.
+    if (globalForDb.__afterimageSql === failedPool) connect();
     return read();
   }
 }

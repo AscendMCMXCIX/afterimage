@@ -109,10 +109,11 @@ export async function getUserToken(userId: string, force = false): Promise<strin
 
 async function refreshUserToken(conn: typeof schema.providerConnections.$inferSelect): Promise<string> {
   if (!conn.refreshTokenEnc) throw new ProviderError("Reconnect Spotify to continue.", "auth");
+  let refused = "";
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { Authorization: `Basic ${basicAuth()}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: await readSecret(conn, conn.refreshTokenEnc) }),
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: (refused = await readSecret(conn, conn.refreshTokenEnc)) }),
     signal: AbortSignal.timeout(10_000),
     cache: "no-store",
   });
@@ -127,14 +128,20 @@ async function refreshUserToken(conn: typeof schema.providerConnections.$inferSe
         return readSecret(now, now.accessTokenEnc);
       }
       // Revoke only if the stored refresh token is still the one that was refused.
-      const revoked = await db()
-        .update(schema.providerConnections)
-        .set({ status: "revoked", accessTokenEnc: null, refreshTokenEnc: null, lastError: "Spotify access expired or was revoked. Reconnect to continue.", updatedAt: new Date() })
-        .where(and(eq(schema.providerConnections.id, conn.id), eq(schema.providerConnections.refreshTokenEnc, conn.refreshTokenEnc)))
-        .returning({ id: schema.providerConnections.id });
+      const revoke = (storedEnc: string) =>
+        db()
+          .update(schema.providerConnections)
+          .set({ status: "revoked", accessTokenEnc: null, refreshTokenEnc: null, lastError: "Spotify access expired or was revoked. Reconnect to continue.", updatedAt: new Date() })
+          .where(and(eq(schema.providerConnections.id, conn.id), eq(schema.providerConnections.refreshTokenEnc, storedEnc)))
+          .returning({ id: schema.providerConnections.id });
+      const revoked = await revoke(conn.refreshTokenEnc);
       if (!revoked.length) {
+        // The row changed meanwhile. A token another instance refreshed in the meantime is used if
+        // it is still good; the same refused token re-encrypted (a key rotation changes only its
+        // ciphertext) is still refused, so it is revoked after all; never an expired access token.
         const [latest] = await db().select().from(schema.providerConnections).where(eq(schema.providerConnections.id, conn.id)).limit(1);
-        if (latest && latest.status !== "revoked" && latest.accessTokenEnc) return readSecret(latest, latest.accessTokenEnc);
+        if (latest && latest.status !== "revoked" && latest.accessTokenEnc && latest.expiresAt && latest.expiresAt.getTime() > Date.now() + 30_000) return readSecret(latest, latest.accessTokenEnc);
+        if (latest?.refreshTokenEnc && latest.status !== "revoked" && (await readSecret(latest, latest.refreshTokenEnc).catch(() => null)) === refused) await revoke(latest.refreshTokenEnc);
       }
       await recordSecurityEvent("token_refresh_revoked", { userId: conn.userId });
       throw new ProviderError("Your Spotify access has expired or was revoked. Reconnect Spotify to continue.", "auth");
