@@ -78,15 +78,10 @@ export async function usageEventsDaily(days = 14): Promise<UsageDay[]> {
 }
 
 const CLASSIFIED = sql`
-  with active_grants as (
-    select user_id, bool_or(source = 'billing') as billing, bool_or(source = 'complimentary') as comp
-    from entitlement_grants
-    where revoked_at is null and starts_at <= now() and (ends_at is null or ends_at > now())
-    group by user_id
-  ), classified as (
+  with classified as (
     select usr.id, usr.last_active_at,
-      case when usr.role = 'owner' then 'owner' when g.billing then 'paying' when g.comp then 'complimentary' else 'free' end as cohort
-    from users usr left join active_grants g on g.user_id = usr.id
+      case when usr.role = 'owner' then 'owner' else 'member' end as cohort
+    from users usr
   )`;
 
 /** Last-30-day activity by cohort and the database size: the cost model's inputs. */

@@ -4,9 +4,9 @@ import { desc, eq } from "drizzle-orm";
 import { requirePageUser } from "@/server/auth/guards";
 import { db, schema } from "@/server/db";
 import { pageContext } from "@/server/page-context";
-import { managedPlaylistCount, savedPlaylistCount, usageInLastDay } from "@/server/entitlements";
-import { formatDate, plural } from "@/lib/format";
-import { Badge, PageHeader } from "@/components/ui/misc";
+import { managedPlaylistCount, savedPlaylistCount, usageInLastDay } from "@/server/allowances";
+import { plural } from "@/lib/format";
+import { PageHeader } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { PreferencesForm } from "@/components/settings/preferences-form";
 import { FeedbackList } from "@/components/settings/feedback-list";
@@ -17,14 +17,14 @@ export const metadata: Metadata = { title: "Account" };
 export default async function SettingsPage() {
   const user = await requirePageUser("/settings");
   const ctx = await pageContext();
-  const ent = ctx.entitlement;
+  const allowance = ctx.allowance;
   const [saved, managed, generatedToday, feedback] = await Promise.all([
     savedPlaylistCount(user.id),
     managedPlaylistCount(user.id),
     usageInLastDay({ userId: user.id }, "generate"),
     db().select({ id: schema.feedback.id, kind: schema.feedback.kind, label: schema.feedback.label, createdAt: schema.feedback.createdAt }).from(schema.feedback).where(eq(schema.feedback.userId, user.id)).orderBy(desc(schema.feedback.createdAt)).limit(200),
   ]);
-  const limits = ent.limits;
+  const limits = allowance.limits;
   const providerName = ctx.provider === "demo" ? "Demo library" : "Spotify";
   const usage = [
     { label: "Saved playlists", used: saved, max: limits.savedPlaylists },
@@ -60,15 +60,11 @@ export default async function SettingsPage() {
           <p className="mt-3 text-xs text-fg-subtle">AFTERIMAGE can read your own and collaborative playlists and create or change playlists. It never reads your listening history.</p>
         </section>
 
-        <section className="panel p-4 sm:p-5" aria-labelledby="plan">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="plan" className="label-text">
-              Plan
-            </h2>
-            <Badge tone={ent.plan === "pro" ? "accent" : "neutral"}>{ctx.shellUser?.plan}</Badge>
-          </div>
-          {ent.grant?.source === "complimentary" ? <p className="mt-2 text-sm text-fg-subtle">Complimentary Pro{ent.grant.endsAt ? ` until ${formatDate(ent.grant.endsAt, user.timezone || "UTC")}` : ""}.</p> : null}
-          {ent.unlimited ? (
+        <section className="panel p-4 sm:p-5" aria-labelledby="usage">
+          <h2 id="usage" className="label-text">
+            Usage
+          </h2>
+          {allowance.unlimited ? (
             <p className="mt-3 text-sm text-fg-subtle">The owner account has no limits.</p>
           ) : (
             <dl className="mt-3 grid gap-3">
@@ -86,11 +82,11 @@ export default async function SettingsPage() {
               ))}
               <div className="flex justify-between text-sm">
                 <dt className="text-fg-muted">Refreshes</dt>
-                <dd className="text-fg">{limits.automationFrequency === "daily" ? "Daily or weekly" : limits.automationFrequency === "weekly" ? "Weekly" : "Not included"}</dd>
+                <dd className="text-fg">{limits.automationFrequency === "daily" ? "Daily or weekly" : limits.automationFrequency === "weekly" ? "Weekly" : "Off"}</dd>
               </div>
             </dl>
           )}
-          {ent.plan !== "pro" ? <p className="mt-4 text-xs text-fg-subtle">Afterimage Pro isn&apos;t on sale yet. It will add daily refreshes, more playlists and longer playlists.</p> : null}
+          {allowance.unlimited ? null : <p className="mt-4 text-xs text-fg-subtle">Everyone has the same features and limits. The limits keep AFTERIMAGE running smoothly and protect the Spotify allowance everyone shares; daily counts reset over a rolling 24 hours.</p>}
         </section>
 
         <section className="panel p-4 sm:p-5" aria-labelledby="prefs">

@@ -3,17 +3,12 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requirePageOwner } from "@/server/auth/guards";
 import { getUserDetail } from "@/server/admin/users";
-import { localDateString } from "@/server/admin/dates";
-import { revokeGrantAction } from "@/server/actions/admin";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
 import { formatCount } from "@/lib/format";
 import { PageHeader, Notice } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { KeyValues, Muted, Panel, StatusBadge } from "@/components/admin/ui";
 import { DataTable } from "@/components/admin/data-table";
-import { PlanBadge } from "@/components/admin/plan-badge";
-import { GrantForm } from "@/components/admin/grant-form";
-import { ActionButton } from "@/components/admin/action-button";
 import { DeleteUserForm } from "@/components/admin/delete-user-form";
 
 export const metadata = { title: "Admin · User" };
@@ -29,7 +24,6 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   const { user } = detail;
   const tz = owner.timezone;
   const now = new Date();
-  const hasActiveComp = detail.grants.some((g) => g.source === "complimentary" && (g.status === "active" || g.status === "scheduled"));
   const usage = (k: string) => formatCount(detail.usage30d[k] ?? 0);
 
   return (
@@ -44,7 +38,6 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           <KeyValues
             items={[
               { label: "Role", value: user.role === "owner" ? "Owner (from server configuration)" : "Member" },
-              { label: "Plan", value: <span className="inline-flex flex-wrap items-center justify-end gap-2"><PlanBadge plan={user.plan} />{user.proEndsAt ? <Muted>until {formatDateTime(user.proEndsAt, tz)}</Muted> : null}</span> },
               { label: "Joined", value: formatDate(user.createdAt, tz) },
               { label: "Last active", value: <time dateTime={user.lastActiveAt.toISOString()} title={formatDateTime(user.lastActiveAt, tz)}>{relativeTime(user.lastActiveAt, now)}</time> },
             ]}
@@ -64,49 +57,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
       </div>
 
       <div className="mt-4 flex flex-col gap-4">
-        {user.role === "owner" ? (
-          <Notice tone="info">The owner always has full access. The owner role comes from server configuration and can&apos;t be changed here.</Notice>
-        ) : (
-          <Panel title="Complimentary Pro" description="Independent of billing. The owner can revoke it at any time.">
-            <GrantForm userId={user.id} userName={user.displayName} minDate={localDateString(now, tz)} hasActive={hasActiveComp} timeZone={tz} />
-          </Panel>
-        )}
-
-        <Panel title="Entitlement history" description="Every grant, including revoked and expired ones" flush>
-          <DataTable
-            caption="Entitlement history"
-            empty="No grants yet: this user is on the plan their role gives them."
-            columns={[
-              { key: "source", label: "Source", primary: true },
-              { key: "status", label: "Status" },
-              { key: "period", label: "Period", wide: true },
-              { key: "by", label: "Granted by" },
-              { key: "note", label: "Note", wide: true },
-              { key: "actions", label: "Actions", align: "right" },
-            ]}
-            rows={detail.grants.map((g) => ({
-              key: g.id,
-              cells: {
-                source: g.source === "complimentary" ? "Complimentary Pro" : "Pro (billing)",
-                status: <StatusBadge status={g.status} />,
-                period: (
-                  <span className="tabular">
-                    {formatDateTime(g.startsAt, tz)} → {g.endsAt ? formatDateTime(g.endsAt, tz) : "no end"}
-                    {g.revokedAt ? <span className="block text-xs text-fg-subtle">Revoked {formatDateTime(g.revokedAt, tz)}{g.revokedBy ? ` by ${g.revokedBy}` : ""}</span> : null}
-                  </span>
-                ),
-                by: g.grantedBy ?? <Muted>{g.source === "billing" ? "Billing" : "—"}</Muted>,
-                note: g.note ?? <Muted>—</Muted>,
-                actions:
-                  g.source === "complimentary" && (g.status === "active" || g.status === "scheduled") ? (
-                    <ActionButton action={revokeGrantAction} input={{ grantId: g.id }} label="Revoke" confirmLabel="Confirm revoke" variant="danger" />
-                  ) : (
-                    <Muted>—</Muted>
-                  ),
-              },
-            }))}
-          />
-        </Panel>
+        {user.role === "owner" ? <Notice tone="info">The owner always has full access. The owner role comes from server configuration and can&apos;t be changed here.</Notice> : null}
 
         <Panel title="Recent refreshes" flush>
           <DataTable

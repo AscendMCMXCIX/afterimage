@@ -57,7 +57,7 @@ export default async function AdminOverviewPage() {
               <Figure label="Registered" value={formatCount(overview.users.total)} sub={overview.users.demo > 0 ? `${formatCount(overview.users.demo)} demo` : "all accounts"} />
               <Figure label="Active 7 days" value={formatCount(overview.users.active7)} sub="by last activity" />
               <Figure label="Active 30 days" value={formatCount(overview.users.active30)} sub="by last activity" />
-              <Figure label="Pro" value={formatCount(overview.pro.complimentary + overview.pro.billing)} sub={`${formatCount(overview.pro.complimentary)} complimentary · ${formatCount(overview.pro.billing)} billing`} />
+              <Figure label="Joined 30 days" value={formatCount(overview.users.new30)} sub="new accounts" />
             </FigureGrid>
           </section>
           <section aria-labelledby="ov-activity">

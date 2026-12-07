@@ -2,7 +2,7 @@ import "server-only";
 import { ZodError } from "zod";
 import { AuthError } from "../auth/guards";
 import { RateLimitError } from "../rate-limit";
-import { LimitError } from "../entitlements";
+import { LimitError } from "../allowances";
 import { ProviderError } from "@/providers/types";
 import { ConflictError, NotFoundError } from "../playlists";
 import { GenerationInputError } from "@/engine/pipeline";
@@ -18,7 +18,7 @@ export async function run<T>(source: string, body: () => Promise<T>): Promise<Ac
   } catch (err) {
     if (err instanceof AuthError) return { ok: false, error: err.message, code: err.code };
     if (err instanceof RateLimitError) return { ok: false, error: err.message, code: "rate_limited" };
-    if (err instanceof LimitError) return { ok: false, error: err.message, code: err.upgradable ? "limit_upgradable" : "limit" };
+    if (err instanceof LimitError) return { ok: false, error: err.message, code: "limit" };
     if (err instanceof ProviderError) return { ok: false, error: err.message, code: `provider_${err.kind}` };
     if (err instanceof ProviderUnavailableError) return { ok: false, error: err.message, code: "provider_unconfigured" };
     if (err instanceof NotFoundError) return { ok: false, error: err.message, code: "not_found" };

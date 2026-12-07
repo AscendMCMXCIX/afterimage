@@ -1,12 +1,12 @@
 import { requirePageOwner } from "@/server/auth/guards";
-import { getFeatureFlags, getPlanLimitSettings, LIMIT_RANGES } from "@/server/settings";
-import { resetPlanLimitsAction } from "@/server/actions/admin";
-import { DEFAULT_LIMITS } from "@/lib/plans";
+import { getFeatureFlags, getUsageLimitSettings, LIMIT_RANGES } from "@/server/settings";
+import { resetUsageLimitsAction } from "@/server/actions/admin";
+import { DEFAULT_LIMITS } from "@/lib/limits";
 import { formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/ui/misc";
 import { Panel } from "@/components/admin/ui";
 import { FlagsForm } from "@/components/admin/flags-form";
-import { PlanLimitsForm } from "@/components/admin/plan-limits-form";
+import { UsageLimitsForm } from "@/components/admin/usage-limits-form";
 import { ActionButton } from "@/components/admin/action-button";
 import { inactiveAccountCounts, INACTIVE_DAYS, NOTICE_DAYS } from "@/server/inactive-accounts";
 import { formatCount } from "@/lib/format";
@@ -15,12 +15,12 @@ export const metadata = { title: "Admin · Settings" };
 
 export default async function AdminSettingsPage() {
   const owner = await requirePageOwner();
-  const [flags, limits, inactive] = await Promise.all([getFeatureFlags(), getPlanLimitSettings(), inactiveAccountCounts()]);
+  const [flags, limits, inactive] = await Promise.all([getFeatureFlags(), getUsageLimitSettings(), inactiveAccountCounts()]);
   const overridden = Object.keys(limits.overrides).length > 0;
 
   return (
     <>
-      <PageHeader eyebrow="Owner dashboard" title="Settings" description="Feature switches and plan limits. Changes apply at once and are recorded in the audit log." />
+      <PageHeader eyebrow="Owner dashboard" title="Settings" description="Feature switches and usage limits. Changes apply at once and are recorded in the audit log." />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-4">
           <Panel title="Features">
@@ -34,11 +34,11 @@ export default async function AdminSettingsPage() {
           </Panel>
         </div>
         <Panel
-          title="Plan limits"
-          description={overridden ? `Custom limits${limits.updatedAt ? `, changed ${formatDateTime(limits.updatedAt, owner.timezone)}` : ""}` : "Using the defaults"}
-          actions={overridden ? <ActionButton action={resetPlanLimitsAction} input={{ confirm: true }} label="Reset to defaults" confirmLabel="Confirm reset" variant="ghost" /> : undefined}
+          title="Usage limits"
+          description={overridden ? `Custom limits${limits.updatedAt ? `, changed ${formatDateTime(limits.updatedAt, owner.timezone)}` : ""}` : "Using the defaults. Every member has the same limits; they protect the platform and the shared Spotify allowance."}
+          actions={overridden ? <ActionButton action={resetUsageLimitsAction} input={{ confirm: true }} label="Reset to defaults" confirmLabel="Confirm reset" variant="ghost" /> : undefined}
         >
-          <PlanLimitsForm limits={limits.limits} defaults={DEFAULT_LIMITS} ranges={LIMIT_RANGES} />
+          <UsageLimitsForm limits={limits.limits} defaults={DEFAULT_LIMITS} ranges={LIMIT_RANGES} />
         </Panel>
       </div>
     </>

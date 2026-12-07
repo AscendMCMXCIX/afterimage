@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CONTACT_EMAIL, DB_REGION, OWNER_NAME, PRO } from "../_components/legal-meta";
+import { CONTACT_EMAIL, DB_REGION, OWNER_NAME } from "../_components/legal-meta";
 import { A, Callout, H3, P, PageTitle, Section, Strong, Table, Toc, Todo, UL } from "../_components/prose";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
             [
               "Usage counts: how many playlists you generated, replaced, refreshed, imported or exported, and when",
               "The service",
-              "To apply the allowances of your plan and keep costs and Spotify usage within limits",
+              "To apply the usage limits and keep costs and Spotify usage within limits",
               "Legitimate interests (fair use, cost and platform-limit control)",
             ],
             [
@@ -101,9 +101,8 @@ export default function PrivacyPage() {
               "To protect AFTERIMAGE and its users from abuse and attacks",
               "Legitimate interests (security)",
             ],
-            ["Audit log: significant actions such as disconnecting Spotify, deleting an account, or the operator granting a plan", "The service", "Accountability, investigating problems and disputes", "Legitimate interests (accountability and security)"],
+            ["Audit log: significant actions such as disconnecting Spotify, deleting an account, or the operator changing a setting", "The service", "Accountability, investigating problems and disputes", "Legitimate interests (accountability and security)"],
             ["Error records: technical error messages", "The service", "To find and fix faults", "Legitimate interests (keeping the service working)"],
-            ["Plan records: whether you have a complimentary or paid plan, and its dates", "The operator, or (in future) the payment provider", "To give you the features of your plan", "Contract"],
             ["Preview invitations: a hash of the invite code, its label and how often it was used", "The operator", "To limit the private preview to invited people", "Legitimate interests (running a closed preview)"],
           ]}
         />
@@ -111,10 +110,8 @@ export default function PrivacyPage() {
         <P>
           AFTERIMAGE does not request access to your top tracks, recently played tracks or saved tracks, and does not collect your listening history. Spotify sign-in asks only for the four playlist permissions. A possible future &ldquo;familiarity&rdquo; feature (telling songs you know from new ones) could use that data; if it is ever added, it will be <Strong>off unless you turn it on</Strong>, Spotify will ask for your permission separately, and this policy will be updated before it goes live.
         </P>
-        <H3>Payments (not yet live)</H3>
-        <P>
-          No payments are taken today. If {PRO} launches, payments will be handled on a checkout page hosted by our payment provider (planned: Stripe). We would never see or store your full card number. We would receive limited information from the provider, such as a customer reference, your plan and subscription status, the billing country and, because the provider asks for it at checkout, probably an email address for receipts. We will update this policy before any payment feature goes live.
-        </P>
+        <H3>No payments</H3>
+        <P>AFTERIMAGE is free and takes no payments, so we hold no payment or billing information about you.</P>
         <H3>No automated decisions with legal effects</H3>
         <P>Playlists are built automatically from your choices and our own genre heuristics. This does not produce legal or similarly significant effects on you (GDPR Article 22).</P>
       </Section>
@@ -164,7 +161,6 @@ export default function PrivacyPage() {
               <Todo key="region">{DB_REGION}</Todo>,
             ],
             [<Todo key="sched">[Scheduler provider, if used]</Todo>, "Triggers scheduled refreshes; sees no personal data beyond a signed request", <Todo key="sr">[region]</Todo>],
-            ["Stripe (future, only if Pro launches)", "Payments and subscription billing", "United States and other countries"],
           ]}
         />
         <P>

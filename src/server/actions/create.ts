@@ -11,7 +11,7 @@ import { AuthError } from "../auth/guards";
 import { previewIsPrivate } from "../env";
 import { enforceRateLimit, LIMITS, type Limit } from "../rate-limit";
 import { guestIpKey } from "../audit";
-import { entitlementFor, LimitError, withAllowance } from "../entitlements";
+import { allowanceFor, LimitError, withAllowance } from "../allowances";
 import { catalogFor, libraryFor, activeProvider } from "../providers";
 import { userFeedback } from "../playlists";
 import { guestKey } from "../guest";
@@ -92,9 +92,9 @@ export async function generateAction(input: unknown): Promise<ActionResult<Playl
     const who = await caller();
     await limitCaller(who, LIMITS.generate, LIMITS.guestGenerateDay);
     const request = generationRequestSchema.parse(input);
-    const ent = await entitlementFor(who.user);
-    if (request.targetDurationMs > ent.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(ent.limits.maxDurationMinutes / 60)} hours on your plan.`, ent.plan !== "pro");
-    const draft = await withAllowance(ent, who.subject, "generate", async () => {
+    const allowance = await allowanceFor(who.user);
+    if (request.targetDurationMs > allowance.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(allowance.limits.maxDurationMinutes / 60)} hours long.`);
+    const draft = await withAllowance(allowance, who.subject, "generate", async () => {
       const source = await catalogFor(who.user?.id ?? null);
       let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
       if (who.user && request.references.some((r) => r.kind === "playlist")) {
@@ -121,8 +121,8 @@ export async function suggestReplacementsAction(input: unknown): Promise<ActionR
     await limitCaller(who, LIMITS.generate, LIMITS.guestReplaceDay);
     const parsed = replaceInput.parse(input);
     if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
-    const ent = await entitlementFor(who.user);
-    const suggestions = await withAllowance(ent, who.subject, "replace", async () => {
+    const allowance = await allowanceFor(who.user);
+    const suggestions = await withAllowance(allowance, who.subject, "replace", async () => {
       const source = await catalogFor(who.user?.id ?? null);
       const feedback = who.user ? await userFeedback(who.user.id) : undefined;
       return replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });

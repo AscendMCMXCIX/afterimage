@@ -6,7 +6,7 @@ Nothing is deployed yet. This is the plan for a **private** deployment on free t
 
 | Part | Service | Plan | Notes |
 |---|---|---|---|
-| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview, not for selling Pro. Functions run in Tokyo (`vercel.json`), beside the database. |
+| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview; check its terms before a public launch. Functions run in Tokyo (`vercel.json`), beside the database. |
 | Database | Supabase Postgres | Free | Use the pooled (Supavisor, transaction mode) connection string; the app disables prepared statements for it. Free projects pause after a week without activity. |
 | Scheduler | Supabase `pg_cron` + `pg_net` | included | Checks every 5 minutes and calls the tick when work is due, and hourly. Fallback: a Cloudflare Workers cron trigger (free). |
 | Domain | `*.vercel.app` | free | A custom domain is optional and costs money: not without approval. |
@@ -93,4 +93,4 @@ Do this weekly and before every migration. Backups contain encrypted tokens and 
 
 ## Going public (not now)
 
-Requires the owner's explicit approval, plus: Spotify extended quota (organisations only), legal review, a legal entity, a commercial hosting plan (Vercel Pro), `PREVIEW_MODE=open`, removing `noindex`, and a custom domain. See COMPLIANCE.md and COSTS.md.
+Requires the owner's explicit approval, plus: Spotify extended quota (organisations only), legal review, a legal entity, a hosting plan whose terms fit a public launch (for example Vercel Pro), `PREVIEW_MODE=open`, removing `noindex`, and a custom domain. See COMPLIANCE.md and COSTS.md.

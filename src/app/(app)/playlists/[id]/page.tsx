@@ -115,7 +115,7 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
       </nav>
 
       {tab === "tracks" ? (
-        <Editor key={playlist.currentVersion} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.entitlement.limits.maxDurationMinutes} signedIn />
+        <Editor key={playlist.currentVersion} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.allowance.limits.maxDurationMinutes} signedIn />
       ) : null}
       {tab === "refresh" ? <ModesPanel playlistId={playlist.id} origin={playlist.origin} linked={linked} /> : null}
       {tab === "automation" ? (
@@ -123,7 +123,7 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
           playlistId={playlist.id}
           linked={linked}
           automation={automation ? { enabled: automation.enabled, paused: automation.paused, frequency: automation.frequency, daysOfWeek: automation.daysOfWeek, timeOfDay: automation.timeOfDay, timezone: automation.timezone, rotationPercent: automation.rotationPercent, onExternalChange: automation.onExternalChange, nextRunAt: automation.nextRunAt?.toISOString() ?? null, lastRunAt: automation.lastRunAt?.toISOString() ?? null, lastStatus: automation.lastStatus } : null}
-          plan={{ frequency: ctx.entitlement.unlimited ? "daily" : ctx.entitlement.limits.automationFrequency, label: ctx.shellUser?.plan ?? "" }}
+          fastest={ctx.allowance.unlimited ? "daily" : ctx.allowance.limits.automationFrequency}
           userTimezone={tz}
         />
       ) : null}

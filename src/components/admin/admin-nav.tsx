@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 const SECTIONS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/users", label: "Users" },
-  { href: "/admin/pro", label: "Complimentary Pro" },
   { href: "/admin/jobs", label: "Jobs" },
   { href: "/admin/errors", label: "Errors" },
   { href: "/admin/security", label: "Security" },

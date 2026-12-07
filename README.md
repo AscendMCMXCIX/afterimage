@@ -1,6 +1,6 @@
 # AFTERIMAGE
 
-**Playlist creation & management.** Build playlists from artists, tracks, albums, genres, moods or a description; edit, sequence and lock them; import existing playlists and optimise, refresh or rebuild them; and keep them fresh on Spotify with scheduled, server-side refreshes. Premium tier name: Afterimage Pro (not on sale).
+**Playlist creation & management.** Build playlists from artists, tracks, albums, genres, moods or a description; edit, sequence and lock them; import existing playlists and optimise, refresh or rebuild them; and keep them fresh on Spotify with scheduled, server-side refreshes. One free platform: every member has the same features, with usage limits that protect the service ([docs/LIMITS.md](docs/LIMITS.md)).
 
 > **Status:** private development. Runs end to end locally in demo mode (a fictional catalogue). The real Spotify integration is written but **has not been verified against Spotify yet**: it needs the owner's Spotify app credentials. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [docs/OWNER_ACTIONS.md](docs/OWNER_ACTIONS.md).
 
@@ -46,7 +46,7 @@ Scheduled refreshes run from `pnpm jobs:worker` locally, or from an external sch
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Structure, data model, request flow, decisions |
 | [docs/RECOMMENDATIONS.md](docs/RECOMMENDATIONS.md) | How curation and sequencing work, and their limits |
 | [docs/AUTOMATION.md](docs/AUTOMATION.md) | Scheduled refreshes, the job queue, failure handling |
-| [docs/ENTITLEMENTS.md](docs/ENTITLEMENTS.md) | Plans, limits, complimentary Pro |
+| [docs/LIMITS.md](docs/LIMITS.md) | Usage limits for guests and members, and how the owner changes them |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threat model and controls |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Hosting, scheduling, backups, rollback |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | Every environment variable |

@@ -22,7 +22,7 @@ export default function AcceptableUsePage() {
           <li>put unlawful, hateful, harassing, sexually explicit or otherwise objectionable text in playlist names or descriptions, or impersonate someone else;</li>
           <li>use AFTERIMAGE to artificially inflate plays, follows or other counts on Spotify, or to manipulate charts, rankings or royalties;</li>
           <li>use bots, scripts, scrapers or other automated means to access AFTERIMAGE, other than the scheduled refreshes the service itself provides;</li>
-          <li>try to get around plan allowances, rate limits, the private preview gate or any security measure, for example by creating several accounts or clearing cookies to reset guest allowances;</li>
+          <li>try to get around usage limits, rate limits, the private preview gate or any security measure, for example by creating several accounts or clearing cookies to reset guest allowances;</li>
           <li>probe, scan or test the vulnerability of AFTERIMAGE without our written permission (see &ldquo;Reporting security issues&rdquo; below), or interfere with or overload the service;</li>
           <li>access or try to access another user&rsquo;s data or account;</li>
           <li>copy, download in bulk, sell, resell, rent or redistribute Spotify content (track, artist and album information or artwork) obtained through AFTERIMAGE, or use it to build a database or a competing service;</li>

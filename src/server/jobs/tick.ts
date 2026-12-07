@@ -46,17 +46,14 @@ export async function scheduleDue(now = new Date(), limit = 100): Promise<number
     for (const a of due) {
       const slot = a.nextRunAt!;
       const payload: RefreshPayload = { playlistId: a.playlistId, userId: a.userId, trigger: "schedule", scheduledFor: slot.toISOString() };
-      await enqueueRefreshTx(payload, `refresh:${a.id}:${slot.toISOString()}`);
+      // Queued in the same transaction: the job and the advanced schedule commit together.
+      await enqueue("refresh", payload as unknown as Record<string, unknown>, { idempotencyKey: `refresh:${a.id}:${slot.toISOString()}`, maxAttempts: 5 }, tx);
       // A missed slot (scheduler downtime) runs once, then the schedule continues from now.
       const next = nextRun({ frequency: a.frequency, daysOfWeek: a.daysOfWeek, timeOfDay: a.timeOfDay, timezone: a.timezone }, slot > now ? slot : now);
       await tx.update(schema.automations).set({ nextRunAt: next, updatedAt: new Date() }).where(eq(schema.automations.id, a.id));
     }
     return due.length;
   });
-}
-
-async function enqueueRefreshTx(payload: RefreshPayload, key: string) {
-  await enqueue("refresh", payload as unknown as Record<string, unknown>, { idempotencyKey: key, maxAttempts: 5 });
 }
 
 export async function enqueueManualRefresh(playlistId: string, userId: string): Promise<{ id: string; created: boolean }> {

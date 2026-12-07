@@ -98,7 +98,7 @@ export function HistoryPanel({ playlistId, currentVersion, versions, runs, tz }:
             </li>
           ))}
         </ol>
-        <p className="mt-2 text-xs text-fg-subtle">Older versions are removed when your plan&apos;s limit is reached. Restoring writes to AFTERIMAGE; sync to update Spotify.</p>
+        <p className="mt-2 text-xs text-fg-subtle">Older versions are removed when the limit on kept versions is reached. Restoring writes to AFTERIMAGE; sync to update Spotify.</p>
       </section>
 
       <section aria-labelledby="runs-title" className="min-w-0">

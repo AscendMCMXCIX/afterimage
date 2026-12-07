@@ -1,36 +1,17 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { COHORT_LABEL, DEFAULT_ASSUMPTIONS, assumptionNotes, breakEven, cohortCosts, estimateMonthly, formatAud, formatHours, formatUsd, type CostInputs } from "@/lib/costs";
+import { useMemo } from "react";
+import { COHORT_LABEL, assumptionNotes, cohortCosts, estimateMonthly, formatHours, formatUsd, type CostInputs } from "@/lib/costs";
 import { formatBytes, formatCount } from "@/lib/format";
-import { Input, Label } from "@/components/ui/field";
 import { Badge, Notice } from "@/components/ui/misc";
 import { DataTable } from "./data-table";
-import { KeyValues, Panel } from "./ui";
+import { Panel } from "./ui";
 
-/** Operating-cost estimate from the last 30 days of usage. Recomputed in the browser as inputs change. */
+/** Operating-cost estimate from the last 30 days of usage. AFTERIMAGE is free for everyone: this is what running it costs. */
 export function CostEstimator({ inputs }: { inputs: CostInputs }) {
-  const id = useId();
-  const [price, setPrice] = useState("5");
-  const [intl, setIntl] = useState("25");
-  const [rate, setRate] = useState(String(DEFAULT_ASSUMPTIONS.usdPerAud));
-
-  const assumptions = useMemo(() => {
-    const share = Number(intl);
-    const r = Number(rate);
-    return {
-      ...DEFAULT_ASSUMPTIONS,
-      internationalShare: Number.isFinite(share) ? Math.min(100, Math.max(0, share)) / 100 : DEFAULT_ASSUMPTIONS.internationalShare,
-      usdPerAud: Number.isFinite(r) && r > 0 && r < 5 ? r : DEFAULT_ASSUMPTIONS.usdPerAud,
-    };
-  }, [intl, rate]);
-  const priceAud = Number(price);
-  const priceValid = Number.isFinite(priceAud) && priceAud > 0 && priceAud <= 1000;
-
-  const est = useMemo(() => estimateMonthly(inputs, assumptions), [inputs, assumptions]);
-  const cohorts = useMemo(() => cohortCosts(inputs, assumptions), [inputs, assumptions]);
-  const be = useMemo(() => (priceValid ? breakEven(inputs, priceAud, assumptions) : null), [inputs, priceAud, priceValid, assumptions]);
-  const notes = useMemo(() => assumptionNotes(assumptions), [assumptions]);
+  const est = useMemo(() => estimateMonthly(inputs), [inputs]);
+  const cohorts = useMemo(() => cohortCosts(inputs), [inputs]);
+  const notes = assumptionNotes();
 
   const cpuPct = est.free.cpuHoursLimit > 0 ? Math.min(100, (est.cpuHours / est.free.cpuHoursLimit) * 100) : 0;
   const dbPct = est.free.dbBytesLimit > 0 ? Math.min(100, (inputs.dbSizeBytes / est.free.dbBytesLimit) * 100) : 0;
@@ -50,10 +31,9 @@ export function CostEstimator({ inputs }: { inputs: CostInputs }) {
             <Meter label="Active CPU (estimated)" value={`${formatHours(est.cpuHours)} of ${formatHours(est.free.cpuHoursLimit)}`} pct={cpuPct} over={est.free.overCpu} />
             <Meter label="Database size" value={`${formatBytes(inputs.dbSizeBytes)} of ${formatBytes(est.free.dbBytesLimit)}`} pct={dbPct} over={est.free.overDb} />
           </div>
-          <p className="mt-4 text-xs text-fg-subtle">Hobby is for non-commercial use: charging subscribers needs the paid stack.</p>
         </Panel>
 
-        <Panel title="Paid launch stack" description="Projected from the last 30 days of usage">
+        <Panel title="If usage outgrows the free tiers" description="Paid hosting, projected from the last 30 days of usage">
           <p className="tabular text-2xl font-semibold text-fg">
             {formatUsd(est.launch.totalUsd)} <span className="text-sm font-normal text-fg-subtle">a month (estimate)</span>
           </p>
@@ -71,7 +51,7 @@ export function CostEstimator({ inputs }: { inputs: CostInputs }) {
         </Panel>
       </div>
 
-      <Panel title="Cost per person by cohort" description="Paid stack, per month: compute at the on-demand rate plus an equal share of the fixed cost" flush>
+      <Panel title="Cost per person by cohort" description="Paid hosting, per month: compute at the on-demand rate plus an equal share of the fixed cost" flush>
         <DataTable
           caption="Estimated monthly cost per person by cohort"
           columns={[
@@ -92,50 +72,6 @@ export function CostEstimator({ inputs }: { inputs: CostInputs }) {
             },
           }))}
         />
-      </Panel>
-
-      <Panel title="Break-even" description="Paying subscribers needed to cover the paid stack">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <Label htmlFor={`${id}-price`} hint="A$ a month">
-              Price
-            </Label>
-            <Input id={`${id}-price`} type="number" inputMode="decimal" min={0.5} max={1000} step={0.5} value={price} onChange={(e) => setPrice(e.target.value)} className="tabular" />
-          </div>
-          <div>
-            <Label htmlFor={`${id}-intl`} hint="%">
-              International cards
-            </Label>
-            <Input id={`${id}-intl`} type="number" inputMode="numeric" min={0} max={100} step={5} value={intl} onChange={(e) => setIntl(e.target.value)} className="tabular" />
-          </div>
-          <div>
-            <Label htmlFor={`${id}-rate`} hint="US$ per A$1">
-              Exchange rate
-            </Label>
-            <Input id={`${id}-rate`} type="number" inputMode="decimal" min={0.3} max={1.5} step={0.01} value={rate} onChange={(e) => setRate(e.target.value)} className="tabular" />
-          </div>
-        </div>
-        <div className="mt-5">
-          {be ? (
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-              <div className="panel-inset p-4">
-                <p className="label-text">Subscribers needed</p>
-                <p className="tabular mt-1.5 text-3xl font-semibold text-fg">{be.subscribers === null ? "Never" : formatCount(be.subscribers)}</p>
-                <p className="mt-1 text-xs text-fg-subtle">{be.subscribers === null ? "At this price the fees and compute cost more than a subscription brings in." : `at ${formatAud(be.priceAud)} a month`}</p>
-              </div>
-              <KeyValues
-                items={[
-                  { label: "Stripe fee per charge", value: <span className="tabular">{formatAud(be.feeAud)}</span> },
-                  { label: "Net per subscriber", value: <span className="tabular">{`${formatAud(be.netAud)} ≈ ${formatUsd(be.netUsd)}`}</span> },
-                  { label: "Compute per subscriber", value: <span className="tabular">{formatUsd(be.marginalUsd, 3)}</span> },
-                  { label: "Monthly cost to cover", value: <span className="tabular">{formatUsd(be.monthlyCostUsd)}</span> },
-                ]}
-              />
-            </div>
-          ) : (
-            <Notice tone="warn">Enter a monthly price above A$0.</Notice>
-          )}
-        </div>
       </Panel>
 
       <Panel title="Assumptions">

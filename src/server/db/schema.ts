@@ -159,7 +159,7 @@ export const automations = pgTable(
     lastRunAt: ts("last_run_at"),
     lastStatus: text("last_status"),
     consecutiveFailures: integer("consecutive_failures").notNull().default(0),
-    /** When the automation was last turned on or resumed; orders automations when a plan's limit drops. */
+    /** When the automation was last turned on or resumed; orders automations when the usage limit drops. */
     enabledAt: ts("enabled_at").notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -241,24 +241,6 @@ export const jobs = pgTable(
     finishedAt: ts("finished_at"),
   },
   (t) => [index("jobs_ready").on(t.status, t.runAt), index("jobs_created").on(t.createdAt)],
-);
-
-export const entitlementGrants = pgTable(
-  "entitlement_grants",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-    plan: text("plan", { enum: ["pro"] }).notNull().default("pro"),
-    source: text("source", { enum: ["complimentary", "billing"] }).notNull(),
-    startsAt: ts("starts_at").notNull().defaultNow(),
-    endsAt: ts("ends_at"),
-    revokedAt: ts("revoked_at"),
-    grantedBy: uuid("granted_by").references(() => users.id, { onDelete: "set null" }),
-    revokedBy: uuid("revoked_by").references(() => users.id, { onDelete: "set null" }),
-    note: text("note"),
-    createdAt: createdAt(),
-  },
-  (t) => [index("entitlement_grants_user").on(t.userId)],
 );
 
 export const usageEvents = pgTable(

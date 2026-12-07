@@ -5,13 +5,21 @@ import { runRefresh } from "@/server/jobs/refresh";
 import { enqueue } from "@/server/jobs/queue";
 import { refreshNowAction, saveAutomationAction, setAutomationPausedAction } from "@/server/actions/automation";
 import type { PlaylistRow } from "@/server/playlists";
+import { resetUsageLimitOverrides, setUsageLimitOverrides } from "@/server/settings";
+import { DEFAULT_LIMITS, type UsageLimits } from "@/lib/limits";
 import { as, exportedPlaylist, reload, seedDemoUser, setFlags, type DemoAccount } from "./helpers";
 
 /*
-  Plan limits on automation hold after the plan changes, not only when the schedule is saved
-  (security review, finding 3): a lapsed Pro grant pauses daily schedules, resuming must fit the
-  plan, and "refresh now" is capped per user and only works on the caller's own job.
+  Usage limits on automation hold after the owner lowers them, not only when the schedule is saved
+  (security review, finding 3): a daily schedule pauses once refreshes are limited to weekly,
+  resuming must fit the limits, and "refresh now" is capped per user and only works on the
+  caller's own job. Every member has the same limits; there are no paid tiers.
 */
+
+/** Sets the member limits as the owner would in Settings → Usage limits. */
+async function memberLimits(change: Partial<UsageLimits>) {
+  await setUsageLimitOverrides({ guest: DEFAULT_LIMITS.guest, member: { ...DEFAULT_LIMITS.member, ...change } }, null);
+}
 
 async function automation(playlistId: string) {
   const [a] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlistId));
@@ -20,46 +28,52 @@ async function automation(playlistId: string) {
 
 const daily = { enabled: true, frequency: "daily" as const, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timeOfDay: "07:00", timezone: "UTC", rotationPercent: 15, onExternalChange: "adopt" as const };
 
-describe("automation and the current plan", () => {
+describe("automation and the current usage limits", () => {
   let account: DemoAccount;
   let playlist: PlaylistRow;
 
   beforeEach(async () => {
     await setFlags({ automation: true });
+    await resetUsageLimitOverrides(null);
     account = await seedDemoUser();
     playlist = await exportedPlaylist(account);
   });
 
-  it("free plans can't save a daily schedule", async () => {
+  it("every member can save a daily schedule with the default limits", async () => {
     const res = await as(account.jar, () => saveAutomationAction({ playlistId: playlist.id, settings: daily }));
-    expect(res).toMatchObject({ ok: false });
+    expect(res.ok, res.ok ? "" : res.error).toBe(true);
   });
 
-  it("a daily schedule set on Pro is paused at its next run once Pro ends", async () => {
-    const [grant] = await db().insert(schema.entitlementGrants).values({ userId: account.user.id, source: "complimentary" }).returning();
+  it("a weekly-only limit refuses a daily schedule, in neutral words", async () => {
+    await memberLimits({ automationFrequency: "weekly" });
+    const res = await as(account.jar, () => saveAutomationAction({ playlistId: playlist.id, settings: daily }));
+    expect(res).toMatchObject({ ok: false });
+    expect(res.ok ? "" : res.error).not.toMatch(/upgrade|pro\b|premium|plan/i);
+  });
+
+  it("a daily schedule is paused at its next run once refreshes are limited to weekly", async () => {
     const saved = await as(account.jar, () => saveAutomationAction({ playlistId: playlist.id, settings: daily }));
     expect(saved.ok).toBe(true);
 
-    await db().update(schema.entitlementGrants).set({ revokedAt: new Date() }).where(eq(schema.entitlementGrants.id, grant!.id));
+    await memberLimits({ automationFrequency: "weekly" });
     const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "schedule" });
-    expect(out).toEqual({ status: "skipped", message: "Plan" });
+    expect(out).toEqual({ status: "skipped", message: "Limit" });
     const a = await automation(playlist.id);
     expect(a.paused).toBe(true);
-    expect(a.lastStatus).toMatch(/Daily refreshes are part of Afterimage Pro/);
+    expect(a.lastStatus).toMatch(/limited to one day a week/);
     expect((await reload(playlist.id)).currentVersion).toBe(1);
 
-    // Resuming is refused until the schedule fits the plan.
+    // Resuming is refused until the schedule fits the limits.
     const resume = await as(account.jar, () => setAutomationPausedAction({ playlistId: playlist.id, paused: false }));
     expect(resume).toMatchObject({ ok: false });
     expect((await automation(playlist.id)).paused).toBe(true);
   });
 
-  it("automations beyond the plan's count pause; the most recently turned on keep running", async () => {
-    await db().insert(schema.entitlementGrants).values({ userId: account.user.id, source: "complimentary" });
+  it("automations beyond the allowed count pause; the most recently turned on keep running", async () => {
     const playlists = [playlist, await exportedPlaylist(account), await exportedPlaylist(account)];
     const weekly = { ...daily, frequency: "weekly" as const, daysOfWeek: [1] };
     for (const p of playlists) expect((await as(account.jar, () => saveAutomationAction({ playlistId: p.id, settings: weekly }))).ok).toBe(true);
-    await db().delete(schema.entitlementGrants).where(eq(schema.entitlementGrants.userId, account.user.id)); // back to Free: 2 automated playlists
+    await memberLimits({ managedPlaylists: 2 });
 
     const outcomes = [];
     for (const p of playlists) outcomes.push((await runRefresh({ playlistId: p.id, userId: account.user.id, trigger: "schedule" })).status);
@@ -68,7 +82,6 @@ describe("automation and the current plan", () => {
   });
 
   it("editing a running automation keeps its place; resuming one moves it to the front", async () => {
-    await db().insert(schema.entitlementGrants).values({ userId: account.user.id, source: "complimentary" });
     const playlists = [playlist, await exportedPlaylist(account), await exportedPlaylist(account)];
     const weekly = { ...daily, frequency: "weekly" as const, daysOfWeek: [1] };
     for (const p of playlists) expect((await as(account.jar, () => saveAutomationAction({ playlistId: p.id, settings: weekly }))).ok).toBe(true);
@@ -80,13 +93,13 @@ describe("automation and the current plan", () => {
     expect((await as(account.jar, () => setAutomationPausedAction({ playlistId: playlists[0]!.id, paused: true }))).ok).toBe(true);
     expect((await as(account.jar, () => setAutomationPausedAction({ playlistId: playlists[0]!.id, paused: false }))).ok).toBe(true);
     expect((await automation(playlists[0]!.id)).enabledAt.getTime()).toBeGreaterThan(before.getTime());
-    await db().delete(schema.entitlementGrants).where(eq(schema.entitlementGrants.userId, account.user.id));
+    await memberLimits({ managedPlaylists: 2 });
     const outcomes = [];
     for (const p of playlists) outcomes.push((await runRefresh({ playlistId: p.id, userId: account.user.id, trigger: "schedule" })).status);
     expect(outcomes).toEqual(["succeeded", "skipped", "succeeded"]);
   });
 
-  it("a removed owner's scheduled refresh runs on the plan they now have", async () => {
+  it("a removed owner's scheduled refresh runs on the member limits", async () => {
     const { resetEnvCache } = await import("@/server/env");
     const { signInWithProfile } = await import("@/server/auth/signin");
     const { newJar } = await import("./next-mocks");
@@ -101,8 +114,9 @@ describe("automation and the current plan", () => {
       await db().insert(schema.automations).values({ playlistId: playlist.id, userId: ownerId, enabled: true, paused: false, frequency: "daily", daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timeOfDay: "07:00", timezone: "UTC", rotationPercent: 15, onExternalChange: "adopt", nextRunAt: new Date() });
       process.env.OWNER_SPOTIFY_USER_IDS = "someone-else";
       resetEnvCache();
+      await memberLimits({ automationFrequency: "weekly" });
       const out = await runRefresh({ playlistId: playlist.id, userId: ownerId, trigger: "schedule" });
-      expect(out).toEqual({ status: "skipped", message: "Plan" });
+      expect(out).toEqual({ status: "skipped", message: "Limit" });
       expect((await db().select().from(schema.users).where(eq(schema.users.id, ownerId)))[0]!.role).toBe("user");
     } finally {
       delete process.env.OWNER_SPOTIFY_USER_IDS;
@@ -130,12 +144,13 @@ describe("automation and the current plan", () => {
   });
 });
 
-describe("plan limits under concurrency", () => {
+describe("usage limits under concurrency", () => {
   it("parallel saves at the limit create exactly one playlist", async () => {
     const { saveDraftAction } = await import("@/server/actions/playlists");
     const { makeDraft, savePlaylist } = await import("./helpers");
     const account = await seedDemoUser();
-    for (let i = 0; i < 14; i++) await savePlaylist(account.user.id); // Free keeps 15
+    await memberLimits({ savedPlaylists: 15 });
+    for (let i = 0; i < 14; i++) await savePlaylist(account.user.id);
     const d = await makeDraft();
     const input = { name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request };
     const results = await as(account.jar, () => Promise.all(Array.from({ length: 8 }, () => saveDraftAction(input))));
@@ -146,10 +161,11 @@ describe("plan limits under concurrency", () => {
 
   it("parallel automation saves at the limit turn on exactly one", async () => {
     const account = await seedDemoUser();
+    await memberLimits({ managedPlaylists: 2 });
     const playlists: PlaylistRow[] = [];
     for (let i = 0; i < 4; i++) playlists.push(await exportedPlaylist(account));
     const weekly = { ...daily, frequency: "weekly" as const, daysOfWeek: [1] };
-    expect((await as(account.jar, () => saveAutomationAction({ playlistId: playlists[0]!.id, settings: weekly }))).ok).toBe(true); // Free automates 2
+    expect((await as(account.jar, () => saveAutomationAction({ playlistId: playlists[0]!.id, settings: weekly }))).ok).toBe(true);
     const results = await as(account.jar, () => Promise.all(playlists.slice(1).map((p) => saveAutomationAction({ playlistId: p.id, settings: weekly }))));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     const active = await db().select().from(schema.automations).where(eq(schema.automations.userId, account.user.id));

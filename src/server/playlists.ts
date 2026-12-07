@@ -5,7 +5,7 @@ import { trackKey } from "@/engine/track-text";
 import { diffPlaylists, type RotationMemory } from "@/engine/operations";
 import type { UserLibrary } from "@/providers/types";
 import { db, lockFor, schema, type Tx } from "./db";
-import { LimitError } from "./entitlements";
+import { savedPlaylistLimitError } from "./allowances";
 
 /*
   Playlist storage. Every read and write is scoped by user id: a playlist id from the browser is
@@ -69,15 +69,15 @@ export async function listPlaylists(userId: string) {
 }
 
 /**
- * Creates a playlist within the plan's limit on saved playlists. The count and the insert run in
+ * Creates a playlist within the limit on saved playlists. The count and the insert run in
  * one transaction under a per-user lock, so concurrent saves can't exceed the limit together.
  */
-export async function createPlaylistWithinLimit(input: Parameters<typeof createPlaylist>[1], limit: number | null, upgradable: boolean): Promise<PlaylistRow> {
+export async function createPlaylistWithinLimit(input: Parameters<typeof createPlaylist>[1], limit: number | null): Promise<PlaylistRow> {
   return db().transaction(async (tx) => {
     await lockFor(tx, `playlists:${input.userId}`);
     if (limit !== null) {
       const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.playlists).where(eq(schema.playlists.userId, input.userId));
-      if ((row?.n ?? 0) >= limit) throw new LimitError(`Your plan keeps up to ${limit} playlists. Delete one or upgrade to keep more.`, upgradable);
+      if ((row?.n ?? 0) >= limit) throw savedPlaylistLimitError(limit);
     }
     return createPlaylist(tx, input);
   });

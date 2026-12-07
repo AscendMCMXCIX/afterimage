@@ -20,17 +20,13 @@ Database size: a saved playlist with 15 versions of 20 tracks is roughly 100–2
 
 | Item | Approximate cost | Why |
 |---|---|---|
-| Vercel Pro | US$20 per member per month | Commercial use, more CPU, more frequent cron if wanted |
+| Vercel Pro | US$20 per member per month | Hosting beyond Hobby's personal, non-commercial terms; more CPU, more frequent cron if wanted |
 | Supabase Pro | US$25 per month | No pausing, daily backups, 8 GB database, more egress |
 | Domain | US$10–20 per year | A custom address (optional) |
 | Transactional email (if added) | US$0 on a free tier at low volume | Only if account email is introduced |
 | **Total** | **about US$45–50 per month** plus the domain | |
 
-Payment processing (when Pro is sold, after approval): Stripe in Australia charges a percentage plus a fixed fee per card payment (higher for international cards), plus GST obligations once registered. Exact rates on stripe.com/au/pricing.
-
-## Pricing Pro
-
-Not set. A price should cover the launch stack, payment fees and tax with a margin, once real usage per user is measured (Owner → Usage shows actions and Spotify calls per day, and an estimate of the database and function load). Spotify's permission for commercial use comes first (docs/COMPLIANCE.md).
+These are operating costs only. AFTERIMAGE is free with no paid tiers and no billing (owner's decision, 7 December 2026), so there are no payment fees, prices or revenue to plan for. Owner → Usage estimates the database and function load for guests, members and the owner from measured actions and Spotify calls per day, to show when the free tiers stop being enough.
 
 ## What would add cost
 

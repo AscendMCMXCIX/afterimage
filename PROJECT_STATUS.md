@@ -4,6 +4,8 @@ _Last updated: 7 December 2026._
 
 **Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Deployed privately at https://afterimage-phi.vercel.app (Vercel Hobby, Tokyo) with a Supabase Free database (Tokyo): migrations applied, RLS on every table, no Data API access, scheduler running. Spotify sign-in waits for the owner's three Spotify settings in Vercel (docs/OWNER_ACTIONS.md, items 2–4). The GitHub repository is public by the owner's decision (owner action 1).
 
+**7 December 2026, premium tier abandoned:** the owner abandoned the planned "Afterimage Pro" tier. AFTERIMAGE is a single free platform: every member has the same features, with guest and member usage limits that protect the service (docs/LIMITS.md). There is no billing and none is planned. Migration `0005_remove_premium_tier` drops the `entitlement_grants` table (it held no rows) and turns any stored plan limits into usage limits.
+
 Status words used here:
 - **Works (demo):** exercised in the browser and by automated tests against the demo provider.
 - **Written, unverified:** implemented, but not run against the real service.
@@ -23,12 +25,12 @@ Status words used here:
 | Import with three modes, diff preview, save as new | Works (demo); written, unverified on Spotify | |
 | Automated refresh: daily or weekly, days, time, timezone, rotation, refresh now, pause, history, restore | Works (demo) | Needs an external scheduler in production (docs/DEPLOYMENT.md). |
 | Durable jobs: idempotency, leasing, retries with backoff, one refresh per playlist, rate-limit handling | Works (demo) | Spotify 429s and token refresh are unverified. |
-| Plans and limits, editable without code; complimentary Pro with history | Works (demo) | No billing, by design. |
-| Owner dashboard: overview, users, Pro, jobs, errors, security, usage and costs, settings, invites | Works (demo) | Phone layout checked. |
+| Usage limits for guests and members, editable without code | Works (demo) | Protect the platform; no paid tiers or billing (docs/LIMITS.md). |
+| Owner dashboard: overview, users, jobs, errors, security, usage and costs, settings, invites | Works (demo) | Phone layout checked. |
 | Account: preferences, data export, disconnect, sign out everywhere, delete | Works (demo) | |
-| Legal drafts (Terms, Privacy, Cookies, Acceptable Use, Subscription, Attribution, Data) | Drafts | Not reviewed by a lawyer; placeholders are marked. |
-| Retention and housekeeping, inactive-account deletion (12 months unused, then 30 days' notice) | Works (demo) | Never owners, active Pro or accounts whose automation ran in the last 30 days; at most 25 per run; owner switch; audited. |
-| Owner notices: dead jobs, paused automations, error spikes, inactive deletions, a quiet scheduler | Works (demo) | Shown in the owner dashboard with a badge in the navigation. No email or push (no paid or extra service). |
+| Legal drafts (Terms, Privacy, Cookies, Acceptable Use, Attribution, Data) | Drafts | Not reviewed by a lawyer; placeholders are marked. |
+| Retention and housekeeping, inactive-account deletion (12 months unused, then 30 days' notice) | Works (demo) | Never owners or accounts whose automation ran in the last 30 days; at most 25 per run; owner switch; audited. |
+| Owner notices: dead jobs, paused automations, error spikes, inactive deletions, a quiet scheduler | Works (demo) | Shown in the owner dashboard with a badge in the navigation. No email or push (that would need another service). |
 | Age eligibility (16+) | Works (demo) | Confirmed at sign-in; older accounts confirm once at `/confirm-age`. Owner can delete an account reported as under 16. |
 | Atomic daily allowances; one copy per imported playlist | Works (demo) | Reserved under a per-user lock and given back on failure; a unique index keeps parallel imports to one copy. |
 | Reconnect reminder before Spotify's 6-month authorisation runs out | Works (demo) | Three weeks ahead. |
@@ -58,20 +60,20 @@ Status words used here:
 - Independent review of this round's diff: no critical or high findings. Fixed with regression tests:
   1. (Medium) The guest-capable create actions served an account that hadn't confirmed its age as a member. They now refuse it.
   2. (Low) The final delete of an inactive account re-checks every safeguard, not only the role and recent use.
-  3. (Low) At the plan limit, a parallel import of the same playlist could get a limit error instead of the copy the other request made.
+  3. (Low) At the saved-playlist limit, a parallel import of the same playlist could get a limit error instead of the copy the other request made.
   Not changed: the `authorized_at` backfill uses the connection's creation date. No deployed data exists yet, so nothing is affected.
 
 ### Earlier results (first build, 7 December 2026)
 
 - `pnpm verify`: typecheck and lint clean, 246 unit tests passed, secret scan clean.
-- `pnpm test:db`: 142 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and plan limits.
+- `pnpm test:db`: 142 database and server tests passed (13 files), including concurrency tests for the queue, the scheduler, invites, rate limits and usage limits.
 - `pnpm test:e2e`: 145 passed, 0 failed, 2 skipped (the maintenance-mode test runs on desktop only), on phone (iPhone 13 viewport), tablet and desktop, with axe on every page. After the engine change below, the create, guest, playlist and settings specs were run again: 69 passed.
 - The browser suite found and fixed: broad genre-only requests ("alternative", "rock") falling short of the requested length (the engine now widens to sub-genres and neighbours until there are enough distinct artists); the standard "how it was made" notes being shared between drafts and repeated; a Menu clipped at the bottom of the screen; lock and pin controls crowding rows on phones; a guest save bar that wrapped to five lines on phones; and the explicit-tracks switch stretching across the panel on desktop.
 - Database test work found and fixed two defects: an open redirect through dot segments in `safeNext`, and the one-running-refresh guard never firing (it matched a wrapped error message).
 - Independent security review: no critical or high findings. Nine medium and low findings, all fixed with regression tests:
   1. The owner role is re-checked against `OWNER_SPOTIFY_USER_IDS` on every request; removing an id demotes the account at once. An owner identity is never linked into another account.
   2. Guests are rate-limited per hashed IP as well as per cookie, with daily caps.
-  3. Automations are re-checked against the current plan before each run and on resume. "Refresh now" is capped and works only on the caller's own job.
+  3. Automations are re-checked against the current limits before each run and on resume. "Refresh now" is capped and works only on the caller's own job.
   4. Key rotation finishes: hourly re-encryption of tokens written with the previous key. Unreadable tokens ask for a reconnect.
   5. Database error text (query parameters) no longer reaches logs or stored errors.
   6. Security events from unauthenticated requests and rate-limit refusals are throttled.
@@ -90,13 +92,12 @@ Status words used here:
 
 ## Launch blockers (docs/COMPLIANCE.md)
 
-1. Spotify: Development Mode is limited to 5 users and is non-commercial. Extended quota is for organisations only, so selling Pro needs Spotify's permission.
+1. Spotify: Development Mode is limited to 5 users and is non-commercial. Extended quota is for organisations only, so a public launch needs Spotify's permission.
 2. Legal: a lawyer's review of the drafts, a legal entity and contact details, EU and UK representatives if those users are served.
 3. Trademark: the EUIPO "AFTERIMAGE" mark (class 9) needs an attorney's assessment.
 4. Hosting: Vercel Hobby is non-commercial.
-5. Tax and payments before Pro is sold.
-6. Retention: disconnecting keeps the display name and Spotify id. Whether storing Spotify metadata in version history fits Spotify's rules needs checking.
-7. Spotify attribution has not been reviewed against Spotify's current Design Guidelines.
+5. Retention: disconnecting keeps the display name and Spotify id. Whether storing Spotify metadata in version history fits Spotify's rules needs checking.
+6. Spotify attribution has not been reviewed against Spotify's current Design Guidelines.
 
 ## Tracked, not yet done
 

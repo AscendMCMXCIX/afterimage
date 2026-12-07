@@ -15,7 +15,7 @@ import { db, schema } from "../db";
 import { requireUser } from "../auth/guards";
 import { enforceRateLimit, LIMITS } from "../rate-limit";
 import { isUniqueViolation } from "../db/errors";
-import { entitlementFor, LimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../entitlements";
+import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../allowances";
 import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
@@ -40,9 +40,9 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ id
   return run("action.saveDraft", async () => {
     const user = await member();
     const data = saveInput.parse(input);
-    const ent = await entitlementFor(user);
-    if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists. Delete one or upgrade to keep more.`, ent.plan === "free");
-    const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
+    const allowance = await allowanceFor(user);
+    if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
+    const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
     revalidatePath("/playlists");
     return { id: p.id };
   });
@@ -65,8 +65,8 @@ export async function updatePlaylistAction(input: unknown): Promise<ActionResult
     const data = updateInput.parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.id);
     if (playlist.currentVersion !== data.expectedVersion) throw new ConflictError();
-    const ent = await entitlementFor(user);
-    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: ent.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
+    const allowance = await allowanceFor(user);
+    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
     revalidatePath(`/playlists/${playlist.id}`);
     return { version };
   });
@@ -90,12 +90,12 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
     const items = await currentItems(playlist);
     if (items.length === 0) throw new z.ZodError([]);
     const provider = activeProvider();
-    if (items.some((i) => i.track.provider !== provider)) throw new LimitError("Some tracks come from a different music service and can't be saved there.", false);
+    if (items.some((i) => i.track.provider !== provider)) throw new LimitError("Some tracks come from a different music service and can't be saved there.");
     const library = await libraryFor(user.id);
     if (data.target === "linked" && playlist.providerPlaylistId) {
       const remote = await readRemote(library, playlist);
-      if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.", false);
-      if (remote.externalChange && !data.overwrite) throw new LimitError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.", false);
+      if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
+      if (remote.externalChange && !data.overwrite) throw new LimitError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
       const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
       await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
       const fresh = await library.getPlaylist(playlist.providerPlaylistId);
@@ -118,7 +118,7 @@ export async function importPlaylistAction(input: unknown): Promise<ActionResult
   return run("action.import", async () => {
     const user = await member();
     const { providerPlaylistId } = z.object({ providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
-    const ent = await entitlementFor(user);
+    const allowance = await allowanceFor(user);
     const library = await libraryFor(user.id);
     const findExisting = async () =>
       (
@@ -130,20 +130,20 @@ export async function importPlaylistAction(input: unknown): Promise<ActionResult
       )[0];
     const existing = await findExisting();
     if (existing) return { id: existing.id, existing: true };
-    const reservation = await reserveAllowance(ent, { userId: user.id }, "import");
+    const reservation = await reserveAllowance(allowance, { userId: user.id }, "import");
     let p: { id: string };
     try {
-      if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists.`, ent.plan === "free");
+      if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
       const info = await library.getPlaylist(providerPlaylistId);
       if (!info) throw new NotFoundError();
-      if (!info.editable) throw new LimitError("Only playlists you own or collaborate on can be imported (a Spotify restriction for this app).", false);
+      if (!info.editable) throw new LimitError("Only playlists you own or collaborate on can be imported (a Spotify restriction for this app).");
       const catalog = await catalogFor(user.id);
       const tracks = await catalog.enrichGenres(await library.getPlaylistTracks(providerPlaylistId));
-      if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.", false);
+      if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.");
       const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
       const identity = buildIdentity(items, null);
       const duration = items.reduce((s, i) => s + i.track.durationMs, 0);
-      p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
+      p = await createPlaylistWithinLimit({ userId: user.id, name: info.name, description: info.description, origin: "imported", targetDurationMs: duration, items, identity, provider: library.id, providerPlaylistId, providerSnapshotId: info.snapshotId, reason: "imported" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
     } catch (e) {
       await releaseAllowance(reservation).catch(() => undefined);
       // A parallel import of the same playlist won the unique link (playlists_provider_link), or took
@@ -201,8 +201,8 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       proposed = sequence(items, { seed });
       notes.push("Track selection unchanged; only the order was optimised. Pinned tracks stay where they are.");
     } else {
-      const ent = await entitlementFor(user);
-      proposed = await withAllowance(ent, { userId: user.id }, "generate", async () => {
+      const allowance = await allowanceFor(user);
+      proposed = await withAllowance(allowance, { userId: user.id }, "generate", async () => {
         const catalog = await catalogFor(user.id);
         const feedback = await userFeedback(user.id);
         if (data.mode === "smart") {
@@ -236,16 +236,16 @@ export async function applyProposalAction(input: unknown): Promise<ActionResult<
     const user = await member();
     const data = z.object({ id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional() }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.id);
-    const ent = await entitlementFor(user);
+    const allowance = await allowanceFor(user);
     const reason = data.mode === "preserve" ? "optimised" : data.mode === "smart" ? "refreshed" : "rebuilt";
     if (data.target === "new") {
-      if (!ent.unlimited && (await savedPlaylistCount(user.id)) >= ent.limits.savedPlaylists) throw new LimitError(`Your plan keeps up to ${ent.limits.savedPlaylists} playlists.`, ent.plan === "free");
-      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request: playlist.request, reason: "generated" }, ent.unlimited ? null : ent.limits.savedPlaylists, ent.plan === "free");
+      if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
+      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request: playlist.request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
       revalidatePath("/playlists");
       return { id: p.id, version: 1 };
     }
     if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
-    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: ent.limits.versionsKept });
+    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept });
     revalidatePath(`/playlists/${playlist.id}`);
     return { id: playlist.id, version };
   });
@@ -258,8 +258,8 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
     const playlist = await getOwnedPlaylist(user.id, data.id);
     const items = await getVersionItems(playlist.id, data.version);
     if (!items) throw new NotFoundError("Version");
-    const ent = await entitlementFor(user);
-    const version = await addVersion(db(), playlist, items, { reason: "restored", note: `Restored version ${data.version}.`, keep: ent.limits.versionsKept });
+    const allowance = await allowanceFor(user);
+    const version = await addVersion(db(), playlist, items, { reason: "restored", note: `Restored version ${data.version}.`, keep: allowance.limits.versionsKept });
     revalidatePath(`/playlists/${playlist.id}`);
     return { version };
   });

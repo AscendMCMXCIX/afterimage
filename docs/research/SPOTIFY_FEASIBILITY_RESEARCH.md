@@ -1,6 +1,6 @@
 # Spotify Web API feasibility research for AFTERIMAGE
 
-Researched 2026-12-07. Scope: playlist creation, playlist management and scheduled automatic playlist refreshes, with a later freemium model and a paid "Pro" tier.
+Researched 2026-12-07. Scope: playlist creation, playlist management and scheduled automatic playlist refreshes. (The original brief also covered a later paid tier; the owner abandoned paid tiers on 7 Dec 2026, and AFTERIMAGE is free.)
 
 **Method and limits.** This session could not fetch `developer.spotify.com`, `techcrunch.com` or other sites directly: WebFetch failed DNS resolution because they are outside the session's allowed network domains. Every claim below therefore comes from web-search excerpts of the cited pages. Official Spotify pages are cited first, with third-party sources marked as such. One GitHub issue page could be fetched. Before relying on exact wording, especially the legal text of the Developer Terms and Policy, read the live pages once `developer.spotify.com` is allowed in the session's network settings. Anything that could not be confirmed is marked **unconfirmed**.
 
@@ -139,7 +139,7 @@ The Developer Terms in force are **Version 10, effective 15 May 2025**. [S27]
 - Commercial use of SDAs is generally not permitted. **Non-Streaming SDAs** (no playback) may only: [S28], [T10]
   - sell advertising, sponsorships or promotions on the SDA;
   - sell the SDA or access to it, including e-commerce started inside it.
-- A paid "Pro" subscription for a non-streaming app appears to fall under "selling access to the SDA". No official confirmation of a subscription model was found, and community views conflict (**unconfirmed**; get Spotify's view in writing).
+- The owner abandoned paid tiers on 7 Dec 2026; AFTERIMAGE sells nothing, so these exceptions are not relied on.
 - Streaming SDAs, and the Web Playback SDK, require Spotify's **prior written approval** for commercial use. [S28], [S30]
 - The Terms forbid **selling Spotify Content or data obtained from Spotify**. They also forbid passing Spotify-derived data, even aggregated or anonymised, to ad networks, data brokers or monetisation tools, even with the user's consent. [S27]
 - The Policy prohibits creating **derived listenership metrics or user profiles for ad or marketing targeting**. [S28]
@@ -208,10 +208,10 @@ The Developer Terms in force are **Version 10, effective 15 May 2025**. [S27]
 | Audio features | **Prohibited** (for new apps) | Audio Features and Audio Analysis removed in 2024. |
 | Automated scheduled management | **Restricted** | Not prohibited, but limited by the shared quota, the "excessive calls" rule and **refresh tokens expiring after 6 months**. |
 | ML/AI | **Prohibited** | No training on, or ingestion of, Spotify Content. LLM use at runtime is likely covered (unconfirmed). |
-| Monetisation (Pro subscription) | **Unconfirmed** (leaning Restricted) | Non-streaming apps may sell access or ads; a subscription is not explicitly confirmed. No reselling of data, no ad targeting. Mass-market launch is blocked by Development Mode's 5 users and the 250k-MAU extended bar. |
+| Commercial use | **Restricted** | Non-streaming apps may sell access or ads only; no reselling of data, no ad targeting. Not relied on: the owner abandoned paid tiers on 7 Dec 2026. Mass-market launch is blocked by Development Mode's 5 users and the 250k-MAU extended bar. |
 | Public access (guests, unauthenticated) | **Unconfirmed** | No clause found; Client Credentials calls consume the quota; for public launch the extended-quota bar applies. |
 
-**Overall:** technically, every core AFTERIMAGE playlist feature works for **up to 5 allowlisted users** under an owner with Premium. A public freemium launch on Spotify is **not feasible through the standard route** until the product, run by a registered organisation, has 250k MAU. Plan for a non-Spotify-first launch, another music provider, or direct contact with Spotify's partnerships team.
+**Overall:** technically, every core AFTERIMAGE playlist feature works for **up to 5 allowlisted users** under an owner with Premium. A public launch on Spotify is **not feasible through the standard route** until the product, run by a registered organisation, has 250k MAU. Plan for a non-Spotify-first launch, another music provider, or direct contact with Spotify's partnerships team.
 
 ---
 

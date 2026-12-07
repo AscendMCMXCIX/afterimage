@@ -9,7 +9,7 @@ import { nextRun } from "@/lib/schedule";
 import { db, lockFor, schema } from "../db";
 import { requireUser } from "../auth/guards";
 import { enforceRateLimit, LIMITS } from "../rate-limit";
-import { entitlementFor, LimitError } from "../entitlements";
+import { allowanceFor, LimitError } from "../allowances";
 import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../automation-policy";
 import { getOwnedPlaylist } from "../playlists";
 import { enqueueManualRefresh, processJobs } from "../jobs/tick";
@@ -27,21 +27,20 @@ export async function saveAutomationAction(input: unknown): Promise<ActionResult
     const user = await member();
     const data = z.object({ playlistId: uuid, settings: automationSchema }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.playlistId);
-    if (!playlist.providerPlaylistId) throw new LimitError("Save this playlist to Spotify first: automated refreshes update the playlist there.", false);
-    const ent = await entitlementFor(user);
+    if (!playlist.providerPlaylistId) throw new LimitError("Save this playlist to Spotify first: automated refreshes update the playlist there.");
+    const allowance = await allowanceFor(user);
     const s = data.settings;
     if (s.enabled) {
-      const problem = scheduleProblem(s, ent);
-      if (problem) throw new LimitError(problem.message, problem.upgradable);
+      const problem = scheduleProblem(s, allowance);
+      if (problem) throw new LimitError(problem);
     }
     const next = s.enabled ? nextRun(s, new Date()) : null;
     const values = { playlistId: playlist.id, userId: user.id, enabled: s.enabled, paused: false, frequency: s.frequency, daysOfWeek: s.daysOfWeek, timeOfDay: s.timeOfDay, timezone: s.timezone, rotationPercent: s.rotationPercent, onExternalChange: s.onExternalChange, nextRunAt: next, updatedAt: new Date() };
-    // The count and the write under one per-user lock, so concurrent saves can't exceed the plan.
+    // The count and the write under one per-user lock, so concurrent saves can't exceed the limit.
     await db().transaction(async (tx) => {
       await lockFor(tx, `automations:${user.id}`);
-      if (s.enabled && !(await withinManagedLimit(user.id, playlist.id, ent, tx))) {
-        const p = managedLimitProblem(ent);
-        throw new LimitError(p.message, p.upgradable);
+      if (s.enabled && !(await withinManagedLimit(user.id, playlist.id, allowance, tx))) {
+        throw new LimitError(managedLimitProblem(allowance));
       }
       await tx
         .insert(schema.automations)
@@ -51,7 +50,7 @@ export async function saveAutomationAction(input: unknown): Promise<ActionResult
           set: {
           ...values,
           consecutiveFailures: 0,
-          // Turning it on (or back on after a pause) moves it to the front for plan limits; editing a running one doesn't.
+          // Turning it on (or back on after a pause) moves it to the front for the limit; editing a running one doesn't.
           enabledAt: sql`case when ${schema.automations.enabled} and not ${schema.automations.paused} then ${schema.automations.enabledAt} else now() end`,
         },
       });
@@ -68,18 +67,17 @@ export async function setAutomationPausedAction(input: unknown): Promise<ActionR
     const data = z.object({ playlistId: uuid, paused: z.boolean() }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.playlistId);
     const [a] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id)).limit(1);
-    if (!a) throw new LimitError("This playlist isn't automated yet.", false);
+    if (!a) throw new LimitError("This playlist isn't automated yet.");
     const next = data.paused ? a.nextRunAt : nextRun({ frequency: a.frequency, daysOfWeek: a.daysOfWeek, timeOfDay: a.timeOfDay, timezone: a.timezone }, new Date());
-    const ent = data.paused ? null : await entitlementFor(user);
+    const allowance = data.paused ? null : await allowanceFor(user);
     await db().transaction(async (tx) => {
-      if (ent && a.enabled) {
-        // Resuming must fit the current plan, as turning it on would, under the same per-user lock.
-        const problem = scheduleProblem(a, ent);
-        if (problem) throw new LimitError(`${problem.message} Change the schedule to resume.`, problem.upgradable);
+      if (allowance && a.enabled) {
+        // Resuming must fit the current limits, as turning it on would, under the same per-user lock.
+        const problem = scheduleProblem(a, allowance);
+        if (problem) throw new LimitError(`${problem} Change the schedule to resume.`);
         await lockFor(tx, `automations:${user.id}`);
-        if (!(await withinManagedLimit(user.id, playlist.id, ent, tx))) {
-          const p = managedLimitProblem(ent);
-          throw new LimitError(p.message, p.upgradable);
+        if (!(await withinManagedLimit(user.id, playlist.id, allowance, tx))) {
+          throw new LimitError(managedLimitProblem(allowance));
         }
       }
       await tx.update(schema.automations).set({ paused: data.paused, nextRunAt: next, consecutiveFailures: 0, lastStatus: data.paused ? "Paused" : a.lastStatus, updatedAt: new Date(), ...(data.paused || !a.paused ? {} : { enabledAt: new Date() }) }).where(eq(schema.automations.id, a.id));
@@ -95,9 +93,9 @@ export async function refreshNowAction(input: unknown): Promise<ActionResult<{ q
     const user = await member();
     const { playlistId } = z.object({ playlistId: uuid }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, playlistId);
-    if (!playlist.providerPlaylistId) throw new LimitError("Save this playlist to Spotify first: refreshes update the playlist there.", false);
-    const ent = await entitlementFor(user);
-    if (ent.limits.automationFrequency === "none" && !ent.unlimited) throw new LimitError("Refreshing isn't included in your plan.", false);
+    if (!playlist.providerPlaylistId) throw new LimitError("Save this playlist to Spotify first: refreshes update the playlist there.");
+    const allowance = await allowanceFor(user);
+    if (allowance.limits.automationFrequency === "none" && !allowance.unlimited) throw new LimitError("Refreshes are turned off on this server right now.");
     // Each refresh costs music-service calls: a per-user cap on top of the one-per-minute collapse.
     await enforceRateLimit(LIMITS.refreshNow, user.id);
     const job = await enqueueManualRefresh(playlist.id, user.id);

@@ -20,7 +20,7 @@ const RULES = [
   // A connection string with a password, unless it is the local development database.
   { id: "database-url-password", re: /\bpostgres(?:ql)?:\/\/[^\s:@/]+:(?!afterimage@|uniiverse@|password@|postgres@|\$\{|<)[^\s@/]{6,}@(?!127\.0\.0\.1|localhost)/ },
   // KEY=value assignments of known secret names with a real-looking value.
-  { id: "secret-assignment", re: /\b(?:SPOTIFY_CLIENT_SECRET|SESSION_SECRET|TOKEN_ENCRYPTION_KEY(?:_PREVIOUS)?|CRON_SECRET|SUPABASE_SERVICE_ROLE_KEY|STRIPE_SECRET_KEY)\s*[:=]\s*["']?(?![<$]|\.\.\.|your-|changeme|example)[A-Za-z0-9+/=_-]{16,}/ },
+  { id: "secret-assignment", re: /\b(?:SPOTIFY_CLIENT_SECRET|SESSION_SECRET|TOKEN_ENCRYPTION_KEY(?:_PREVIOUS)?|CRON_SECRET|SUPABASE_SERVICE_ROLE_KEY)\s*[:=]\s*["']?(?![<$]|\.\.\.|your-|changeme|example)[A-Za-z0-9+/=_-]{16,}/ },
 ];
 
 const SKIP = [/^node_modules\//, /^\.next\//, /^pnpm-lock\.yaml$/, /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|pdf|zip)$/i, /^scripts\/secret-scan\.mjs$/];

@@ -65,7 +65,7 @@ Contrast figures are measured against the surfaces they're used on; the e2e suit
 ## Components
 
 - **UI kit** (`src/components/ui/`): `Button` and `Spinner`; fields (`Label`, `Input`, `Textarea`, `Select`, `Switch`, `Range`, `Segmented`); `Badge`, `PageHeader`, `Notice`, `EmptyState`, `Stat`, `Artwork`; and overlays: `Dialog` (native `<dialog>`, a bottom sheet on phones) and `Menu` (keyboard-navigable, a bottom sheet on phones).
-- **Shell** (`src/components/shell/`): the side rail and bottom tab bar, the wordmark, the plan and unread-refresh indicators; `Standalone` for sign-in, preview and legal pages.
+- **Shell** (`src/components/shell/`): the side rail and bottom tab bar, the wordmark and the unread-refresh indicator; `Standalone` for sign-in, preview and legal pages.
 - **Editor** (`src/components/editor/`): track rows with drag handle, artwork, title, artists, duration and reason; lock and pin; a per-row menu; a duration meter; a sticky save bar.
 
 ## Copy

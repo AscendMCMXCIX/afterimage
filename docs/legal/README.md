@@ -12,7 +12,6 @@ The drafts are Next.js pages, so the published text and the source are the same 
 | Your data: access, export, correction, deletion, retention table | `/legal/data` | `src/app/legal/data/page.tsx` |
 | Cookie Policy | `/legal/cookies` | `src/app/legal/cookies/page.tsx` |
 | Acceptable Use Policy | `/legal/acceptable-use` | `src/app/legal/acceptable-use/page.tsx` |
-| Afterimage Pro subscription terms (not yet available) | `/legal/subscription` | `src/app/legal/subscription/page.tsx` |
 | Attribution and open-source licences | `/legal/attribution` | `src/app/legal/attribution/page.tsx` |
 
 Shared pieces:

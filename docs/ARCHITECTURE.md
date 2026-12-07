@@ -20,9 +20,9 @@ src/
   engine/              recommendation engine (pure TypeScript, no I/O): genres, intent, gather,
                        select, sequence, operations (refresh/rebuild/diff), pipeline
   providers/           provider interfaces + the fictional demo catalogue
-  server/              server-only: env, db, auth, crypto, audit, rate limits, entitlements,
+  server/              server-only: env, db, auth, crypto, audit, rate limits, allowances,
                        playlists storage, jobs, spotify client, admin queries, settings, actions/
-  lib/                 browser-safe shared code: types, validation, formatting, schedule, plans
+  lib/                 browser-safe shared code: types, validation, formatting, schedule, limits
   proxy.ts             preview gate, per-request CSP nonce, noindex while private
 drizzle/               SQL migrations (incl. RLS lock-down and the one-running-refresh index)
 scripts/               migrate, worker, create-invite, eval-engine, secret-scan
@@ -44,14 +44,14 @@ Client components may import only `@/server/actions/*` from the server tree (ESL
 |---|---|
 | `users`, `identities`, `provider_connections` | Account, linked provider identity, encrypted tokens |
 | `sessions` | SHA-256 hashes of opaque session tokens, expiry, last use |
-| `playlists`, `playlist_versions` | Playlist metadata and identity profile; every saved state as a JSON item list (versioned, pruned per plan) |
+| `playlists`, `playlist_versions` | Playlist metadata and identity profile; every saved state as a JSON item list (versioned, pruned to the versions limit) |
 | `automations`, `refresh_runs` | Schedules; each run's outcome. A partial unique index allows one running refresh per playlist. |
 | `track_history` | Added/removed events per playlist (rotation memory: cool-down, churn) |
 | `feedback` | Disliked tracks and artists (used by every generation and refresh) |
 | `jobs` | Durable queue: idempotency key, attempts, backoff, lease |
-| `entitlement_grants`, `usage_events` | Complimentary/billing Pro grants; counted actions for allowances |
+| `usage_events` | Counted actions for daily usage limits (docs/LIMITS.md) |
 | `audit_log`, `security_events`, `app_errors`, `api_usage` | Accountability and operations |
-| `rate_limits`, `app_settings`, `preview_invites`, `demo_remote_playlists` | Limits, owner settings (flags, plan limits), hashed invite codes, demo library |
+| `rate_limits`, `app_settings`, `preview_invites`, `demo_remote_playlists` | Limits, owner settings (flags, usage limits), hashed invite codes, demo library |
 
 Row Level Security is enabled on every table and Supabase's Data API roles have no grants (`drizzle/0001_lock_down_data_api.sql`): the database is reachable only through the app's own connection.
 

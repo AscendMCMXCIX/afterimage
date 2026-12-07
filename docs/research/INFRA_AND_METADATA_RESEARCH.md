@@ -12,7 +12,7 @@ Researched 7 Dec 2026. Scope: free-tier hosting and scheduling for a Next.js + T
 
 | Topic | Finding | Source |
 |---|---|---|
-| Commercial use | Terms §4: Hobby is "only for your personal or non-commercial use", and Vercel may terminate Hobby projects without notice. Private testing is fine. A freemium launch that charges users is not. | https://vercel.com/legal/terms |
+| Commercial use | Terms §4: Hobby is "only for your personal or non-commercial use", and Vercel may terminate Hobby projects without notice. Private testing is fine. A commercial launch is not. | https://vercel.com/legal/terms |
 | Cron Jobs (legacy) | 100 per project. At most **once per day**: hourly or `*/30` expressions fail to deploy. Hourly precision: a `0 1 * * *` job can fire any time from 1:00 to 1:59. | https://vercel.com/docs/cron-jobs/usage-and-pricing |
 | Schedules (beta, replacing Cron Jobs) | Hobby can run **at most once every 15 minutes**, with a fixed 15-minute jitter window. 100 static and 500 dynamic schedules. Vercel says these limits may change before general availability. | https://vercel.com/docs/schedules/limits , https://vercel.com/docs/schedules |
 | Function duration | With Fluid compute: 300 s default and maximum (this replaced an older 60 s cap). | https://vercel.com/changelog/higher-defaults-and-limits-for-vercel-functions-running-fluid-compute , https://vercel.com/docs/functions/limitations |
@@ -56,18 +56,17 @@ Researched 7 Dec 2026. Scope: free-tier hosting and scheduling for a Next.js + T
 | **Supabase pg_cron + pg_net** | Included in the project (see A2). | **Good** if the database is on Supabase. It also keeps the project active. | https://supabase.com/docs/guides/cron/quickstart |
 | **Vercel Schedules (beta)** | Every 15 min at most on Hobby, ±15 min jitter. | Workable for a 15-minute refresh, but it is beta. | https://vercel.com/docs/schedules/limits |
 
-### A5. Stripe
+### A5. Payments
 
-- **Test mode costs nothing to integrate.** Every account includes sandboxes (up to 5) that "simulate creating real objects without affecting actual transactions or moving real money". Checkout, Billing and test clocks for renewals and trials all work with test cards such as 4242 4242 4242 4242. That sandboxes are free is implied rather than stated outright on a pricing page. Sources: https://docs.stripe.com/sandboxes , https://docs.stripe.com/testing , https://docs.stripe.com/billing/testing
-- **Live fees in Australia:** domestic cards **1.7% + A$0.30**, international cards **3.5% + A$0.30**. Billing (subscriptions), pay as you go: **0.7% of Billing volume**. Some Stripe AU pages show **1.65% + A$0.30** for domestic cards, alongside a footnote about lower pricing from 1 Apr 2027. Whether that rate applies now is **unconfirmed**. No monthly fee was found. Sources: https://stripe.com/au/pricing , https://stripe.com/au/billing/pricing , https://support.stripe.com/questions/april-2024-pricing-update-for-businesses-on-standard-pricing-in-australia
+Removed. The owner abandoned paid tiers on 7 Dec 2026, so AFTERIMAGE needs no payment provider.
 
 ### A6. Spotify platform constraints (context the brief did not ask for, but critical)
 
 - **Development Mode** since Feb–Mar 2026: the app owner needs **Spotify Premium**, each Client ID allows **up to 5 authorized users**, and search `limit` is capped at 10. Since July 2026 a developer can have 25 Client IDs, all sharing one quota. Spotify says Dev Mode is for "personal projects for non-commercial use". Sources: https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide , https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security , https://developer.spotify.com/blog/2026-07-23-web-api-quota-updates
 - **Extended Quota Mode** (needed for any public launch): applications from **organizations only** (since 15 May 2025). Requirements: a registered legal entity, a launched service, **≥250k monthly active users**, presence in key markets, commercial viability. Sources: https://developer.spotify.com/documentation/web-api/concepts/quota-modes , https://developer.spotify.com/blog/2025-04-15-updating-the-criteria-for-web-api-extended-access
-- **Monetisation:** "making a playlist manager app and charging users $5/month to use it is allowed" for non-streaming apps. Also: no ML training on Spotify content, no databases of Spotify content beyond what is "strictly necessary", metadata and cover art must link back to Spotify, and no Spotify data may go to ad networks. Sources: https://developer.spotify.com/compliance-tips , https://developer.spotify.com/policy , https://developer.spotify.com/terms
+- **Commercial use and data rules:** "making a playlist manager app and charging users $5/month to use it is allowed" for non-streaming apps. Also: no ML training on Spotify content, no databases of Spotify content beyond what is "strictly necessary", metadata and cover art must link back to Spotify, and no Spotify data may go to ad networks. Sources: https://developer.spotify.com/compliance-tips , https://developer.spotify.com/policy , https://developer.spotify.com/terms
 
-**Implication:** a public freemium AFTERIMAGE with Spotify sign-in is capped at 5 users per Client ID until it qualifies for Extended Quota. That makes a guest mode without Spotify (Part B) strategically important, and the business plan should be built around it.
+**Implication:** a public AFTERIMAGE with Spotify sign-in is capped at 5 users per Client ID until it qualifies for Extended Quota. That makes a guest mode without Spotify (Part B) strategically important.
 
 ---
 
@@ -141,7 +140,6 @@ Researched 7 Dec 2026. Scope: free-tier hosting and scheduling for a Next.js + T
 - **Fallback scheduler: Cloudflare Workers Cron** on the free plan (5 triggers, 100k requests a day), if pg_net's secret handling or Supabase pausing becomes a problem.
 - **Avoid GitHub Actions for a 5-minute ping:** on a private repository it costs about 8,600 minutes a month; on a public one it is unreliable and turns off after 60 idle days.
 - **Back up by hand** with weekly `supabase db dump`, because Free has no backups.
-- **Stripe in a sandbox** for Checkout and Billing, with test clocks for renewals. It costs nothing.
 
 **Lowest-cost sustainable public launch:**
 
@@ -151,11 +149,10 @@ Researched 7 Dec 2026. Scope: free-tier hosting and scheduling for a Next.js + T
 | Supabase Pro: daily backups, no pausing, 8 GB, 250 GB egress | ~$25 |
 | *or* Neon Launch, with the scheduler on Cloudflare or Vercel | ~$15 typical, usage-based |
 | Cloudflare Workers Free, as a backup scheduler or health-check | $0 ($5 if the Paid plan is ever needed) |
-| Stripe | 1.7% + A$0.30 domestic, 3.5% + A$0.30 international, plus 0.7% Billing |
 | MetaBrainz commercial support, if MusicBrainz or ListenBrainz data is used commercially | $100+ (Bronze tier); strongly urged for CC0 data, and needed for genres and tags |
-| **Total** | **about US$45–50 a month, plus about US$100 if MetaBrainz Bronze applies, plus Stripe fees** |
+| **Total** | **about US$45–50 a month, plus about US$100 if MetaBrainz Bronze applies** |
 
-The total takes Vercel at $20 and Supabase at $25, before Stripe fees.
+The total takes Vercel at $20 and Supabase at $25.
 
 **Main risk: Spotify, not hosting.** Extended Quota requires an organization with ≥250k monthly active users. Until then, Spotify-connected features are limited to 5 users per Client ID, and Spotify frames Dev Mode as non-commercial. Plan the launch around a guest mode that works without Spotify, and treat Spotify sign-in as an optional export target.
 
@@ -168,13 +165,13 @@ The total takes Vercel at $20 and Supabase at $25, before Stripe fees.
 - **Cover art from the Cover Art Archive**, used as hotlinks or thumbnails with attribution. Treat the artwork as third-party copyrighted (licence unconfirmed).
 
 **Enrichment (genres, tags, similarity):**
-- Before commercial launch, use **Wikidata P136 (CC0)** and **Discogs CC0 data** (from the monthly dump, so the 60/min API limit does not apply) as the genre and style base.
+- Before public launch, use **Wikidata P136 (CC0)** and **Discogs CC0 data** (from the monthly dump, so the 60/min API limit does not apply) as the genre and style base.
 - Add **MusicBrainz genres and tags only under a MetaBrainz commercial licence or supporter agreement**: they are CC BY-NC-SA and fine for non-commercial testing.
 - Use **AcousticBrainz** dumps only for offline experiments.
 
 **Compliance caveats:**
-1. Do not use **Last.fm** (Pro is required even for non-commercial use, commercial use needs approval, and caching is capped at 50 MB) or **Deezer** (non-commercial only) in the paid product without written agreements.
+1. Do not use **Last.fm** (Pro is required even for non-commercial use, commercial use needs approval, and caching is capped at 50 MB) or **Deezer** (non-commercial only) in the product without written agreements.
 2. Keep Spotify data separate from the open-data stores. Do not build a database of Spotify content beyond what the app strictly needs, never train models on it, and link back to Spotify wherever its metadata or art is shown.
-3. Record each field's source and licence in the schema (e.g. `source`, `license` columns), so NC-licensed fields can be switched off or removed before monetisation.
+3. Record each field's source and licence in the schema (e.g. `source`, `license` columns), so NC-licensed fields can be switched off or removed before public launch.
 4. Credit MusicBrainz, ListenBrainz, Wikidata and Discogs on an "About data" page.
-5. Re-check every item marked **unconfirmed** on its official page before launch, especially: Vercel production protection on Hobby, whether pg_cron is on Supabase Free, the QStash schedule cap, the 1.65% Stripe AU rate, whether a MetaBrainz supporter tier includes NC-licensed genre data, and the Cover Art Archive image rights.
+5. Re-check every item marked **unconfirmed** on its official page before launch, especially: Vercel production protection on Hobby, whether pg_cron is on Supabase Free, the QStash schedule cap, whether a MetaBrainz supporter tier includes NC-licensed genre data, and the Cover Art Archive image rights.

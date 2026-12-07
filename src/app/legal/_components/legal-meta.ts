@@ -5,7 +5,6 @@
 */
 export const LAST_UPDATED = "7 December 2026";
 export const PRODUCT = "AFTERIMAGE";
-export const PRO = "Afterimage Pro";
 export const OWNER_NAME = "[Owner legal name]";
 export const CONTACT_EMAIL = "privacy@[your-domain]";
 export const SUPPORT_EMAIL = "support@[your-domain]";
@@ -25,6 +24,5 @@ export const LEGAL_PAGES: LegalPage[] = [
   { href: "/legal/data", label: "Your data", summary: "How to see, export, correct and delete your data, and how long each kind is kept." },
   { href: "/legal/cookies", label: "Cookies", summary: "The four strictly necessary cookies AFTERIMAGE sets, and nothing else." },
   { href: "/legal/acceptable-use", label: "Acceptable use", summary: "What you must not do with AFTERIMAGE or through it." },
-  { href: "/legal/subscription", label: "Afterimage Pro", summary: "Draft terms for the future paid tier: not yet available." },
   { href: "/legal/attribution", label: "Attribution", summary: "Spotify attribution, our independence from Spotify, and open-source licences." },
 ];

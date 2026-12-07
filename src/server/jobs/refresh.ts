@@ -8,7 +8,7 @@ import { nextRun } from "@/lib/schedule";
 import { db, schema } from "../db";
 import { catalogFor, libraryFor } from "../providers";
 import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
-import { entitlementFor, recordUsage } from "../entitlements";
+import { allowanceFor, recordUsage } from "../allowances";
 import { pgErrorCode } from "../db/errors";
 import { notifyAutomationPaused } from "../notifications";
 import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../automation-policy";
@@ -78,14 +78,14 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       await finish("skipped", "Automation is off for this playlist.");
       return { status: "skipped", message: "Automation off" };
     }
-    const ent = await entitlementFor(user);
+    const allowance = await allowanceFor(user);
     if (payload.trigger === "schedule" && automation) {
-      // The plan may have changed since the schedule was set (a Pro grant ended, limits lowered).
-      const problem = scheduleProblem(automation, ent) ?? ((await withinManagedLimit(user.id, playlist.id, ent)) ? null : managedLimitProblem(ent));
+      // The limits may have changed since the schedule was set (the owner lowered them).
+      const problem = scheduleProblem(automation, allowance) ?? ((await withinManagedLimit(user.id, playlist.id, allowance)) ? null : managedLimitProblem(allowance));
       if (problem) {
-        await db().update(schema.automations).set({ paused: true, lastStatus: `Paused: ${problem.message}`.slice(0, 200), updatedAt: new Date() }).where(eq(schema.automations.id, automation.id));
-        await finish("skipped", `${problem.message} Automation was paused; change the schedule or plan to resume.`);
-        return { status: "skipped", message: "Plan" };
+        await db().update(schema.automations).set({ paused: true, lastStatus: `Paused: ${problem}`.slice(0, 200), updatedAt: new Date() }).where(eq(schema.automations.id, automation.id));
+        await finish("skipped", `${problem} Automation was paused; change the schedule to resume.`);
+        return { status: "skipped", message: "Limit" };
       }
     }
 
@@ -124,7 +124,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       const catalog = await catalogFor(user.id);
       const enriched = await catalog.enrichGenres(adopted.map((i) => i.track));
       items = adopted.map((i, k) => ({ ...i, track: enriched[k] ?? i.track }));
-      const v = await addVersion(db(), base, items, { reason: "external", author: "automation", note: "Edits made outside AFTERIMAGE were kept as the new starting point.", keep: ent.limits.versionsKept, patch: { providerSnapshotId: remote.snapshotId } });
+      const v = await addVersion(db(), base, items, { reason: "external", author: "automation", note: "Edits made outside AFTERIMAGE were kept as the new starting point.", keep: allowance.limits.versionsKept, patch: { providerSnapshotId: remote.snapshotId } });
       base = { ...base, currentVersion: v, providerSnapshotId: remote.snapshotId };
     }
 
@@ -143,7 +143,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     }
 
     // 5. Save, then write.
-    const version = await addVersion(db(), base, out.items, { reason: "refreshed", author: "automation", note: out.notes.join(" "), keep: ent.limits.versionsKept, patch: identity === base.identity ? {} : { identity } });
+    const version = await addVersion(db(), base, out.items, { reason: "refreshed", author: "automation", note: out.notes.join(" "), keep: allowance.limits.versionsKept, patch: identity === base.identity ? {} : { identity } });
     await db().update(schema.refreshRuns).set({ fromVersion: base.currentVersion, toVersion: version, added: diff.added.length, removed: diff.removed.length, externalChangeDetected }).where(eq(schema.refreshRuns.id, runId));
     if (base.providerPlaylistId) {
       // Last check right before writing: if the playlist changed again in the meantime, don't overwrite it.

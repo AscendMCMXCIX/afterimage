@@ -36,13 +36,14 @@ The real integration is written but unverified. With the app configured, check (
 ## Legal and business (before any public launch)
 
 - [ ] **16. Trademark search.** An EUIPO mark "AFTERIMAGE" (018562970, class 9, held by Aurogon) exists; class 9 covers software. Have a trademark attorney check Australia (IP Australia), the US (USPTO), the EU and the UK before investing in the name.
-- [ ] **17. Legal review** of the drafts in `src/app/legal/` (Terms, Privacy, Cookies, Acceptable Use, Subscription, Attribution, Data). They are drafts, not reviewed by a lawyer; placeholders are marked.
+- [ ] **17. Legal review** of the drafts in `src/app/legal/` (Terms, Privacy, Cookies, Acceptable Use, Attribution, Data). They are drafts, not reviewed by a lawyer; placeholders are marked.
 - [ ] **18. Legal entity and contact details** for the Terms and Privacy Policy (and a privacy contact address).
 - [ ] **19. EU/UK representatives** (GDPR Article 27) if the service will be offered to people there.
-- [ ] **20. Spotify commercial use.** Development Mode is non-commercial; extended quota is for organisations. Selling Pro needs Spotify's permission first.
-- [ ] **21. Hosting for commercial use.** Vercel Hobby is non-commercial: Vercel Pro before charging (cost in docs/COSTS.md).
-- [ ] **22. Tax and payments** (GST registration, Stripe account) before Pro is sold.
-- [ ] **23. Approve the public launch** explicitly, once 16–22 are settled.
+- [ ] **20. Spotify access for a public launch.** Development Mode is non-commercial and limited to 5 users; extended quota is for organisations. A public launch needs Spotify's approval first.
+- [ ] **21. Hosting for a public launch.** Vercel Hobby is for personal, non-commercial use: confirm a public launch fits it, or move to Vercel Pro (cost in docs/COSTS.md).
+- [ ] **22. Approve the public launch** explicitly, once 16–21 are settled.
+
+AFTERIMAGE is free with no paid tiers (owner's decision, 7 December 2026), so no payment provider, billing or tax registration for sales is needed.
 
 ## Approvals needed before any spending
 

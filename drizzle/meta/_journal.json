@@ -36,6 +36,13 @@
       "when": 1796625589457,
       "tag": "0004_lock_down_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796633517181,
+      "tag": "0005_remove_premium_tier",
+      "breakpoints": true
     }
   ]
 }

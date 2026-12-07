@@ -50,7 +50,7 @@ export default function DataPage() {
 
         <H3>Delete your account</H3>
         <P>
-          Account settings → Delete account, and type <code className="font-mono text-xs">DELETE</code> to confirm. This signs you out on every device and deletes your account and everything linked to it: playlists, versions, schedules, refresh history, feedback, preferences, tokens, sessions, plan records and usage counts. Your playlists on Spotify are not touched.
+          Account settings → Delete account, and type <code className="font-mono text-xs">DELETE</code> to confirm. This signs you out on every device and deletes your account and everything linked to it: playlists, versions, schedules, refresh history, feedback, preferences, tokens, sessions and usage counts. Your playlists on Spotify are not touched.
         </P>
         <P>
           Records kept for security and accountability (security events and the audit log) are unlinked from your account, not deleted at once, and are removed on the schedule below. An audit entry records that an account was deleted, using its random internal ID only.
@@ -75,7 +75,7 @@ export default function DataPage() {
             ["Account record: display name, Spotify user ID, time zone, preferences", "You delete your account", "Automatic (on deletion)"],
             ["Spotify access and refresh tokens", "You disconnect or delete your account. Spotify itself stops honouring a refresh token 6 months after you authorised it", "Automatic"],
             ["Playlists, versions, schedules, refresh history, rotation memory", "You delete the playlist, disconnect Spotify or delete your account", "Automatic"],
-            ["Older playlist versions", "Removed when a new version is saved and the plan's version limit (Free 15, Pro 100) is exceeded", "Automatic"],
+            ["Older playlist versions", "Removed when a new version is saved and the version limit (50 by default) is exceeded", "Automatic"],
             ["Feedback and excluded artists", "You remove them, disconnect Spotify or delete your account", "Automatic"],
             ["Listening history (top, recently played or saved tracks)", "Not collected. AFTERIMAGE does not request access to it", "Not collected"],
             ["Sessions", "Sign-out, or expiry: at most 30 days, or 7 days without use. Expired sessions are removed by routine clean-up", "Automatic"],
@@ -85,7 +85,7 @@ export default function DataPage() {
             ["Security events (with keyed IP hash)", "90 days", "Automatic"],
             ["Error records", "30 days", "Automatic"],
             ["Audit log", "2 years", "Automatic"],
-            ["Inactive accounts", "After 12 months without sign-in or use, the account is scheduled for deletion and deleted 30 days later, with everything in it. Signing in or using AFTERIMAGE at any point cancels it. The account page shows the policy; accounts with an automated playlist that is still refreshing, and Pro accounts, are kept", "Automatic"],
+            ["Inactive accounts", "After 12 months without sign-in or use, the account is scheduled for deletion and deleted 30 days later, with everything in it. Signing in or using AFTERIMAGE at any point cancels it. The account page shows the policy; accounts with an automated playlist that is still refreshing are kept", "Automatic"],
             ["Hosting provider request logs (Vercel)", "As set by Vercel's own log retention", "Provider-controlled"],
             ["Database backups", <span key="bk">Deleted data can remain in a backup for up to <Todo>[N days]</Todo> until that backup expires</span>, "To be configured"],
             ["Guest playlists", "Not stored", "Automatic"],

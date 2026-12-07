@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import * as admin from "@/server/actions/admin";
-import { DEFAULT_LIMITS } from "@/lib/plans";
+import { DEFAULT_LIMITS } from "@/lib/limits";
 import { enqueue } from "@/server/jobs/queue";
 import { newJar } from "./next-mocks";
 import { as, createUser, signedInJar, truncateAll, type UserRow } from "./helpers";
@@ -20,7 +20,6 @@ let owner: UserRow;
 let member: UserRow;
 let ownerJar: CookieJar;
 let memberJar: CookieJar;
-let grantId: string;
 let inviteId: string;
 let deadJobId: string;
 let victim: UserRow;
@@ -29,19 +28,17 @@ let noticeId: string;
 const future = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
 const calls: Record<string, () => Promise<Result>> = {
-  grantComplimentaryProAction: () => admin.grantComplimentaryProAction({ userId: member.id, until: "permanent", note: "thanks" }),
-  revokeGrantAction: () => admin.revokeGrantAction({ grantId }),
   retryJobAction: () => admin.retryJobAction({ jobId: deadJobId }),
   updateFeatureFlagsAction: () => admin.updateFeatureFlagsAction({ guestMode: false, newAccounts: false, automation: false, maintenanceMessage: "down" }),
-  updatePlanLimitsAction: () => admin.updatePlanLimitsAction({ ...DEFAULT_LIMITS, free: { ...DEFAULT_LIMITS.free, generationsPerDay: 1 } }),
-  resetPlanLimitsAction: () => admin.resetPlanLimitsAction({ confirm: true }),
+  updateUsageLimitsAction: () => admin.updateUsageLimitsAction({ ...DEFAULT_LIMITS, member: { ...DEFAULT_LIMITS.member, generationsPerDay: 1 } }),
+  resetUsageLimitsAction: () => admin.resetUsageLimitsAction({ confirm: true }),
   createInviteAction: () => admin.createInviteAction({ label: "Friends", maxUses: 3, expires: future() }),
   revokeInviteAction: () => admin.revokeInviteAction({ inviteId }),
   markNoticesReadAction: () => admin.markNoticesReadAction({ id: noticeId }),
   deleteUserAction: () => admin.deleteUserAction({ userId: victim.id, confirm: victim.id.slice(0, 8), reason: "under_16" }),
 };
 
-const TABLES = [schema.entitlementGrants, schema.jobs, schema.appSettings, schema.previewInvites, schema.auditLog, schema.users, schema.sessions, schema.ownerNotifications];
+const TABLES = [schema.jobs, schema.appSettings, schema.previewInvites, schema.auditLog, schema.users, schema.sessions, schema.ownerNotifications];
 
 async function state(): Promise<string> {
   return JSON.stringify(await Promise.all(TABLES.map((t) => db().select().from(t))));
@@ -56,8 +53,6 @@ beforeAll(async () => {
   noticeId = n!.id;
   ownerJar = await signedInJar(owner);
   memberJar = await signedInJar(member);
-  const [g] = await db().insert(schema.entitlementGrants).values({ userId: member.id, source: "complimentary" }).returning();
-  grantId = g!.id;
   const [i] = await db().insert(schema.previewInvites).values({ codeHash: "f".repeat(64), label: "Existing", maxUses: 1 }).returning();
   inviteId = i!.id;
   deadJobId = (await enqueue("refresh", {})).id;
@@ -99,9 +94,7 @@ describe("admin actions", () => {
   }
 
   it("the owner can run each of them, and each change is audited", async () => {
-    // Revoke the seeded grant before granting (granting replaces any active complimentary grant).
-    const order = ["revokeGrantAction", ...Object.keys(calls).filter((n) => n !== "revokeGrantAction")];
-    for (const name of order) {
+    for (const name of Object.keys(calls)) {
       const auditBefore = (await db().select().from(schema.auditLog)).length;
       const res = await as(ownerJar, calls[name]!);
       expect(res.ok, `${name}: ${res.error ?? ""}`).toBe(true);
@@ -114,8 +107,8 @@ describe("admin actions", () => {
   it("no admin action can make anyone an owner", async () => {
     const [m] = await db().select().from(schema.users).where(eq(schema.users.id, member.id));
     expect(m!.role).toBe("user");
-    const grantOwner = await as(ownerJar, () => admin.grantComplimentaryProAction({ userId: owner.id, until: "permanent" }));
-    expect(grantOwner.ok).toBe(false);
+    // No action changes a role or hands out extra access: the owner comes from configuration.
+    expect(Object.keys(admin).filter((n) => /role|owner|grant|plan|pro\b/i.test(n))).toEqual([]);
   });
 
   it("deleting an account needs its short id typed, and never removes an owner or yourself", async () => {

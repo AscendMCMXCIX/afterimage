@@ -1,56 +1,40 @@
 import "server-only";
-import { and, count, eq, gt, gte, isNull, or } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 import { db, lockFor, schema, type Tx } from "./db";
-import { mergeLimits, type PlanId, type PlanLimits } from "@/lib/plans";
+import { mergeLimits, type Audience, type UsageLimits } from "@/lib/limits";
 import type { SessionUser } from "./auth/session";
 
 /*
-  Entitlements: which plan a user is on and whether an action fits its allowance.
-  - The owner always has unrestricted access, independent of any subscription.
-  - Pro comes from an active grant: complimentary (owner-issued, permanent or time-limited) or,
-    later, billing. Revoked or expired grants don't count.
+  Allowances: whether an action fits the usage limits (docs/LIMITS.md). There are no paid tiers:
+  - guests (not signed in) have the guest limits; every signed-in member has the member limits;
+  - the owner, as administrator, is not limited.
   - Usage is counted from usage_events over a rolling 24 hours. A limited action reserves its use
     first (withAllowance): the count and the insert run in one transaction under a per-subject lock,
     so parallel requests can't overspend, and the use is given back if the action fails.
 */
 
-export interface Entitlement {
-  plan: PlanId;
-  limits: PlanLimits;
+export interface Allowance {
+  audience: Audience;
+  limits: UsageLimits;
   unlimited: boolean;
-  grant: { source: "complimentary" | "billing"; endsAt: Date | null } | null;
 }
 
-export class LimitError extends Error {
-  constructor(message: string, public readonly upgradable: boolean) {
-    super(message);
-  }
+export class LimitError extends Error {}
+
+/** The saved-playlist limit, in one wording wherever it is checked. */
+export function savedPlaylistLimitError(max: number): LimitError {
+  return new LimitError(`You can keep up to ${max} playlists. Delete one to save another.`);
 }
 
-export async function planLimits(): Promise<Record<PlanId, PlanLimits>> {
-  const rows = await db().select().from(schema.appSettings).where(eq(schema.appSettings.key, "plan_limits")).limit(1);
+export async function usageLimits(): Promise<Record<Audience, UsageLimits>> {
+  const rows = await db().select().from(schema.appSettings).where(eq(schema.appSettings.key, "usage_limits")).limit(1);
   return mergeLimits((rows[0]?.value as Parameters<typeof mergeLimits>[0]) ?? null);
 }
 
-export async function activeGrant(userId: string, now = new Date()) {
-  const rows = await db()
-    .select()
-    .from(schema.entitlementGrants)
-    .where(and(eq(schema.entitlementGrants.userId, userId), isNull(schema.entitlementGrants.revokedAt), or(isNull(schema.entitlementGrants.endsAt), gt(schema.entitlementGrants.endsAt, now))))
-    .limit(5);
-  const started = rows.filter((g) => g.startsAt <= now);
-  // A permanent grant wins over a time-limited one; otherwise the latest end.
-  started.sort((a, b) => (a.endsAt ? a.endsAt.getTime() : Infinity) - (b.endsAt ? b.endsAt.getTime() : Infinity)).reverse();
-  return started[0] ?? null;
-}
-
-export async function entitlementFor(user: SessionUser | null): Promise<Entitlement> {
-  const limits = await planLimits();
-  if (!user) return { plan: "guest", limits: limits.guest, unlimited: false, grant: null };
-  if (user.role === "owner") return { plan: "pro", limits: limits.pro, unlimited: true, grant: null };
-  const grant = await activeGrant(user.id);
-  if (grant) return { plan: "pro", limits: limits.pro, unlimited: false, grant: { source: grant.source, endsAt: grant.endsAt } };
-  return { plan: "free", limits: limits.free, unlimited: false, grant: null };
+export async function allowanceFor(user: SessionUser | null): Promise<Allowance> {
+  const limits = await usageLimits();
+  if (!user) return { audience: "guest", limits: limits.guest, unlimited: false };
+  return { audience: "member", limits: limits.member, unlimited: user.role === "owner" };
 }
 
 type UsageKind = (typeof schema.usageEvents.$inferInsert)["kind"];
@@ -62,12 +46,12 @@ export async function usageInLastDay(subject: { userId?: string; guestKey?: stri
   return Number(row?.n ?? 0);
 }
 
-const DAILY: Record<UsageKind, keyof PlanLimits | null> = { generate: "generationsPerDay", replace: "replacementsPerDay", import: "importsPerDay", refresh: null, export: null };
+const DAILY: Record<UsageKind, keyof UsageLimits | null> = { generate: "generationsPerDay", replace: "replacementsPerDay", import: "importsPerDay", refresh: null, export: null };
 
-function limitMessage(ent: Entitlement, kind: UsageKind, max: number): LimitError {
+function limitMessage(allowance: Allowance, kind: UsageKind, max: number): LimitError {
   const what = kind === "generate" ? "playlist generations" : kind === "replace" ? "replacements" : "imports";
-  if (ent.plan === "guest") return new LimitError(`You've used today's ${max} guest ${what}. Sign in for a larger allowance.`, false);
-  return new LimitError(`You've used today's ${max} ${what}. ${ent.plan === "free" ? "Afterimage Pro raises this limit." : "Please try again tomorrow."}`, ent.plan === "free");
+  if (allowance.audience === "guest") return new LimitError(`You've used today's ${max} guest ${what}. Sign in to keep going and save your playlists.`);
+  return new LimitError(`You've used today's ${max} ${what}. The allowance resets over the next 24 hours.`);
 }
 
 function usageRow(subject: { userId?: string; guestKey?: string }, kind: UsageKind) {
@@ -79,16 +63,16 @@ function usageRow(subject: { userId?: string; guestKey?: string }, kind: UsageKi
  * the insert happen under a lock per subject and kind, so a burst of parallel requests gets exactly
  * the allowance. Returns the reservation's id (give it back with releaseAllowance if the work fails).
  */
-export async function reserveAllowance(ent: Entitlement, subject: { userId?: string; guestKey?: string }, kind: UsageKind): Promise<string> {
+export async function reserveAllowance(allowance: Allowance, subject: { userId?: string; guestKey?: string }, kind: UsageKind): Promise<string> {
   const key = DAILY[kind];
-  if (ent.unlimited || !key) {
+  if (allowance.unlimited || !key) {
     const [row] = await db().insert(schema.usageEvents).values(usageRow(subject, kind)).returning({ id: schema.usageEvents.id });
     return row!.id;
   }
-  const max = ent.limits[key] as number;
+  const max = allowance.limits[key] as number;
   return db().transaction(async (tx) => {
     await lockFor(tx, `allowance:${subject.userId ? `u:${subject.userId}` : `g:${subject.guestKey ?? "none"}`}:${kind}`);
-    if ((await usageInLastDay(subject, kind, tx)) >= max) throw limitMessage(ent, kind, max);
+    if ((await usageInLastDay(subject, kind, tx)) >= max) throw limitMessage(allowance, kind, max);
     const [row] = await tx.insert(schema.usageEvents).values(usageRow(subject, kind)).returning({ id: schema.usageEvents.id });
     return row!.id;
   });
@@ -100,8 +84,8 @@ export async function releaseAllowance(id: string): Promise<void> {
 }
 
 /** Runs `work` with one use of the allowance reserved; the use is given back if `work` throws. */
-export async function withAllowance<T>(ent: Entitlement, subject: { userId?: string; guestKey?: string }, kind: UsageKind, work: () => Promise<T>): Promise<T> {
-  const id = await reserveAllowance(ent, subject, kind);
+export async function withAllowance<T>(allowance: Allowance, subject: { userId?: string; guestKey?: string }, kind: UsageKind, work: () => Promise<T>): Promise<T> {
+  const id = await reserveAllowance(allowance, subject, kind);
   try {
     return await work();
   } catch (e) {

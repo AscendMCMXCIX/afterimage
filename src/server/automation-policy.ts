@@ -1,12 +1,12 @@
 import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db, schema, type Tx } from "./db";
-import type { Entitlement } from "./entitlements";
+import type { Allowance } from "./allowances";
 
 /*
-  What a plan allows an automation to do (docs/ENTITLEMENTS.md). One rule set, applied when an
+  What the usage limits allow an automation to do (docs/LIMITS.md). One rule set, applied when an
   automation is turned on or edited, when it is resumed, and again before every scheduled run, so a
-  plan that changes later (a Pro grant ends, the owner lowers a limit) is honoured too.
+  limit the owner lowers later is honoured too.
 */
 
 export interface ScheduleShape {
@@ -14,29 +14,23 @@ export interface ScheduleShape {
   daysOfWeek: number[];
 }
 
-export interface PolicyProblem {
-  message: string;
-  upgradable: boolean;
-}
-
-/** The schedule itself: frequency and number of days. */
-export function scheduleProblem(s: ScheduleShape, ent: Entitlement): PolicyProblem | null {
-  if (ent.unlimited) return null;
-  if (ent.limits.automationFrequency === "none") return { message: "Automated refreshes aren't included in your plan.", upgradable: false };
-  if (ent.limits.automationFrequency === "daily") return null;
-  if (s.frequency === "daily") return { message: "Daily refreshes are part of Afterimage Pro. Weekly refreshes are included in your plan.", upgradable: true };
-  if (s.daysOfWeek.length > 1) return { message: "Your plan includes one refresh a week. Afterimage Pro allows more.", upgradable: true };
+/** The schedule itself: frequency and number of days. Returns the reason it doesn't fit, or null. */
+export function scheduleProblem(s: ScheduleShape, allowance: Allowance): string | null {
+  if (allowance.unlimited) return null;
+  if (allowance.limits.automationFrequency === "none") return allowance.audience === "guest" ? "Sign in to refresh playlists automatically." : "Automatic refreshes are turned off on this server right now.";
+  if (allowance.limits.automationFrequency === "daily") return null;
+  if (s.frequency === "daily" || s.daysOfWeek.length > 1) return "Automatic refreshes are limited to one day a week on this server right now.";
   return null;
 }
 
 /**
- * Whether this playlist is within the plan's number of automated playlists. The user's active
- * automations count from the most recently turned on or resumed, so when a plan's limit drops, the
+ * Whether this playlist is within the number of automated playlists allowed. The user's active
+ * automations count from the most recently turned on or resumed, so when the limit drops, the
  * ones the person chose last keep running and the rest pause with the reason on their next run.
  * A playlist that isn't active yet would come on top of the active ones, so it needs a free place.
  */
-export async function withinManagedLimit(userId: string, playlistId: string, ent: Entitlement, tx: Tx = db()): Promise<boolean> {
-  if (ent.unlimited) return true;
+export async function withinManagedLimit(userId: string, playlistId: string, allowance: Allowance, tx: Tx = db()): Promise<boolean> {
+  if (allowance.unlimited) return true;
   const rows = await tx
     .select({ playlistId: schema.automations.playlistId })
     .from(schema.automations)
@@ -44,9 +38,9 @@ export async function withinManagedLimit(userId: string, playlistId: string, ent
     .orderBy(desc(schema.automations.enabledAt), asc(schema.automations.id));
   const position = rows.findIndex((r) => r.playlistId === playlistId);
   const active = position === -1 ? rows.length : position; // not yet active: it needs a free place
-  return active < ent.limits.managedPlaylists;
+  return active < allowance.limits.managedPlaylists;
 }
 
-export function managedLimitProblem(ent: Entitlement): PolicyProblem {
-  return { message: `Your plan automates up to ${ent.limits.managedPlaylists} playlists.`, upgradable: ent.plan === "free" };
+export function managedLimitProblem(allowance: Allowance): string {
+  return `You can automate up to ${allowance.limits.managedPlaylists} playlists at once. Turn one off to automate this one.`;
 }

@@ -8,7 +8,6 @@ import { PageHeader, Badge } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
 import { Panel } from "@/components/admin/ui";
 import { DataTable } from "@/components/admin/data-table";
-import { PlanBadge } from "@/components/admin/plan-badge";
 import { SearchForm } from "@/components/admin/search-form";
 
 export const metadata = { title: "Admin · Users" };
@@ -34,7 +33,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader eyebrow="Owner dashboard" title="Users" description="Display names, plans and activity. Emails and provider ids are never shown here." />
+      <PageHeader eyebrow="Owner dashboard" title="Users" description="Display names, roles and activity. Emails and provider ids are never shown here." />
       <div className="mb-4">
         <SearchForm action="/admin/users" q={q} label="Search users by display name" placeholder="Search display names" />
       </div>
@@ -55,7 +54,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
           empty={q ? "No users match that name." : "No one has signed up yet."}
           columns={[
             { key: "name", label: "Display name", primary: true },
-            { key: "plan", label: "Plan" },
+            { key: "role", label: "Role" },
             { key: "created", label: "Joined" },
             { key: "active", label: "Last active" },
             { key: "playlists", label: "Playlists", align: "right" },
@@ -72,12 +71,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                   <ChevronRight size={14} aria-hidden className="shrink-0 text-fg-subtle sm:hidden" />
                 </Link>
               ),
-              plan: (
-                <span className="inline-flex flex-col items-end gap-0.5 sm:items-start">
-                  <PlanBadge plan={u.plan} />
-                  {u.proEndsAt ? <span className="text-xs text-fg-subtle">until {formatDate(u.proEndsAt, tz)}</span> : null}
-                </span>
-              ),
+              role: u.role === "owner" ? <Badge tone="accent">Owner</Badge> : <span className="text-fg-muted">Member</span>,
               created: <span className="tabular">{formatDate(u.createdAt, tz)}</span>,
               active: (
                 <time dateTime={u.lastActiveAt.toISOString()} title={formatDateTime(u.lastActiveAt, tz)}>

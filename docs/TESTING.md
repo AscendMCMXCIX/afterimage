@@ -2,8 +2,8 @@
 
 | Suite | Command | What it covers | Needs |
 |---|---|---|---|
-| Unit | `pnpm test` (part of `pnpm verify`) | Engine (generation, duration, duplicates, artist caps, sequencing, rotation, the nine genre scenarios), editor operations, schedules and timezones, plan limits, costs, admin helpers, and two static checks: every server action checks its caller first, every page checks access itself | nothing |
-| Database and server | `pnpm test:db` | Authentication and sessions, authorisation (cross-user access, owner-only actions), entitlements, admin actions and audit, the job queue (idempotency, leasing, retries, dead jobs), the scheduler, refreshes (rotation, locks, external changes, concurrency) | PostgreSQL |
+| Unit | `pnpm test` (part of `pnpm verify`) | Engine (generation, duration, duplicates, artist caps, sequencing, rotation, the nine genre scenarios), editor operations, schedules and timezones, usage limits, operating-cost estimates, admin helpers, and two static checks: every server action checks its caller first, every page checks access itself | nothing |
+| Database and server | `pnpm test:db` | Authentication and sessions, authorisation (cross-user access, owner-only actions), usage limits and allowances, admin actions and audit, the job queue (idempotency, leasing, retries, dead jobs), the scheduler, refreshes (rotation, locks, external changes, concurrency) | PostgreSQL |
 | End to end | `pnpm build && pnpm test:e2e` | Real browser flows in demo mode on phone (iPhone 13 size), tablet and desktop: guest, create, edit, save, sync, automation, history, plus axe accessibility checks and overflow checks | PostgreSQL, Chromium |
 | Engine quality | `pnpm eval:engine [--seeds N]` | A report of length error, duplicates, artist spread, genre fit, flow and rotation across the required scenarios | nothing |
 | Secrets | `pnpm secrets:scan` | Credential-like content in any committable file | nothing |

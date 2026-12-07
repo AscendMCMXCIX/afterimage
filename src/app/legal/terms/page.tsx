@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CONTACT_EMAIL, GOVERNING_STATE, OWNER_NAME, PRO, SITE_URL } from "../_components/legal-meta";
+import { CONTACT_EMAIL, GOVERNING_STATE, OWNER_NAME, SITE_URL } from "../_components/legal-meta";
 import { A, Callout, H3, OL, P, PageTitle, Section, Strong, Toc, Todo, UL } from "../_components/prose";
 
 export const metadata: Metadata = { title: "Terms of Service" };
@@ -10,7 +10,7 @@ const SECTIONS = [
   { id: "eligibility", title: "3. Who can use AFTERIMAGE" },
   { id: "spotify", title: "4. Your Spotify account" },
   { id: "guests", title: "5. Using AFTERIMAGE as a guest" },
-  { id: "plans", title: "6. Plans and allowances" },
+  { id: "allowances", title: "6. Free service and usage limits" },
   { id: "automation", title: "7. Scheduled refreshes" },
   { id: "your-content", title: "8. Your content" },
   { id: "our-ip", title: "9. Our software and content" },
@@ -39,7 +39,7 @@ export default function TermsPage() {
         <P>
           AFTERIMAGE (&ldquo;AFTERIMAGE&rdquo;, &ldquo;the service&rdquo;) is a web application for creating, sequencing and automatically refreshing playlists, available at <Todo>{SITE_URL}</Todo>. It is operated by <Todo>{OWNER_NAME}</Todo>, an individual based in Australia (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;).
         </P>
-        <P>By using AFTERIMAGE, as a guest or with an account, you agree to these terms, the <A href="/legal/acceptable-use">Acceptable Use Policy</A> and, if you ever subscribe, the <A href="/legal/subscription">{PRO} terms</A>. If you do not agree, do not use the service.</P>
+        <P>By using AFTERIMAGE, as a guest or with an account, you agree to these terms, the <A href="/legal/acceptable-use">Acceptable Use Policy</A>. If you do not agree, do not use the service.</P>
       </Section>
 
       <Section id="status" title="2. Preview status">
@@ -77,12 +77,9 @@ export default function TermsPage() {
         <P>Some features can be tried without an account, within daily guest allowances. Guest playlists are not saved to an account. To count allowances we set an anonymous cookie (see the <A href="/legal/cookies">Cookie Policy</A>). These terms apply to guests too.</P>
       </Section>
 
-      <Section id="plans" title="6. Plans and allowances">
+      <Section id="allowances" title="6. Free service and usage limits">
         <P>
-          AFTERIMAGE has Guest and Free tiers, and a planned paid tier, <Strong>{PRO}</Strong>. Each tier has allowances, for example how many playlists you can generate each day, how many playlists can be refreshed automatically, and how many versions are kept. The current allowances are shown in the app. We may change the allowances of the free tiers, for example to manage costs or Spotify&rsquo;s limits on how often we may call its service.
-        </P>
-        <P>
-          {PRO} is not yet available, and nothing in these terms is an offer to sell it. If it becomes available, it will be governed by the <A href="/legal/subscription">{PRO} terms</A>, which you will be asked to accept before paying.
+          AFTERIMAGE is free. There are no paid plans, subscriptions or in-app purchases, and every account has the same features. To keep the service running smoothly and within Spotify&rsquo;s limits on how often we may call its service, there are usage limits, for example how many playlists you can generate each day, how many playlists can be refreshed automatically, and how many versions are kept. Guests have lower limits than signed-in accounts. The current limits are shown in the app. We may change them, for example to manage costs, prevent abuse or respect Spotify&rsquo;s limits.
         </P>
       </Section>
 
@@ -160,12 +157,12 @@ export default function TermsPage() {
       <Section id="liability" title="15. Disclaimers and liability">
         <P>Subject to section 14:</P>
         <OL>
-          <li>AFTERIMAGE is provided free of charge during the preview, &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. Recommendations and playlist choices are automated suggestions based on general genre heuristics; we do not promise that you will like them.</li>
+          <li>AFTERIMAGE is provided free of charge, &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. Recommendations and playlist choices are automated suggestions based on general genre heuristics; we do not promise that you will like them.</li>
           <li>We are not liable for loss that was not reasonably foreseeable, for loss caused by Spotify or another third party, or for events outside our reasonable control.</li>
           <li>
             Where the law allows us to limit our liability for failing to meet a consumer guarantee, and the service is not of a kind ordinarily acquired for personal, domestic or household use, our liability is limited to supplying the service again or paying the cost of having it supplied again.
           </li>
-          <li>To the extent the law allows, our total liability to you arising out of or in connection with AFTERIMAGE is limited to the greater of A$50 and the amount you paid us in the 12 months before the claim.</li>
+          <li>To the extent the law allows, our total liability to you arising out of or in connection with AFTERIMAGE is limited to A$50.</li>
           <li>Nothing in these terms limits liability for death or personal injury caused by negligence, for fraud, or any other liability that cannot be limited by law.</li>
         </OL>
       </Section>

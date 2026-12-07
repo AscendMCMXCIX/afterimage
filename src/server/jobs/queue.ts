@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
-import { db, schema, rawSql } from "../db";
+import { db, schema, rawSql, type Tx } from "../db";
 import { notifyDeadJob } from "../notifications";
 
 /*
@@ -13,14 +13,15 @@ import { notifyDeadJob } from "../notifications";
 
 export type JobRow = typeof schema.jobs.$inferSelect;
 
-export async function enqueue(type: string, payload: Record<string, unknown>, opts: { idempotencyKey?: string; runAt?: Date; maxAttempts?: number } = {}): Promise<{ id: string; created: boolean }> {
-  const rows = await db()
+/** Queues a job. Pass `tx` to queue it inside a caller's transaction, so it commits (or not) with it. */
+export async function enqueue(type: string, payload: Record<string, unknown>, opts: { idempotencyKey?: string; runAt?: Date; maxAttempts?: number } = {}, tx: Tx = db()): Promise<{ id: string; created: boolean }> {
+  const rows = await tx
     .insert(schema.jobs)
     .values({ type, payload, idempotencyKey: opts.idempotencyKey ?? null, runAt: opts.runAt ?? new Date(), maxAttempts: opts.maxAttempts ?? 5 })
     .onConflictDoNothing({ target: schema.jobs.idempotencyKey })
     .returning({ id: schema.jobs.id });
   if (rows[0]) return { id: rows[0].id, created: true };
-  const existing = await db().select({ id: schema.jobs.id }).from(schema.jobs).where(eq(schema.jobs.idempotencyKey, opts.idempotencyKey!)).limit(1);
+  const existing = await tx.select({ id: schema.jobs.id }).from(schema.jobs).where(eq(schema.jobs.idempotencyKey, opts.idempotencyKey!)).limit(1);
   return { id: existing[0]!.id, created: false };
 }
 

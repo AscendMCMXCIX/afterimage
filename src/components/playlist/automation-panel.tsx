@@ -42,7 +42,7 @@ function timeZones(current: string): string[] {
   return zones;
 }
 
-export function AutomationPanel({ playlistId, linked, automation, plan, userTimezone }: { playlistId: string; linked: boolean; automation: AutomationView | null; plan: { frequency: "none" | "weekly" | "daily"; label: string }; userTimezone: string }) {
+export function AutomationPanel({ playlistId, linked, automation, fastest, userTimezone }: { playlistId: string; linked: boolean; automation: AutomationView | null; /** The fastest schedule the usage limits allow. */ fastest: "none" | "weekly" | "daily"; userTimezone: string }) {
   const router = useRouter();
   const [enabled, setEnabled] = React.useState(automation?.enabled ?? true);
   const [frequency, setFrequency] = React.useState<"daily" | "weekly">(automation?.frequency ?? "weekly");
@@ -68,8 +68,8 @@ export function AutomationPanel({ playlistId, linked, automation, plan, userTime
   }, [automation, userTimezone]);
 
   const zones = React.useMemo(() => timeZones(tz), [tz]);
-  const weeklyOnly = plan.frequency === "weekly";
-  const unavailable = plan.frequency === "none";
+  const weeklyOnly = fastest === "weekly";
+  const unavailable = fastest === "none";
   const schedule = { frequency, daysOfWeek: frequency === "daily" ? [0, 1, 2, 3, 4, 5, 6] : days, timeOfDay: time, timezone: tz };
   const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   const preview = enabled && validTime && schedule.daysOfWeek.length ? nextRun(schedule, new Date()) : null;
@@ -117,7 +117,7 @@ export function AutomationPanel({ playlistId, linked, automation, plan, userTime
     );
   }
   if (unavailable) {
-    return <Notice tone="info">Automatic refreshes aren&apos;t included in your plan.</Notice>;
+    return <Notice tone="info">Automatic refreshes are turned off on this server right now.</Notice>;
   }
 
   return (
@@ -132,7 +132,7 @@ export function AutomationPanel({ playlistId, linked, automation, plan, userTime
               label="How often"
               value={frequency}
               onChange={(v) => {
-                if (v === "daily" && weeklyOnly) return setMessage({ tone: "bad", text: "Daily refreshes are part of Afterimage Pro. Your plan includes one refresh a week." });
+                if (v === "daily" && weeklyOnly) return setMessage({ tone: "bad", text: "Automatic refreshes are limited to one day a week on this server right now." });
                 setFrequency(v);
               }}
               options={[
@@ -245,7 +245,7 @@ export function AutomationPanel({ playlistId, linked, automation, plan, userTime
             Refresh now
           </Button>
         </div>
-        {weeklyOnly ? <p className="px-1 text-xs text-fg-subtle">Your plan ({plan.label}) includes a weekly refresh. Afterimage Pro adds daily refreshes and more managed playlists.</p> : null}
+        {weeklyOnly ? <p className="px-1 text-xs text-fg-subtle">Automatic refreshes are limited to one day a week on this server right now.</p> : null}
       </aside>
     </div>
   );

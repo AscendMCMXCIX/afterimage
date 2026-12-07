@@ -6,14 +6,13 @@ The owner dashboard is at `/admin` ("Owner" in the navigation), visible only to 
 
 | Section | What it's for |
 |---|---|
-| **Overview** | Health at a glance: database, missing settings, switched-off features, users (registered, active in 7 and 30 days, Pro), today's generations and refreshes, failing jobs, recent errors. |
-| **Users** | Search by display name; open a user to see their account, plan, activity, playlists and automations (counts), recent refreshes, entitlement history, and to grant or revoke complimentary Pro. No tokens are ever shown. |
-| **Pro** | Grant complimentary Afterimage Pro, permanently or until a date, with a note; current grants; full history. |
+| **Overview** | Health at a glance: database, missing settings, switched-off features, users (registered, active in 7 and 30 days), today's generations and refreshes, failing jobs, recent errors. |
+| **Users** | Search by display name; open a user to see their account, activity, playlists and automations (counts) and recent refreshes. No tokens are ever shown. |
 | **Jobs & refreshes** | The queue by status (queued, running, failed, dead), with attempts, last error and next attempt; retry a failed or dead job; recent refresh runs across all users. |
 | **Errors** | Application errors by source and the most recent ones, redacted (no tokens, cookies or secrets). Kept 30 days. |
 | **Security** | Security events (sign-ins, failed OAuth states, denied admin attempts, unauthorised cron calls, rate-limit hits, invite redemptions) and the audit log of every owner action. |
 | **Usage & costs** | Spotify API calls per day and by operation (with 429s), counted actions per day, database size, and an estimate against the free tiers (docs/COSTS.md). |
-| **Settings** | Feature switches and plan limits (below). |
+| **Settings** | Feature switches and usage limits (below). |
 | **Invites** | Private-preview invite codes: create (the code is shown once), see uses, revoke. |
 
 ## Feature switches (Settings → Features)
@@ -25,13 +24,12 @@ The owner dashboard is at `/admin` ("Owner" in the navigation), visible only to 
 
 They take effect at once, without a deploy.
 
-## Plan limits (Settings → Plan limits)
+## Usage limits (Settings → Usage limits)
 
-Change any limit for Guest, Free or Pro; only the changes from the defaults are stored. "Reset to defaults" restores docs/ENTITLEMENTS.md's table. Lowering a limit never deletes anyone's data.
+Change any limit for guests or members; only the changes from the defaults are stored. "Reset to defaults" restores docs/LIMITS.md's table, and every change is audited. Every member has the same features: the limits protect the platform (Spotify's quotas, hosting budgets, abuse), and there are no paid tiers. Lowering a limit never deletes anyone's data; automations beyond a lowered limit pause with the reason shown. As the owner you are unrestricted.
 
 ## Common tasks
 
-- **Give a tester Pro:** Pro → find the user → choose "Permanent" or a date → Grant.
 - **A refresh keeps failing:** Jobs → filter "dead" → read the error. If it is "reconnect Spotify", the user must reconnect; otherwise fix the cause, then Retry.
 - **Something is wrong with automation for everyone:** Settings → turn Automation off, investigate, turn it back on.
 - **Let a new tester in:** add their Spotify account in the Spotify dashboard (Development Mode, 5 users max), then Invites → New invite → send them the code privately.

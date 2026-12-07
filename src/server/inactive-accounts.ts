@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, gt, inArray, isNotNull, isNull, lt, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNotNull, isNull, lt, ne, notExists, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { recordAudit } from "./audit";
 import { ownerSpotifyIds } from "./env";
@@ -17,7 +17,6 @@ import { notifyAccountsDeleted } from "./notifications";
 
   Safeguards, checked again at deletion time:
   - never an owner (by role or by a Spotify id in OWNER_SPOTIFY_USER_IDS);
-  - never an account with active Pro (complimentary or billing);
   - never an account whose automation refreshed successfully in the last 30 days (it is in use);
   - at most MAX_DELETIONS_PER_RUN per run, so a wrong clock or a bad migration can't empty the table;
   - the owner's switch (Settings → Delete inactive accounts) stops both steps;
@@ -37,12 +36,6 @@ function eligible(now: Date) {
   const owners = [...ownerSpotifyIds()];
   return and(
     ne(u.role, "owner"),
-    notExists(
-      db()
-        .select({ one: sql`1` })
-        .from(schema.entitlementGrants)
-        .where(and(eq(schema.entitlementGrants.userId, u.id), isNull(schema.entitlementGrants.revokedAt), or(isNull(schema.entitlementGrants.endsAt), gt(schema.entitlementGrants.endsAt, now)))),
-    ),
     notExists(
       db()
         .select({ one: sql`1` })
@@ -86,8 +79,7 @@ export async function processInactiveAccounts(now = new Date()): Promise<Inactiv
 
   let deleted = 0;
   for (const row of batch) {
-    // Every condition once more in the delete itself, so a sign-in, a Pro grant or a refresh a
-    // moment ago wins.
+    // Every condition once more in the delete itself, so a sign-in or a refresh a moment ago wins.
     const gone = await db()
       .delete(u)
       .where(and(eq(u.id, row.id), isNotNull(u.deletionScheduledAt), sql`${u.lastActiveAt} < ${u.deletionScheduledAt}`, eligible(now)))

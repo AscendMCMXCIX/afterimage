@@ -68,17 +68,15 @@ describe("inactive-account deletion", () => {
     expect(await user(u.id)).toBeDefined();
   });
 
-  it("never removes owners, Pro members or accounts whose automation is refreshing", async () => {
+  it("never removes owners or accounts whose automation is refreshing", async () => {
     const owner = await inactiveUser(INACTIVE_DAYS + NOTICE_DAYS + 2, NOTICE_DAYS + 1);
     await db().update(schema.users).set({ role: "owner" }).where(eq(schema.users.id, owner.id));
-    const pro = await inactiveUser(INACTIVE_DAYS + NOTICE_DAYS + 2, NOTICE_DAYS + 1);
-    await db().insert(schema.entitlementGrants).values({ userId: pro.id, source: "complimentary" });
     const automated = await inactiveUser(INACTIVE_DAYS + NOTICE_DAYS + 2, NOTICE_DAYS + 1);
     const p = await savePlaylist(automated.id);
     await db().insert(schema.refreshRuns).values({ playlistId: p.id, userId: automated.id, trigger: "schedule", status: "succeeded", finishedAt: ago(2) });
     const res = await processInactiveAccounts();
     expect(res.deleted).toBe(0);
-    for (const u of [owner, pro, automated]) expect(await user(u.id)).toBeDefined();
+    for (const u of [owner, automated]) expect(await user(u.id)).toBeDefined();
   });
 
   it("never removes an account whose Spotify id is a configured owner, whatever its role says", async () => {

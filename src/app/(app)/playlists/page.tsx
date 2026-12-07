@@ -12,13 +12,13 @@ export const metadata: Metadata = { title: "Playlists" };
 export default async function PlaylistsPage() {
   const user = await requirePageUser("/playlists");
   const [rows, ctx] = await Promise.all([listPlaylists(user.id), pageContext()]);
-  const limit = ctx.entitlement.unlimited ? null : ctx.entitlement.limits.savedPlaylists;
+  const limit = ctx.allowance.unlimited ? null : ctx.allowance.limits.savedPlaylists;
   const tz = user.timezone || "UTC";
   return (
     <>
       <PageHeader
         title="Playlists"
-        description={limit === null ? plural(rows.length, "playlist") : `${rows.length} of ${limit} playlists on your plan`}
+        description={limit === null ? plural(rows.length, "playlist") : `${rows.length} of ${limit} playlists`}
         actions={
           <>
             <Link href="/import" className={buttonClass("secondary")}>

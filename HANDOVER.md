@@ -20,7 +20,7 @@ AFTERIMAGE (Playlist creation & management) builds Spotify playlists from what y
 - **Editing:** reorder by dragging, lock and pin tracks, replace, trim or fill, undo and restore versions.
 - **Existing playlists:** import one and choose Preserve and optimise, Smart Refresh or Full Rebuild, with a preview of every change before anything is written.
 - **Automation:** a playlist can refresh itself daily or weekly, on the days and at the time you choose, swapping a share of tracks while keeping the ones you locked.
-- **Plans:** a Free plan and Afterimage Pro, whose limits you edit in the owner dashboard. Pro is not on sale, and no billing exists.
+- **One free platform:** every member has the same features. Usage limits for guests and members protect the service, and you edit them in the owner dashboard (docs/LIMITS.md). There are no paid tiers and no billing.
 - **Guests:** can create, edit and export without an account, and save by signing in.
 
 ## 2. Private preview URL
@@ -40,7 +40,7 @@ AFTERIMAGE (Playlist creation & management) builds Spotify playlists from what y
   - Open http://127.0.0.1:3000/signin and choose **Demo owner**, or **Demo listener** to see a member's view.
   - Demo mode uses a fictional catalogue and a simulated library. It only works on 127.0.0.1 and is refused on every deployment.
 
-docs/OWNER_GUIDE.md explains the owner dashboard: users, complimentary Pro, plan limits, jobs, errors, security events, usage and costs, invites and switches such as guest mode and maintenance.
+docs/OWNER_GUIDE.md explains the owner dashboard: users, usage limits, jobs, errors, security events, usage and costs, invites and switches such as guest mode and maintenance.
 
 ## 4. Implemented features
 
@@ -56,7 +56,7 @@ The full table is in PROJECT_STATUS.md, "Features". In short:
 - **Library:** save, sync to a new or linked Spotify playlist, and detect changes made in Spotify since the last sync.
 - **Import:** the three modes, a diff preview, apply or save as new.
 - **Automation:**
-  - schedules (daily on Pro, weekly on Free), a rotation share, refresh now, pause and resume, history;
+  - daily or weekly schedules, a rotation share, refresh now, pause and resume, history;
   - durable jobs with leasing, retries with backoff, idempotency, one refresh per playlist at a time, and rate-limit handling;
   - a 15-step refresh, described in docs/AUTOMATION.md.
 - **Accounts:**
@@ -65,7 +65,7 @@ The full table is in PROJECT_STATUS.md, "Features". In short:
   - data export, disconnect, sign out everywhere, and account deletion.
 - **Owner dashboard:** as above, and it works on a phone.
 - **Private preview:** an invite-code gate and `noindex` everywhere.
-- **Legal drafts:** Terms, Privacy, Cookies, Acceptable Use, Subscription, Attribution, Data (`/legal`).
+- **Legal drafts:** Terms, Privacy, Cookies, Acceptable Use, Attribution, Data (`/legal`).
 
 What it deliberately does not do:
 
@@ -83,7 +83,6 @@ From docs/research/SPOTIFY_FEASIBILITY_RESEARCH.md and docs/COMPLIANCE.md §7.1:
 
 - **Development Mode** allows 5 Spotify accounts, including yours. You add each one by hand in the Spotify dashboard, your Spotify Premium must stay active, and the mode is non-commercial.
 - **Extended quota** (needed for a public launch) is only for organisations with a launched service and at least 250,000 monthly active users. AFTERIMAGE is not eligible, so a public launch needs a separate arrangement with Spotify. Whether such a route exists is unconfirmed.
-- **Charging for Pro** needs Spotify's written confirmation first.
 - **Removed for new apps:** recommendations, related artists, audio features, artist top tracks, browse and editorial playlists. The engine was designed around their absence.
 - **Before launch:**
   - check the attribution (Spotify logo, link-backs) against Spotify's Design Guidelines;
@@ -116,10 +115,10 @@ Two independent reviews (PROJECT_STATUS.md, "Latest results"; controls in docs/S
 - **First review:** no critical or high findings. Nine medium and low findings, all fixed with regression tests. Among them:
   - the owner role re-checked on every request;
   - guests limited per network;
-  - automations re-checked against the plan;
+  - automations re-checked against the current limits;
   - key rotation completed;
   - database error text kept out of logs;
-  - plan limits counted under a lock;
+  - saved and automated playlist limits counted under a lock;
   - development secrets refused on deployments;
   - IP headers trusted only where safe.
 - **Second review, of those fixes:** two medium and six low findings. All but one are fixed with tests. The one left: daily allowances are checked and then recorded, so a burst of parallel requests can exceed one by a few. The rate limits bound this.
@@ -147,7 +146,7 @@ Built in from the start:
 - **Concurrency limits:**
   - two imports of the same Spotify playlist started at the same moment can create two copies;
   - daily allowances can be exceeded by a few under a burst (section 8).
-- **Lowered plan limits:** when a plan's automation limit is lowered, the earliest-created automations keep running, not the most recently enabled.
+- **Lowered limits:** when the automation limit is lowered, the earliest-created automations keep running, not the most recently enabled.
 - **Engine quality:** measured only on the fictional demo catalogue. Real-catalogue quality, above all for broad genres, needs your ears once Spotify is connected. Without Spotify's genre data on tracks, fit is inferred from artists and search terms.
 - **Small:** in the "Add tracks" search, the first Escape clears the field and the second closes the panel.
 
@@ -169,23 +168,22 @@ All of these go only in Vercel's environment settings and your own `.env.local`,
 - **Today and for the private preview: US$0.** This uses Vercel Hobby, Supabase Free, Spotify Development Mode, a free scheduler and GitHub.
 - **Free-tier pressure:** Vercel's Active CPU allowance. The 5-minute scheduler tick should use roughly 15–45 minutes of the 4 hours a month; check it in Vercel's Usage page in the first week.
 - **Supabase Free:** pauses after a week without activity and has no downloadable backups. docs/DEPLOYMENT.md gives a `supabase db dump` backup routine.
-- **A commercial launch (only with your approval):** about US$45–50 a month (Vercel Pro and Supabase Pro), plus a domain if wanted, plus payment fees and tax once Pro is sold. Details in docs/COSTS.md.
+- **A public launch (only with your approval):** about US$45–50 a month (Vercel Pro and Supabase Pro), plus a domain if wanted. Details in docs/COSTS.md.
 
 Nothing has been bought or activated.
 
-## 12. Legal and commercial launch blockers
+## 12. Legal and launch blockers
 
 From docs/COMPLIANCE.md (a draft analysis, not legal advice):
 
-1. **Spotify:** the 5-user limit, extended quota only for organisations, and written permission needed before charging.
+1. **Spotify:** the 5-user limit and extended quota only for organisations.
 2. **Legal drafts:** need a lawyer's review, and the placeholders need filling: legal name, contact, governing state, database region.
 3. **A legal entity:** Spotify's extended access is for organisations only.
 4. **EU and UK representatives,** if those users are served.
 5. **Trademark:** a registered EU mark "AFTERIMAGE" exists in class 9 (software). Have an attorney check before investing in the name.
 6. **Hosting:** Vercel Hobby is non-commercial.
-7. **Tax and payments:** GST registration and Stripe, before Pro is sold.
-8. **Retention:** automate inactive-account deletion and settle what disconnecting deletes.
-9. **Your explicit approval** of any public launch.
+7. **Retention:** automate inactive-account deletion and settle what disconnecting deletes.
+8. **Your explicit approval** of any public launch.
 
 ## 13. Recommended next steps
 

@@ -2,7 +2,7 @@
 
 import "server-only";
 import { z } from "zod";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "../db";
 import { requireOwner } from "../auth/guards";
@@ -12,10 +12,10 @@ import { retryJob } from "../jobs/queue";
 import { normaliseInviteCode } from "../auth/preview";
 import { sha256Hex } from "../crypto";
 import { NotFoundError } from "../playlists";
-import { allPlanLimitsSchema, featureFlagsSchema, getFeatureFlags, getPlanLimitSettings, resetPlanLimitOverrides, setFeatureFlags, setPlanLimitOverrides } from "../settings";
+import { allUsageLimitsSchema, featureFlagsSchema, getFeatureFlags, getUsageLimitSettings, resetUsageLimitOverrides, setFeatureFlags, setUsageLimitOverrides } from "../settings";
 import { endOfLocalDay } from "../admin/dates";
 import { generateInviteCode } from "../admin/invite-code";
-import { DEFAULT_LIMITS } from "@/lib/plans";
+import { DEFAULT_LIMITS } from "@/lib/limits";
 import { markAllNotificationsRead, markNotificationRead } from "../notifications";
 import { run, type ActionResult } from "./result";
 
@@ -63,66 +63,6 @@ function refreshAdmin() {
   revalidatePath("/admin", "layout");
 }
 
-const grantInput = z.object({
-  userId: uuid,
-  until: z.union([z.literal("permanent"), dateString]),
-  note: z.string().max(200, "Keep the note under 200 characters.").optional(),
-});
-
-/**
- * Grants complimentary Pro (independent of billing), permanently or until the end of a day in the
- * owner's time zone. An existing complimentary grant is replaced, which is how an end date changes.
- */
-export async function grantComplimentaryProAction(input: unknown): Promise<ActionResult<{ id: string; replaced: number }>> {
-  return run("admin.grantPro", async () => {
-    const owner = await requireOwner();
-    await enforceRateLimit(LIMITS.adminAction, owner.id);
-    const data = grantInput.parse(input);
-    const endsAt = data.until === "permanent" ? null : futureDate(data.until, owner.timezone, "end");
-    const note = data.note ? clean(data.note) || null : null;
-    const target = await db().select({ id: schema.users.id, role: schema.users.role }).from(schema.users).where(eq(schema.users.id, data.userId)).limit(1);
-    if (!target[0]) throw new NotFoundError("User");
-    if (target[0].role === "owner") throw invalid("The owner always has full access; no grant is needed.");
-    const g = schema.entitlementGrants;
-    const now = new Date();
-    const result = await db().transaction(async (tx) => {
-      const replaced = await tx
-        .update(g)
-        .set({ revokedAt: now, revokedBy: owner.id })
-        .where(and(eq(g.userId, data.userId), eq(g.source, "complimentary"), isNull(g.revokedAt), or(isNull(g.endsAt), gt(g.endsAt, now))))
-        .returning({ id: g.id });
-      const [row] = await tx.insert(g).values({ userId: data.userId, plan: "pro", source: "complimentary", startsAt: now, endsAt, grantedBy: owner.id, note }).returning({ id: g.id });
-      return { id: row!.id, replaced: replaced.map((r) => r.id) };
-    });
-    await recordAudit(owner.id, "admin.grant_pro", { type: "user", id: data.userId }, { grantId: result.id, endsAt: endsAt?.toISOString() ?? null, replacedGrants: result.replaced, note });
-    refreshAdmin();
-    return { id: result.id, replaced: result.replaced.length };
-  });
-}
-
-/** Revokes a complimentary grant at once. Billing grants are managed by billing, not here. */
-export async function revokeGrantAction(input: unknown): Promise<ActionResult<null>> {
-  return run("admin.revokeGrant", async () => {
-    const owner = await requireOwner();
-    await enforceRateLimit(LIMITS.adminAction, owner.id);
-    const { grantId } = z.object({ grantId: uuid }).parse(input);
-    const g = schema.entitlementGrants;
-    const rows = await db()
-      .update(g)
-      .set({ revokedAt: new Date(), revokedBy: owner.id })
-      .where(and(eq(g.id, grantId), eq(g.source, "complimentary"), isNull(g.revokedAt)))
-      .returning({ id: g.id, userId: g.userId });
-    if (!rows[0]) {
-      const exists = await db().select({ source: g.source }).from(g).where(eq(g.id, grantId)).limit(1);
-      if (!exists[0]) throw new NotFoundError("Grant");
-      throw invalid(exists[0].source === "billing" ? "Billing grants end through billing, not here." : "This grant was already revoked.");
-    }
-    await recordAudit(owner.id, "admin.revoke_grant", { type: "entitlement_grant", id: grantId }, { userId: rows[0].userId });
-    refreshAdmin();
-    return null;
-  });
-}
-
 /** Re-queues a failed or dead job. */
 export async function retryJobAction(input: unknown): Promise<ActionResult<null>> {
   return run("admin.retryJob", async () => {
@@ -150,27 +90,27 @@ export async function updateFeatureFlagsAction(input: unknown): Promise<ActionRe
   });
 }
 
-export async function updatePlanLimitsAction(input: unknown): Promise<ActionResult<null>> {
-  return run("admin.updatePlanLimits", async () => {
+export async function updateUsageLimitsAction(input: unknown): Promise<ActionResult<null>> {
+  return run("admin.updateUsageLimits", async () => {
     const owner = await requireOwner();
     await enforceRateLimit(LIMITS.adminAction, owner.id);
-    const limits = allPlanLimitsSchema.parse(input);
-    const before = (await getPlanLimitSettings()).limits;
-    await setPlanLimitOverrides(limits, owner.id);
-    await recordAudit(owner.id, "admin.update_plan_limits", { type: "app_settings", id: "plan_limits" }, changes({ ...before }, { ...limits }));
+    const limits = allUsageLimitsSchema.parse(input);
+    const before = (await getUsageLimitSettings()).limits;
+    await setUsageLimitOverrides(limits, owner.id);
+    await recordAudit(owner.id, "admin.update_usage_limits", { type: "app_settings", id: "usage_limits" }, changes({ ...before }, { ...limits }));
     refreshAdmin();
     return null;
   });
 }
 
-export async function resetPlanLimitsAction(input: unknown): Promise<ActionResult<null>> {
-  return run("admin.resetPlanLimits", async () => {
+export async function resetUsageLimitsAction(input: unknown): Promise<ActionResult<null>> {
+  return run("admin.resetUsageLimits", async () => {
     const owner = await requireOwner();
     await enforceRateLimit(LIMITS.adminAction, owner.id);
     z.object({ confirm: z.literal(true) }).parse(input);
-    const before = (await getPlanLimitSettings()).limits;
-    await resetPlanLimitOverrides(owner.id);
-    await recordAudit(owner.id, "admin.reset_plan_limits", { type: "app_settings", id: "plan_limits" }, changes({ ...before }, { ...DEFAULT_LIMITS }));
+    const before = (await getUsageLimitSettings()).limits;
+    await resetUsageLimitOverrides(owner.id);
+    await recordAudit(owner.id, "admin.reset_usage_limits", { type: "app_settings", id: "usage_limits" }, changes({ ...before }, { ...DEFAULT_LIMITS }));
     refreshAdmin();
     return null;
   });

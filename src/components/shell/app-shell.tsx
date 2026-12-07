@@ -8,7 +8,8 @@ export interface ShellUser {
   displayName: string;
   avatarUrl: string | null;
   isOwner: boolean;
-  plan: string;
+  /** "Owner" or "Member": the account's role, shown under the name. */
+  role: string;
 }
 
 export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, children }: { user: ShellUser | null; provider: "spotify" | "demo" | null; unseenRuns?: number; ownerNotices?: number; children: React.ReactNode }) {
@@ -88,7 +89,7 @@ function AccountBlock({ user, provider, unseenRuns }: { user: ShellUser | null; 
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-fg">{user.displayName}</p>
-            <p className="truncate text-xs text-fg-subtle">{user.plan}</p>
+            <p className="truncate text-xs text-fg-subtle">{user.role}</p>
           </div>
           {unseenRuns > 0 ? <Badge tone="accent">{unseenRuns} new</Badge> : null}
         </div>

@@ -51,8 +51,8 @@ On every deployment (production or preview) the app refuses the development fall
 - Guests are limited per hashed network as well as per guest cookie (a cookie is free to discard): 240 calls per 10 minutes, 40 generations and 200 replacements per day per IPv4 address or IPv6 /64. Where no trustworthy address is available (and on a local machine) only the per-cookie limit applies, rather than one bucket for everyone.
 - IP addresses come from `X-Real-IP` / `X-Forwarded-For` only where they can be trusted: on Vercel, locally, or with `TRUST_PROXY_HEADERS=1`. Otherwise per-IP limits on sign-in and invites share one bucket (stricter, never looser).
 - Security events from unauthenticated requests (bad cron secret, bad OAuth state, failed Origin check) are recorded at most 20 per IP hash per 10 minutes, and a refused request records one `rate_limited` event per window, so floods can't fill the log.
-- Limits on saved and automated playlists are counted and written under a per-user advisory lock; automations are re-checked against the current plan before each scheduled run.
-- Plan allowances (daily generations, replacements, imports; saved and automated playlist counts) are enforced on the server.
+- Limits on saved and automated playlists are counted and written under a per-user advisory lock; automations are re-checked against the current usage limits before each scheduled run.
+- Usage limits (daily generations, replacements, imports; saved and automated playlist counts) are enforced on the server.
 - Spotify calls go through one client that honours `Retry-After`, retries with backoff, caps calls per operation, and records usage per day.
 - Request bodies for server actions are capped at 512 KB; playlists at 500 items; every string has a maximum length.
 

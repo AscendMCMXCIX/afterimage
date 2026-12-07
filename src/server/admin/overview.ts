@@ -17,8 +17,7 @@ export interface SystemHealth {
 }
 
 export interface Overview {
-  users: { total: number; active7: number; active30: number; demo: number };
-  pro: { complimentary: number; billing: number };
+  users: { total: number; active7: number; active30: number; demo: number; new30: number };
   generations: { today: number; week: number };
   automations: { active: number; paused: number; dueNext24h: number };
   jobs: { queued: number; running: number; failed: number; dead: number };
@@ -62,25 +61,16 @@ export async function getOverview(now = new Date()): Promise<Overview> {
   const u = schema.users;
   const a = schema.automations;
 
-  const [users, pro, gens, autos, due, jobs, errors, spotify, flags] = await Promise.all([
+  const [users, gens, autos, due, jobs, errors, spotify, flags] = await Promise.all([
     db()
       .select({
         total: count(),
         active7: sql<number>`count(*) filter (where ${u.lastActiveAt} >= now() - interval '7 days')`.mapWith(Number),
         active30: sql<number>`count(*) filter (where ${u.lastActiveAt} >= now() - interval '30 days')`.mapWith(Number),
         demo: sql<number>`count(*) filter (where ${u.isDemo})`.mapWith(Number),
+        new30: sql<number>`count(*) filter (where ${u.createdAt} >= now() - interval '30 days')`.mapWith(Number),
       })
       .from(u),
-    db().execute<{ billing: number; complimentary: number }>(sql`
-      select count(*) filter (where t.billing)::int as billing,
-             count(*) filter (where t.comp and not t.billing)::int as complimentary
-      from (
-        select g.user_id, bool_or(g.source = 'billing') as billing, bool_or(g.source = 'complimentary') as comp
-        from entitlement_grants g
-        join users usr on usr.id = g.user_id and usr.role = 'user'
-        where g.revoked_at is null and g.starts_at <= now() and (g.ends_at is null or g.ends_at > now())
-        group by g.user_id
-      ) t`),
     db()
       .select({
         today: sql<number>`count(*) filter (where ${schema.usageEvents.createdAt} >= ${startOfDay.toISOString()}::timestamptz)`.mapWith(Number),
@@ -120,8 +110,7 @@ export async function getOverview(now = new Date()): Promise<Overview> {
 
   const jobCount = (s: string) => n(jobs.find((j) => j.status === s)?.n);
   return {
-    users: { total: n(users[0]?.total), active7: n(users[0]?.active7), active30: n(users[0]?.active30), demo: n(users[0]?.demo) },
-    pro: { complimentary: n(pro[0]?.complimentary), billing: n(pro[0]?.billing) },
+    users: { total: n(users[0]?.total), active7: n(users[0]?.active7), active30: n(users[0]?.active30), demo: n(users[0]?.demo), new30: n(users[0]?.new30) },
     generations: { today: n(gens[0]?.today), week: n(gens[0]?.week) },
     automations: { active: n(autos[0]?.active), paused: n(autos[0]?.paused), dueNext24h: n(due[0]?.n) },
     jobs: { queued: jobCount("queued"), running: jobCount("running"), failed: jobCount("failed"), dead: jobCount("dead") },

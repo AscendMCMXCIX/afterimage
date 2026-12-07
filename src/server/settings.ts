@@ -2,15 +2,15 @@ import "server-only";
 import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { DEFAULT_LIMITS, mergeLimits, type PlanId, type PlanLimits } from "@/lib/plans";
+import { AUDIENCES, DEFAULT_LIMITS, mergeLimits, type Audience, type UsageLimits } from "@/lib/limits";
 import { db, schema } from "./db";
 
 /*
   Owner-controlled settings in app_settings.
   - "feature_flags": global switches (guest mode, new accounts, automation kill switch) and an
     optional maintenance message. Missing or malformed values fall back to the defaults field by field.
-  - "plan_limits": overrides of the plan numbers in src/lib/plans.ts. Only values that differ from
-    the defaults are stored, so a later change to a default in code still applies.
+  - "usage_limits": overrides of the guest and member limits in src/lib/limits.ts. Only values that
+    differ from the defaults are stored, so a later change to a default in code still applies.
   Reads are cached per request with React cache().
 */
 
@@ -43,7 +43,7 @@ export const featureFlagsSchema = z.object({
 });
 
 const FLAGS_KEY = "feature_flags";
-const LIMITS_KEY = "plan_limits";
+const LIMITS_KEY = "usage_limits";
 
 function readFlags(value: unknown): FeatureFlags {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
@@ -76,73 +76,72 @@ export async function setFeatureFlags(flags: FeatureFlags, actorUserId: string |
   return clean;
 }
 
-/* Plan limit overrides */
+/* Usage limit overrides */
 
-export type PlanLimitOverrides = Partial<Record<PlanId, Partial<PlanLimits>>>;
+export type UsageLimitOverrides = Partial<Record<Audience, Partial<UsageLimits>>>;
 
 const int = (min: number, max: number, what: string) => z.number().int(`${what} must be a whole number.`).min(min, `${what} must be at least ${min}.`).max(max, `${what} can be at most ${max}.`);
 
 /** Allowed ranges for each limit (validated on save). */
-export const LIMIT_RANGES: Record<Exclude<keyof PlanLimits, "automationFrequency" | "advancedCuration">, { min: number; max: number; label: string }> = {
+export const LIMIT_RANGES: Record<Exclude<keyof UsageLimits, "automationFrequency">, { min: number; max: number; label: string }> = {
   generationsPerDay: { min: 0, max: 10_000, label: "Generations a day" },
   replacementsPerDay: { min: 0, max: 100_000, label: "Replacements a day" },
   importsPerDay: { min: 0, max: 10_000, label: "Imports a day" },
   savedPlaylists: { min: 0, max: 10_000, label: "Saved playlists" },
-  managedPlaylists: { min: 0, max: 1_000, label: "Managed playlists" },
+  managedPlaylists: { min: 0, max: 1_000, label: "Automated playlists" },
   versionsKept: { min: 0, max: 1_000, label: "Versions kept" },
   maxDurationMinutes: { min: 10, max: 600, label: "Longest playlist (minutes)" },
 };
 
-const planLimitsSchema = z.object({
+const usageLimitsSchema = z.object({
   generationsPerDay: int(LIMIT_RANGES.generationsPerDay.min, LIMIT_RANGES.generationsPerDay.max, "Generations a day"),
   replacementsPerDay: int(LIMIT_RANGES.replacementsPerDay.min, LIMIT_RANGES.replacementsPerDay.max, "Replacements a day"),
   importsPerDay: int(LIMIT_RANGES.importsPerDay.min, LIMIT_RANGES.importsPerDay.max, "Imports a day"),
   savedPlaylists: int(LIMIT_RANGES.savedPlaylists.min, LIMIT_RANGES.savedPlaylists.max, "Saved playlists"),
-  managedPlaylists: int(LIMIT_RANGES.managedPlaylists.min, LIMIT_RANGES.managedPlaylists.max, "Managed playlists"),
+  managedPlaylists: int(LIMIT_RANGES.managedPlaylists.min, LIMIT_RANGES.managedPlaylists.max, "Automated playlists"),
   versionsKept: int(LIMIT_RANGES.versionsKept.min, LIMIT_RANGES.versionsKept.max, "Versions kept"),
   maxDurationMinutes: int(LIMIT_RANGES.maxDurationMinutes.min, LIMIT_RANGES.maxDurationMinutes.max, "Longest playlist"),
   automationFrequency: z.enum(["none", "weekly", "daily"]),
-  advancedCuration: z.boolean(),
-}) satisfies z.ZodType<PlanLimits>;
+}) satisfies z.ZodType<UsageLimits>;
 
-/** Full limits for every plan, as submitted from the dashboard. */
-export const allPlanLimitsSchema = z.object({ guest: planLimitsSchema, free: planLimitsSchema, pro: planLimitsSchema });
+/** Full limits for guests and members, as submitted from the dashboard. */
+export const allUsageLimitsSchema = z.object({ guest: usageLimitsSchema, member: usageLimitsSchema });
 
 /** Only the values that differ from the defaults. */
-export function overridesFrom(limits: Record<PlanId, PlanLimits>): PlanLimitOverrides {
-  const out: PlanLimitOverrides = {};
-  for (const plan of ["guest", "free", "pro"] as PlanId[]) {
-    const diff: Partial<PlanLimits> = {};
-    for (const key of Object.keys(DEFAULT_LIMITS[plan]) as (keyof PlanLimits)[]) {
-      if (limits[plan][key] !== DEFAULT_LIMITS[plan][key]) (diff as Record<string, unknown>)[key] = limits[plan][key];
+export function overridesFrom(limits: Record<Audience, UsageLimits>): UsageLimitOverrides {
+  const out: UsageLimitOverrides = {};
+  for (const audience of AUDIENCES) {
+    const diff: Partial<UsageLimits> = {};
+    for (const key of Object.keys(DEFAULT_LIMITS[audience]) as (keyof UsageLimits)[]) {
+      if (limits[audience][key] !== DEFAULT_LIMITS[audience][key]) (diff as Record<string, unknown>)[key] = limits[audience][key];
     }
-    if (Object.keys(diff).length > 0) out[plan] = diff;
+    if (Object.keys(diff).length > 0) out[audience] = diff;
   }
   return out;
 }
 
-export interface PlanLimitSettings {
-  limits: Record<PlanId, PlanLimits>;
-  overrides: PlanLimitOverrides;
+export interface UsageLimitSettings {
+  limits: Record<Audience, UsageLimits>;
+  overrides: UsageLimitOverrides;
   updatedAt: Date | null;
 }
 
-/** Effective plan limits with the stored overrides. Cached per request. */
-export const getPlanLimitSettings = cache(async (): Promise<PlanLimitSettings> => {
+/** Effective usage limits with the stored overrides. Cached per request. */
+export const getUsageLimitSettings = cache(async (): Promise<UsageLimitSettings> => {
   const row = await readSetting(LIMITS_KEY);
-  const limits = mergeLimits((row?.value as PlanLimitOverrides | null) ?? null);
+  const limits = mergeLimits((row?.value as UsageLimitOverrides | null) ?? null);
   return { limits, overrides: overridesFrom(limits), updatedAt: row?.updatedAt ?? null };
 });
 
-/** Validates the full limits for every plan and stores only the differences from the defaults. */
-export async function setPlanLimitOverrides(limits: Record<PlanId, PlanLimits>, actorUserId: string | null): Promise<PlanLimitOverrides> {
-  const clean = allPlanLimitsSchema.parse(limits);
+/** Validates the full limits for guests and members and stores only the differences from the defaults. */
+export async function setUsageLimitOverrides(limits: Record<Audience, UsageLimits>, actorUserId: string | null): Promise<UsageLimitOverrides> {
+  const clean = allUsageLimitsSchema.parse(limits);
   const overrides = overridesFrom(clean);
   await writeSetting(LIMITS_KEY, overrides, actorUserId);
   return overrides;
 }
 
-export async function resetPlanLimitOverrides(actorUserId: string | null): Promise<void> {
+export async function resetUsageLimitOverrides(actorUserId: string | null): Promise<void> {
   await writeSetting(LIMITS_KEY, {}, actorUserId);
 }
 

@@ -4,16 +4,16 @@ import { formatBytes, groupThousands } from "./format";
 
   Everything here is an ESTIMATE built from published list prices and assumed per-operation
   compute, not a quote. Prices come from docs/research/INFRA_AND_METADATA_RESEARCH.md (Vercel,
-  Supabase, Stripe AU) and should be re-checked on the providers' pricing pages before any decision
-  that costs money. Costs are in US dollars (what Vercel and Supabase bill); subscription prices
-  and Stripe fees are in Australian dollars (Stripe AU), converted with an assumed exchange rate.
+  Supabase) and should be re-checked on the providers' pricing pages before any decision that
+  costs money. Costs are in US dollars, what Vercel and Supabase bill. AFTERIMAGE is free for
+  everyone, so this models what running it costs, never revenue.
 */
 
 export type UsageKind = "generate" | "replace" | "refresh" | "import" | "export";
-export type Cohort = "free" | "complimentary" | "paying" | "guest" | "owner";
+export type Cohort = "member" | "guest" | "owner";
 
-export const COHORTS: Cohort[] = ["free", "complimentary", "paying", "guest", "owner"];
-export const COHORT_LABEL: Record<Cohort, string> = { free: "Free", complimentary: "Complimentary Pro", paying: "Paying Pro", guest: "Guest", owner: "Owner" };
+export const COHORTS: Cohort[] = ["member", "guest", "owner"];
+export const COHORT_LABEL: Record<Cohort, string> = { member: "Members", guest: "Guests", owner: "Owner" };
 
 /** One cohort's activity over the last 30 days (treated as one month). */
 export interface CohortUsage {
@@ -35,9 +35,7 @@ export interface CostLine {
 }
 
 export interface CostAssumptions {
-  /** US dollars per Australian dollar (assumed; check the current rate). */
-  usdPerAud: number;
-  /** Paid launch stack, per month, before usage. */
+  /** Paid hosting stack, per month, before usage. */
   launchFixed: CostLine[];
   /** Vercel Active CPU, on demand, US$ per hour. */
   activeCpuUsdPerHour: number;
@@ -54,18 +52,14 @@ export interface CostAssumptions {
   /** Disk included with Supabase Pro, bytes, and the price beyond it. */
   launchDbIncludedBytes: number;
   launchDbExtraUsdPerGb: number;
-  stripe: { domesticPct: number; internationalPct: number; fixedAud: number; billingPct: number };
-  /** Share of subscribers paying with an international card (0..1). */
-  internationalShare: number;
 }
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
 export const DEFAULT_ASSUMPTIONS: CostAssumptions = {
-  usdPerAud: 0.65,
   launchFixed: [
-    { label: "Vercel Pro (1 seat)", usd: 20, note: "Commercial use and per-minute cron; includes US$20 usage credit." },
+    { label: "Vercel Pro (1 seat)", usd: 20, note: "Higher limits, per-minute cron and terms for a public service; includes US$20 usage credit." },
     { label: "Supabase Pro", usd: 25, note: "Daily backups, no pausing, 8 GB disk, 250 GB egress." },
     { label: "Spotify Web API", usd: 0, note: "No fee for API access." },
   ],
@@ -77,25 +71,18 @@ export const DEFAULT_ASSUMPTIONS: CostAssumptions = {
   freeDbBytes: 500 * MB,
   launchDbIncludedBytes: 8 * GB,
   launchDbExtraUsdPerGb: 0.125,
-  stripe: { domesticPct: 0.017, internationalPct: 0.035, fixedAud: 0.3, billingPct: 0.007 },
-  internationalShare: 0.25,
 };
 
 /** Plain-language list of the assumptions, shown beside the estimate. */
 export function assumptionNotes(a: CostAssumptions = DEFAULT_ASSUMPTIONS): string[] {
   const cpu = a.cpuSecondsPerEvent;
   return [
-    "Now: Vercel Hobby, Supabase Free (500 MB database) and the Spotify API (no fee) cost nothing within their limits. Hobby is for non-commercial use only, so charging users needs the paid stack.",
-    `Paid launch stack: ${a.launchFixed.map((l) => `${l.label} ${formatUsd(l.usd)}`).join(", ")} a month (about US$45–50 before usage).`,
+    "Now: Vercel Hobby, Supabase Free (500 MB database) and the Spotify API (no fee) cost nothing within their limits. The paid stack is only needed if usage outgrows them or a public launch needs its terms.",
+    `Paid hosting stack: ${a.launchFixed.map((l) => `${l.label} ${formatUsd(l.usd)}`).join(", ")} a month (about US$45–50 before usage).`,
     `Compute: ${formatUsd(a.activeCpuUsdPerHour, 3)} per Active CPU hour; assumed ${cpu.generate} s per generation, ${cpu.refresh} s per refresh, ${cpu.import} s per import, ${cpu.export} s per export, ${cpu.replace} s per replacement, plus ${a.baselineCpuSecondsPerUser.registered} s a month per active member and ${a.baselineCpuSecondsPerUser.guest} s per guest for page loads.`,
     `Vercel Pro's ${formatUsd(a.includedUsageCreditUsd)} monthly usage credit is applied before compute is billed.`,
-    `Stripe (Australia): ${pct(a.stripe.domesticPct)} + A$${a.stripe.fixedAud.toFixed(2)} domestic cards, ${pct(a.stripe.internationalPct)} + A$${a.stripe.fixedAud.toFixed(2)} international, plus ${pct(a.stripe.billingPct)} for Billing.`,
-    `Exchange rate assumed: A$1 = US$${a.usdPerAud.toFixed(2)}. Usage is the last 30 days, treated as one month.`,
+    "Usage is the last 30 days, treated as one month.",
   ];
-}
-
-function pct(x: number): string {
-  return `${(Math.round(x * 1000) / 10).toString()}%`;
 }
 
 export function registeredCohort(c: Cohort): boolean {
@@ -152,7 +139,7 @@ export interface CohortCost {
   totalUsdPerUser: number | null;
 }
 
-/** Per-person monthly cost by cohort on the paid launch stack. */
+/** Per-person monthly cost by cohort on the paid hosting stack. */
 export function cohortCosts(inputs: CostInputs, a: CostAssumptions = DEFAULT_ASSUMPTIONS): CohortCost[] {
   const est = estimateMonthly(inputs, a);
   const people = COHORTS.reduce((s, c) => s + inputs.cohorts[c].users, 0);
@@ -163,44 +150,6 @@ export function cohortCosts(inputs: CostInputs, a: CostAssumptions = DEFAULT_ASS
     const usage = cpuSecondsToUsd(cohortCpuSeconds(cohort, u, a), a) / u.users;
     return { cohort, users: u.users, usageUsdPerUser: usage, sharedUsdPerUser: shared, totalUsdPerUser: usage + (shared ?? 0) };
   });
-}
-
-/** Stripe's fee on one monthly charge, in A$, blended by the international-card share. */
-export function stripeFeeAud(priceAud: number, a: CostAssumptions = DEFAULT_ASSUMPTIONS): number {
-  if (priceAud <= 0) return 0;
-  const share = clamp(a.internationalShare, 0, 1);
-  const cardPct = (1 - share) * a.stripe.domesticPct + share * a.stripe.internationalPct;
-  return priceAud * (cardPct + a.stripe.billingPct) + a.stripe.fixedAud;
-}
-
-export interface BreakEven {
-  priceAud: number;
-  feeAud: number;
-  netAud: number;
-  netUsd: number;
-  /** Compute cost of one more paying subscriber per month (US$). */
-  marginalUsd: number;
-  /** Monthly cost to cover on the paid stack (US$). */
-  monthlyCostUsd: number;
-  /** Paying subscribers needed; null when a subscription never covers its own cost. */
-  subscribers: number | null;
-}
-
-/** Paying subscribers needed to cover the paid launch stack at a monthly price. */
-export function breakEven(inputs: CostInputs, priceAud: number, a: CostAssumptions = DEFAULT_ASSUMPTIONS): BreakEven {
-  const est = estimateMonthly(inputs, a);
-  const feeAud = stripeFeeAud(priceAud, a);
-  const netAud = priceAud - feeAud;
-  const netUsd = netAud * a.usdPerAud;
-  const ref = (["paying", "complimentary", "free"] as Cohort[]).find((c) => inputs.cohorts[c].users > 0);
-  const marginalUsd = ref ? cpuSecondsToUsd(cohortCpuSeconds(ref, inputs.cohorts[ref], a), a) / inputs.cohorts[ref].users : cpuSecondsToUsd(a.baselineCpuSecondsPerUser.registered, a);
-  const perSub = netUsd - marginalUsd;
-  const subscribers = perSub > 0 ? Math.ceil(est.launch.totalUsd / perSub - 1e-9) : null;
-  return { priceAud, feeAud, netAud, netUsd, marginalUsd, monthlyCostUsd: est.launch.totalUsd, subscribers };
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, n));
 }
 
 /* Deterministic formatting (same output on the server and in every browser). */
@@ -220,10 +169,6 @@ export function formatUsd(n: number, decimals = 2): string {
   return money("US$", n, decimals);
 }
 
-export function formatAud(n: number, decimals = 2): string {
-  return money("A$", n, decimals);
-}
-
 export function formatHours(h: number): string {
   if (h > 0 && h < 0.01) return "<0.01 h";
   const [i, f] = Math.max(0, h).toFixed(2).split(".");
@@ -231,5 +176,5 @@ export function formatHours(h: number): string {
 }
 
 export function emptyCostInputs(): CostInputs {
-  return { dbSizeBytes: 0, cohorts: { free: { users: 0, events: {} }, complimentary: { users: 0, events: {} }, paying: { users: 0, events: {} }, guest: { users: 0, events: {} }, owner: { users: 0, events: {} } } };
+  return { dbSizeBytes: 0, cohorts: { member: { users: 0, events: {} }, guest: { users: 0, events: {} }, owner: { users: 0, events: {} } } };
 }
