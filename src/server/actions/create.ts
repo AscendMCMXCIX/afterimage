@@ -4,7 +4,7 @@ import "server-only";
 import { z } from "zod";
 import type { PlaylistDraft, PlaylistItem, Reference } from "@/lib/playlist-types";
 import { generationRequestSchema, identitySchema, itemsSchema } from "@/lib/validation";
-import { generatePlaylist, replacementsFor } from "@/engine/pipeline";
+import { GenerationInputError, generatePlaylist, replacementsFor } from "@/engine/pipeline";
 import { getCurrentUser } from "../auth/session";
 import { currentPreviewPass, passStillValid } from "../auth/preview";
 import { AuthError } from "../auth/guards";
@@ -21,6 +21,8 @@ import { curationStateSchema } from "@/lib/curation-state";
 import { generateV2, metadataProvider, replacementsV2 } from "../curation/engine";
 import type { Track } from "@/lib/playlist-types";
 import type { StageReporter } from "@/lib/generation-stages";
+import { MAX_ANSWER_CHARS, parseAnswer } from "@/lib/creative/answer";
+import { draftFromAnswer } from "../creative/handoff";
 
 /** Who is asking: a signed-in user, or a guest admitted by the preview (verified first, before any other work). */
 async function caller() {
@@ -132,6 +134,28 @@ export async function generateAction(input: unknown, onStage?: unknown): Promise
       return (await generatePlaylist({ source, feedback, playlistTracks, maxCalls: 60, onStage: report }, { ...request, seed: Math.floor(Math.random() * 2 ** 31) })).draft;
     });
     report?.("finish");
+    if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
+    return draft;
+  });
+}
+
+const chatGptInput = z.object({ request: generationRequestSchema.omit({ curation: true }), answer: z.string().max(MAX_ANSWER_CHARS) });
+
+/**
+ * The manual ChatGPT handoff (docs/CHATGPT.md): turns an answer the person pasted from their own
+ * ChatGPT into a draft, by matching each suggested track on the music service. Same guards, limits
+ * and daily allowance as generating. AFTERIMAGE sends nothing to ChatGPT or any other AI here.
+ */
+export async function importChatGptAnswerAction(input: unknown): Promise<ActionResult<PlaylistDraft>> {
+  return run("action.chatgpt_import", async () => {
+    const who = await caller();
+    await limitCaller(who, LIMITS.generate, LIMITS.guestGenerateDay);
+    const { request, answer } = chatGptInput.parse(input);
+    const parsed = parseAnswer(answer);
+    if (!parsed.ok) throw new GenerationInputError(parsed.error);
+    const allowance = await allowanceFor(who.user);
+    if (request.targetDurationMs > allowance.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(allowance.limits.maxDurationMinutes / 60)} hours long.`);
+    const draft = await withAllowance(allowance, who.subject, "generate", async () => draftFromAnswer({ source: await catalogFor(who.user?.id ?? null) }, request, parsed.answer));
     if (activeProvider() === "demo") draft.summary.limitations.unshift("Demo mode: these tracks come from a fictional demo catalogue, not a real music service.");
     return draft;
   });

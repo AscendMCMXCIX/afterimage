@@ -7,7 +7,9 @@ import { revalidatePath } from "next/cache";
 import type { IdentityProfile, PlaylistItem } from "@/lib/playlist-types";
 import { generationRequestSchema, identitySchema, itemsSchema, uuid } from "@/lib/validation";
 import { buildIdentity, diffPlaylists, type PlaylistDiff } from "@/engine/operations";
-import { rebuildPlaylist, refreshPlaylist } from "@/engine/pipeline";
+import { GenerationInputError, rebuildPlaylist, refreshPlaylist } from "@/engine/pipeline";
+import { MAX_ANSWER_CHARS, parseAnswer } from "@/lib/creative/answer";
+import { matchSuggestions, selectMatched, unmatchedNote } from "../creative/handoff";
 import { sequence } from "@/engine/sequence";
 import { trackKey } from "@/engine/track-text";
 import { hashString } from "@/engine/random";
@@ -204,6 +206,25 @@ export interface Proposal {
   curation?: { recordings: Record<string, string>; recentlyRemoved: string[] };
 }
 
+/** The tracks a proposal starts from: the latest version, or the music service's copy if it was edited there. */
+async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof getOwnedPlaylist>>): Promise<{ items: PlaylistItem[]; externalChange: boolean; notes: string[] }> {
+  let items = await currentItems(playlist);
+  let externalChange = false;
+  const notes: string[] = [];
+  if (playlist.providerPlaylistId) {
+    const library = await libraryFor(userId).catch(() => null);
+    if (library) {
+      const remote = await readRemote(library, playlist);
+      if (remote.externalChange && remote.remoteTracks) {
+        externalChange = true;
+        items = adoptRemote(items, remote.remoteTracks);
+        notes.push("This playlist was edited outside AFTERIMAGE; the proposal starts from that latest version.");
+      }
+    }
+  }
+  return { items, externalChange, notes };
+}
+
 /**
  * Proposes a modification without applying it: Preserve & optimise (order only), Smart Refresh
  * (rotate a share) or Full Rebuild (substantially new). The user reviews the diff, then applies.
@@ -214,20 +235,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
     await enforceRateLimit(LIMITS.generate, user.id);
     const data = z.object({ id: uuid, mode: z.enum(["preserve", "smart", "rebuild"]), rotationPercent: z.number().int().min(5).max(60).default(15) }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.id);
-    let items = await currentItems(playlist);
-    let externalChange = false;
-    const notes: string[] = [];
-    if (playlist.providerPlaylistId) {
-      const library = await libraryFor(user.id).catch(() => null);
-      if (library) {
-        const remote = await readRemote(library, playlist);
-        if (remote.externalChange && remote.remoteTracks) {
-          externalChange = true;
-          items = adoptRemote(items, remote.remoteTracks);
-          notes.push("This playlist was edited outside AFTERIMAGE; the proposal starts from that latest version.");
-        }
-      }
-    }
+    const { items, externalChange, notes } = await startingPoint(user.id, playlist);
     const seed = hashString(`${playlist.id}:${Date.now()}`);
     const flags = await getFeatureFlags();
     const state = flags.curationV2 ? playlist.request?.curation : undefined;
@@ -277,6 +285,59 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       notes,
       externalChange,
       ...(curation ? { curation } : {}),
+    };
+  });
+}
+
+/**
+ * Smart refresh from a ChatGPT answer the person pasted (docs/CHATGPT.md): swaps a share of the
+ * tracks that are neither locked nor pinned for ChatGPT's suggestions that match on the music
+ * service, at evenly spread positions. Returns an ordinary "smart" proposal, so the person reviews
+ * and applies it exactly like the built-in refresh. Nothing is sent to ChatGPT from here.
+ */
+export async function proposeFromChatGptAction(input: unknown): Promise<ActionResult<Proposal>> {
+  return run("action.propose_chatgpt", async () => {
+    const user = await member();
+    await enforceRateLimit(LIMITS.generate, user.id);
+    const data = z.object({ id: uuid, answer: z.string().max(MAX_ANSWER_CHARS), rotationPercent: z.number().int().min(5).max(60).default(15) }).parse(input);
+    const parsed = parseAnswer(data.answer);
+    if (!parsed.ok) throw new GenerationInputError(parsed.error);
+    const playlist = await getOwnedPlaylist(user.id, data.id);
+    const { items, externalChange, notes } = await startingPoint(user.id, playlist);
+    const swappable = items.map((it, i) => (it.locked || it.pinned ? -1 : i)).filter((i) => i >= 0);
+    if (!swappable.length) throw new GenerationInputError("Every track in this playlist is locked or pinned, so there is nothing to swap.");
+    const wanted = Math.max(1, Math.round((swappable.length * data.rotationPercent) / 100));
+    const advanced = playlist.request?.advanced;
+    const allowance = await allowanceFor(user);
+    const sel = await withAllowance(allowance, { userId: user.id }, "generate", async () => {
+      const catalog = await catalogFor(user.id);
+      const matched = await matchSuggestions({ source: catalog }, parsed.answer.tracks, { avoidExplicit: advanced?.explicit === "avoid" });
+      return { ...selectMatched(parsed.answer.tracks, matched.tracks, { advanced, keep: items, maxCount: wanted }), stoppedEarly: matched.stoppedEarly };
+    });
+    if (!sel.items.length) throw new GenerationInputError(sel.stoppedEarly ? "The music service's search limit was reached before any suggestion could be looked up. Try again in a few minutes." : "None of ChatGPT's suggestions could be used: they weren't found on the music service, are already in the playlist, or are left out by your settings. Ask ChatGPT for different tracks, then paste the new answer.");
+    // Evenly spread positions among the swappable tracks, so the new tracks are woven through the list.
+    const n = sel.items.length;
+    const positions = Array.from({ length: n }, (_, k) => swappable[Math.floor(((k + 0.5) * swappable.length) / n)]!);
+    const proposed = items.slice();
+    positions.forEach((pos, k) => {
+      proposed[pos] = sel.items[k]!;
+    });
+    notes.push(`Refreshed with ChatGPT: ${n} of ${swappable.length} unlocked tracks swapped for its suggestions, matched on the music service by title and artist. Locked and pinned tracks stay where they are.`);
+    if (n < wanted) notes.push(`You asked to swap ${wanted}; only ${n} usable suggestion${n === 1 ? " was" : "s were"} found.`);
+    const missing = unmatchedNote(sel.unmatched);
+    if (missing) notes.push(missing);
+    if (sel.filtered) notes.push(`${sel.filtered} matched suggestion${sel.filtered === 1 ? " was" : "s were"} already in the playlist or left out by your settings.`);
+    const d: PlaylistDiff = diffPlaylists(items, proposed);
+    const removedKeys = new Set(d.removed.map((t) => trackKey(t)));
+    return {
+      mode: "smart",
+      baseVersion: playlist.currentVersion,
+      items: proposed,
+      diff: { added: d.added.length, removed: d.removed.length, moved: d.moved, kept: d.kept.length },
+      addedKeys: d.added.map((t) => trackKey(t)),
+      removedItems: items.filter((i) => removedKeys.has(trackKey(i.track))),
+      notes,
+      externalChange,
     };
   });
 }
