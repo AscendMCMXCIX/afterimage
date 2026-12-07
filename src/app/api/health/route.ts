@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/server/db";
+import { log } from "@/server/log";
 import { isDemoMode, isProductionDeployment, missingProductionSettings, previewIsPrivate, spotifyConfigured } from "@/server/env";
 
 /** Liveness and readiness. Reports names of missing settings only, never values. */
@@ -8,8 +9,11 @@ export async function GET() {
   let database = "ok";
   try {
     await db().execute(sql`select 1`);
-  } catch {
+  } catch (err) {
     database = "unavailable";
+    // The error's code only (e.g. CONNECTION_CLOSED, ECONNRESET): never its message, which can name hosts.
+    const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code).slice(0, 40) : "unknown";
+    log.warn("health: database check failed", { code });
   }
   const missing = isProductionDeployment() ? missingProductionSettings() : [];
   const ok = database === "ok" && missing.length === 0;
