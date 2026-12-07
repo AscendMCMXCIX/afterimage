@@ -132,11 +132,15 @@ test.describe("keyboard", () => {
     // Its instructions are exposed to assistive technology.
     await expect(page.locator(":focus")).toHaveAttribute("aria-describedby", /.+/);
 
+    // Each step waits for what a screen reader is told, not a fixed time (fixed waits were flaky in WebKit).
+    const announced = page.locator('[id^="DndLiveRegion"]');
     await page.keyboard.press("Space");
-    await page.waitForTimeout(150);
+    // "Picked up …" is followed at once by where it is over.
+    await expect(announced).toContainText(`${before[0]} is over position 1`);
     await page.keyboard.press("ArrowDown");
-    await page.waitForTimeout(250);
+    await expect(announced).toContainText(`${before[0]} is over position 2`);
     await page.keyboard.press("Space");
+    await expect(announced).toContainText(`${before[0]} dropped at position 2`);
     await expect.poll(() => trackTitles(page)).not.toEqual(before);
     const after = await trackTitles(page);
     expect(after[1]).toBe(before[0]);
