@@ -60,8 +60,8 @@ export function sanitiseProfile(raw: unknown): PreferenceProfile {
     return {
       favourGenres: genres(v.favourGenres),
       avoidGenres: genres(v.avoidGenres),
-      avoidArtists: uniq(artists, (a) => a.mbid).slice(0, 100),
-      avoidRecordings: uniq((Array.isArray(v.avoidRecordings) ? v.avoidRecordings : []).filter((m): m is string => typeof m === "string" && ID.test(m))).slice(0, 500),
+      avoidArtists: uniq(artists, (a) => a.mbid).slice(-100),
+      avoidRecordings: uniq((Array.isArray(v.avoidRecordings) ? v.avoidRecordings : []).filter((m): m is string => typeof m === "string" && ID.test(m))).slice(-500),
       discovery: num(v.discovery, 0, 1),
       maxPerArtist: num(v.maxPerArtist, 1, 10),
       explicit: v.explicit === "allow" || v.explicit === "avoid" ? v.explicit : null,

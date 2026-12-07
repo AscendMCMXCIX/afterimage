@@ -57,3 +57,15 @@ describe("preference profile", () => {
     expect(applyPreferences(intent, p, null).excludedRecordings).toContain(MBID);
   });
 });
+
+describe("full lists (review finding 5)", () => {
+  it("a new “not for me” still lands when the list is full; the oldest entry goes", () => {
+    const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+    const p = emptyProfile();
+    p.permanent.avoidRecordings = Array.from({ length: 500 }, (_, n) => id(n));
+    const next = recordNotForMe(p, id(999), null);
+    expect(next.permanent.avoidRecordings).toHaveLength(500);
+    expect(next.permanent.avoidRecordings).toContain(id(999));
+    expect(next.permanent.avoidRecordings).not.toContain(id(0));
+  });
+});

@@ -215,7 +215,12 @@ What is verified by tests:
 - the database budget, including concurrent reservations (`tests/db/curation.test.ts`);
 - RLS on the three new tables, with nothing granted to Supabase's Data API roles (same file);
 - every new server action establishes the caller first (`src/server/actions/guards.test.ts` and `tests/unit/server-actions.test.ts`, run by `pnpm verify`);
-- preferences are sanitised: unknown genres dropped, sizes capped;
+- preferences are sanitised: unknown genres dropped, sizes capped, and full lists keep the newest entries;
+- the stored playlist intent excludes the music profile, so switching the profile off takes effect (`pipeline.test.ts`);
+- a stored curation state always fits its schema (`src/lib/curation-state.test.ts`);
+- replacement suggestions for a saved playlist read its state from the owner's row, never from the browser, and another person's playlist is refused (`tests/db/curation.test.ts`);
+- the AI reservation covers the largest allowed answer and is kept when a call fails (`ai.test.ts`);
+- concurrent “not for me” taps both land (`tests/db/curation.test.ts`);
 - the data export includes the music profile.
 
 What rests on our reading, not on Spotify's confirmation (docs/legal/ENQUIRY_DRAFTS.md):
@@ -227,7 +232,7 @@ What rests on our reading, not on Spotify's confirmation (docs/legal/ENQUIRY_DRA
 Known and not resolved:
 - **v1 is still the default engine** and, in our reading, analyses Spotify Content (Spotify artist genres). Switching it off is the owner's decision (OWNER_ACTIONS item 23).
 - v2 playlists' refreshes fall back to v1 if the flag is switched off later.
-- An independent review of this diff was run; its findings and how each was handled are recorded in §15.
+- An independent review of this diff found two medium and several low issues. The medium and low code issues are fixed with regression tests; two low items are documented limitations (§14). Details in §15.
 
 **Not claimed:** v2 is not declared compliant, secure or complete. The items above stay open until Spotify, MetaBrainz and a lawyer answer, and until v2 is checked on real data.
 
@@ -250,7 +255,8 @@ Known and not resolved:
 - Track references: the create page offers only artists from MusicBrainz under v2, not tracks or albums.
 - Energy is estimated from genres. Tempo and key are unknown, so journeys are approximate.
 - A track the user adds by hand, or a replacement they pick, has no recording ID in the playlist's map. Refreshes keep such tracks and never judge them.
-- MusicBrainz's rate limit caps throughput per server instance (§11).
+- MusicBrainz's rate limit caps throughput per server instance (§11). The one-request-a-second spacing is kept per instance, so several Vercel instances running at once could together exceed it. At five users this is unlikely; a shared limiter (a database row or Redis) would be needed before wider use.
+- Guests (when guest mode is on) can use the shared AI daily budget. When it runs out, requests are read by the deterministic parser, so nothing breaks, but signed-in members then get no AI reading that day either.
 - v2 is deterministic: re-generating the same request gives the same playlist. Variety comes from refreshes.
 
 **Roadmap:**
@@ -264,4 +270,17 @@ Known and not resolved:
 
 ## 15. Independent review
 
-Pending at the time of writing; the outcome is recorded here when it arrives.
+One independent review of the v2 diff (security, permissions, privacy, data integrity), 7 Dec 2026. It found no critical or high issues. Each finding and its handling:
+
+| # | Severity | Finding | Handling |
+|---|---|---|---|
+| 1 | Medium | The music profile was folded into the intent stored with each playlist, so switching the profile off or editing it did not reach that playlist's refreshes. | Fixed: the stored intent holds only the request (`CurationResult.requestIntent`); the profile is applied fresh at each generation, refresh and replacement. Regression test in `pipeline.test.ts`. |
+| 2 | Medium-low | A state built by the server could exceed the schema's limits (many exclusions, a long unrecognised word, long notes), which would make the draft impossible to save. | Fixed: `clampCurationState` trims to the limits and `checkedState` validates before anything is stored; the parser shortens long unrecognised words. Tests in `src/lib/curation-state.test.ts` and `parse.test.ts`. |
+| 3 | Low | Replacement suggestions trusted the curation state sent by the browser, including genre ids. | Fixed: for a saved playlist the state is read from the owner's row in the database; a draft's copy (only ever the server's own answer, affecting only that person's suggestions) has unknown genre ids dropped. Test in `tests/db/curation.test.ts`. |
+| 4 | Low | The AI budget could be overspent: the reservation assumed a 400-token answer while calls allowed 2,000, and a failed call refunded its whole reservation though a timed-out call may still be billed. | Fixed: calls are capped at the reserved 400 output tokens, and a failed call keeps its reservation. Tests in `ai.test.ts`. |
+| 5 | Low | “Not for me” read and wrote the profile without a lock, so two taps at once could lose one; a full list dropped the newest entry. | Fixed: read, change and write in one transaction under a row lock; full lists drop the oldest entry. Tests in `tests/db/curation.test.ts` and `profile.test.ts`. |
+| 6 | Low | A replacement the user picks gets no recording id, so refreshes never judge it. | Tracked: §14 limitations and roadmap item 3. |
+| 7 | Low | MusicBrainz spacing is per server instance; search words are kept as cache keys for up to 37 days. | Documented: §14 limitations, and the privacy page now says that search words are cached for up to 37 days without anything linking them to the person. |
+| 8 | Info | Guests can use up the shared AI daily budget. | Documented in §14; the fallback is the deterministic parser, so nothing breaks. |
+
+The fixes were verified by their regression tests, not sent back for a second review (CLAUDE.md §8 practice). This review covers the code, not Spotify's or MetaBrainz's view of it: §12 lists what still rests on our reading.

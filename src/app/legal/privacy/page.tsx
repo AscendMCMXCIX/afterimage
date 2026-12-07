@@ -167,7 +167,7 @@ export default function PrivacyPage() {
               "Stores AFTERIMAGE's database",
               <Todo key="region">{DB_REGION}</Todo>,
             ],
-            ["MetaBrainz Foundation (MusicBrainz, ListenBrainz)", "Only with the newer engine: answers look-ups for the artist names you search and the recordings being considered. The look-ups come from our servers and carry no account details", "United States"],
+            ["MetaBrainz Foundation (MusicBrainz, ListenBrainz)", "Only with the newer engine: answers look-ups for the artist names you search and the recordings being considered. The look-ups come from our servers and carry no account details. We keep each answer, with the search words that asked for it but nothing that links them to you, in our own cache for up to 37 days (7 days fresh, then kept as a fallback) so the same search does not reach them again", "United States"],
             ["Anthropic PBC", "Only if the operator turns on AI request reading: receives the words you typed to describe a playlist, to help understand them, and nothing else. Its commercial terms govern its use and retention of that text", "United States"],
             [<Todo key="sched">[Scheduler provider, if used]</Todo>, "Triggers scheduled refreshes; sees no personal data beyond a signed request", <Todo key="sr">[region]</Todo>],
           ]}

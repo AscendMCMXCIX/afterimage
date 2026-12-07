@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CircuitBreaker } from "../reliability";
 import { fromUserInput } from "../user-text";
-import { buildSystemPrompt, createAiInterpreter, toHints, type AiBudget, type AiCall } from "./ai";
+import { AI_MAX_OUTPUT_TOKENS, buildSystemPrompt, createAiInterpreter, estimateCostUsd, toHints, type AiBudget, type AiCall } from "./ai";
 
 function budget(limit = 1): AiBudget & { spent: number } {
   const b = {
@@ -62,6 +62,24 @@ describe("AI interpreter", () => {
     for (let i = 0; i < 2; i++) expect((await ai.interpret(fromUserInput("disco"))).status).toBe("error");
     expect((await ai.interpret(fromUserInput("disco"))).status).toBe("circuit-open");
     expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the reservation when a call fails, since a timed-out call may still be billed (review finding 4)", async () => {
+    const b = budget();
+    const call: AiCall = async () => {
+      throw new Error("timeout");
+    };
+    const ai = createAiInterpreter({ call, budget: b, model: "claude-opus-5-5" });
+    const text = fromUserInput("some chill jazz");
+    expect((await ai.interpret(text)).status).toBe("error");
+    expect(b.spent).toBeCloseTo(estimateCostUsd("claude-opus-5-5", text), 8);
+  });
+
+  it("reserves for the largest answer a call is allowed to give (review finding 4)", () => {
+    const text = fromUserInput("x");
+    const inputOnly = estimateCostUsd("claude-opus-5-5", text) - (AI_MAX_OUTPUT_TOKENS * 20) / 1e6;
+    expect(inputOnly).toBeGreaterThan(0);
+    expect(AI_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(400);
   });
 
   it("treats a refusal as no hints", async () => {

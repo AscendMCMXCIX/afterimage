@@ -97,10 +97,16 @@ export function costUsd(model: string, inputTokens: number, outputTokens: number
   return (inputTokens * p.input + outputTokens * p.output) / 1_000_000;
 }
 
-/** A generous estimate for the reservation: system prompt plus text, and a small JSON answer. */
+/**
+  The most output a call may produce. The answer is a small JSON object (about 150 tokens), and the
+  call is capped here, so the reservation below covers the worst case (review finding 4).
+*/
+export const AI_MAX_OUTPUT_TOKENS = 400;
+
+/** A generous estimate for the reservation: system prompt plus text, and the largest allowed answer. */
 export function estimateCostUsd(model: string, text: UserText): number {
   const inputTokens = Math.ceil((buildSystemPrompt().length + text.length) / 3) + 50;
-  return costUsd(model, inputTokens, 400);
+  return costUsd(model, inputTokens, AI_MAX_OUTPUT_TOKENS);
 }
 
 export function createAiInterpreter(opts: { call: AiCall; budget: AiBudget; model?: string; breaker?: CircuitBreaker }): AiInterpreter {
@@ -121,7 +127,10 @@ export function createAiInterpreter(opts: { call: AiCall; budget: AiBudget; mode
         if (!parsed.success) return { hints: null, status: "invalid", costUsd: spent };
         return { hints: toHints(parsed.data), status: "ok", costUsd: spent };
       } catch (err) {
-        return { hints: null, status: err instanceof CircuitOpenError ? "circuit-open" : "error", costUsd: spent };
+        if (err instanceof CircuitOpenError) return { hints: null, status: "circuit-open", costUsd: 0 };
+        // A timeout or dropped connection may still have been billed, so the reservation is kept.
+        spent = estimate;
+        return { hints: null, status: "error", costUsd: spent };
       } finally {
         await opts.budget.settle(estimate, spent);
       }

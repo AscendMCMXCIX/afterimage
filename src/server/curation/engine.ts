@@ -368,17 +368,22 @@ export async function reorderV2(input: { items: PlaylistItem[]; state: CurationS
  * music profile. The profile is only ever written from their own actions; it is created if missing.
  */
 export async function recordNotForMeV2(userId: string, kind: "dislike_track" | "dislike_artist", mbid: string): Promise<void> {
-  const current = (await loadPreferences(userId)) ?? emptyProfile();
-  let next = current;
-  if (kind === "dislike_track") next = recordNotForMe(current, mbid, null);
-  else {
+  // The artist look-up is a network call, so it happens before the row is locked.
+  let artists: ArtistCredit[] = [];
+  if (kind === "dislike_artist") {
     const meta = (await metadataProvider().recordings([mbid])).get(mbid);
-    const artists = meta?.recording.artists ?? [];
+    artists = (meta?.recording.artists ?? []).map((a) => ({ mbid: a.mbid, name: a.name }));
     if (!artists.length) return;
-    next = sanitiseProfile({ ...current, permanent: { ...current.permanent, avoidArtists: [...current.permanent.avoidArtists, ...artists.map((a) => ({ mbid: a.mbid, name: a.name }))] } });
   }
-  await db()
-    .insert(schema.userPreferences)
-    .values({ userId, profile: next, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: schema.userPreferences.userId, set: { profile: next, updatedAt: new Date() } });
+  // Read, change and write under a row lock, so two taps at once both land (review finding 5).
+  await db().transaction(async (tx) => {
+    await tx.insert(schema.userPreferences).values({ userId, profile: emptyProfile(), updatedAt: new Date() }).onConflictDoNothing();
+    const [row] = await tx.select({ profile: schema.userPreferences.profile }).from(schema.userPreferences).where(eq(schema.userPreferences.userId, userId)).for("update");
+    const current = sanitiseProfile(row?.profile);
+    const next =
+      kind === "dislike_track"
+        ? recordNotForMe(current, mbid, null)
+        : sanitiseProfile({ ...current, permanent: { ...current.permanent, avoidArtists: [...current.permanent.avoidArtists.filter((a) => !artists.some((x) => x.mbid === a.mbid)), ...artists] } });
+    await tx.update(schema.userPreferences).set({ profile: next, updatedAt: new Date() }).where(eq(schema.userPreferences.userId, userId));
+  });
 }
