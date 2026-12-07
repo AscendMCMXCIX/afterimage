@@ -71,3 +71,10 @@ export function formatBytes(bytes: number): string {
   if (bytes < GB) return `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0)} MB`;
   return `${(bytes / GB).toFixed(2)} GB`;
 }
+
+/** US dollars for small amounts: cents to 2 places, under a cent to 4 ("US$0.0123"). */
+export function formatUsd(usd: number): string {
+  if (!Number.isFinite(usd)) return "—";
+  const abs = Math.abs(usd);
+  return `${usd < 0 ? "-" : ""}US$${abs > 0 && abs < 0.01 ? abs.toFixed(4) : abs.toFixed(2)}`;
+}

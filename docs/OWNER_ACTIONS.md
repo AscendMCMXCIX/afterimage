@@ -45,6 +45,89 @@ The real integration is written but unverified. With the app configured, check (
 
 AFTERIMAGE is free with no paid tiers (owner's decision, 7 December 2026), so no payment provider, billing or tax registration for sales is needed.
 
+## Curation engine v2 (added 7 December 2026)
+
+The new engine (docs/CURATION_ENGINE.md) is built and tested but **switched off**. Nothing below costs money unless the item says so. Each item says what it is, why, whether it is mandatory, what it blocks, where and how, and what it costs. Drafts of the letters are in docs/legal/ENQUIRY_DRAFTS.md.
+
+### Required immediately
+
+- [ ] **23. Decide whether the original engine (v1) stays on during the private preview.** *Mandatory decision; blocks nothing technical.*
+  - **Why:** in our reading of Spotify's Developer Policy (III.13: Spotify Content may not be analysed "for any purpose"), v1's ranking by Spotify artist genres and track titles is analysis of Spotify Content. It has run since the first deployment. v2 does not do this (docs/research/CURATION_COMPLIANCE_RESEARCH.md §1h).
+  - **Options:**
+    - (a) Leave v1 on for the 5-person preview until Spotify answers item 27.
+    - (b) Switch v2 on (item 24), which stops v1 for new playlists and refreshes of v2 playlists. Older v1 playlists keep refreshing with v1 until rebuilt.
+    - (c) Turn automation off (Owner → Settings → Features) until Spotify answers.
+  - **Recommendation:** (b) once item 24's check passes. Until then (a), with the risk understood.
+  - **Where:** Owner → Settings → Features. No credentials, no cost.
+- [ ] **24. Switch on "Curation engine v2" for the private preview, after the deployment carrying migration 0006 is live.** *Optional, recommended.*
+  - **Blocks:** real-data quality checks and items 25–26.
+  - **Steps:**
+    1. Merge and deploy this branch (item 7's process; the build applies migration 0006: three new tables, nothing changed in existing ones).
+    2. Owner → Settings → Features → "Curation engine v2" on.
+    3. Create a playlist from an artist found through the MusicBrainz search and a few words; check the notes under "How this playlist was made".
+    4. Refresh it (Refresh tab → Smart refresh).
+  - **Verify:**
+    - the notes name MusicBrainz;
+    - tracks fit the request;
+    - "not for me" adds an entry under Account → Music profile.
+  - **Rollback:** switch it off. Playlists made by v2 keep their tracks, and refreshes of them stop using v2 (their stored v2 request is kept for when it is switched on again).
+  - **Security:** v2 sends MusicBrainz and ListenBrainz the artist names searched and the recording IDs considered, from the server, with no user identifiers.
+  - **Cost:** none. Both services are free, at one request a second.
+- [ ] **25. Check v2's playlists honestly on real data.** *Mandatory before relying on v2.* The comparison (docs/research/ENGINE_COMPARISON.md) used fictional demo data only. Try genres you know, a "no …" request, an era, a "winds down" request and a refresh, and note where it falls short. A development session can run the same checks once v2 is on.
+
+### Before private testing with friends
+
+- [ ] **26. Optional: AI request reading.** *Optional; off by default; the engine works fully without it.* An AI model (Anthropic's Claude) helps read requests the built-in parser can't fully understand. It receives only the words typed into AFTERIMAGE, never Spotify data, and can't set years, exclusions or artists.
+  - **Account:** an Anthropic Console account (console.anthropic.com). This is a business agreement under Anthropic's Commercial Terms. Accepting them is yours to do; the session will not accept them.
+  - **Steps:**
+    1. Console → Settings → Billing: add credit.
+    2. Console → Settings → Limits: set a monthly spend limit, for example US$5.
+    3. Console → API keys → Create key.
+    4. Put the key in Vercel → Settings → Environment Variables as `ANTHROPIC_API_KEY`, marked Sensitive, Production only.
+    5. Owner → Settings → Features: "AI request reading" on, and an "AI daily spending limit" (default US$0.50, at most US$20).
+    6. Optionally set `AFTERIMAGE_AI_MODEL` to `claude-haiku-5-5` (about 40 times cheaper) or `claude-sonnet-5-5`.
+  - **Cost:** paid by usage.
+    - About US$0.013 per AI call on the default model (Claude Opus 5.5, US$4 / US$20 per million input / output tokens), or about US$0.0003 on Haiku 5.5.
+    - It is called only when the parser leaves words it doesn't know, or finds no style or mood.
+    - The database caps spending per UTC day at your limit; at US$0.50 that is about 40 calls on the default model.
+  - **Data:** Anthropic does not train on API content (Commercial Terms §B). Prompts on the default model are not retained by default (Anthropic's data-retention page; retention applies to the Fable and Mythos families). The privacy policy already names Anthropic.
+  - **Verify:** create a playlist from an unusual request, then check Owner → Settings → Features, which shows today's AI spend and calls.
+  - **Security:** if the key leaks, revoke it in the Console. The daily limit and the Console's spend limit cap the damage.
+- [ ] **27. Send the Spotify clarification enquiry** (draft in docs/legal/ENQUIRY_DRAFTS.md, "Spotify"). *Mandatory before a public launch; recommended now.*
+  - **Where:** developer.spotify.com → Support, or the developer community forum. We found no published route to written approval for small apps, so a reply may not come.
+  - **Blocks:**
+    - any decision to keep v1;
+    - the per-playlist track-to-recording map that v2 stores;
+    - automated refresh at scale.
+  - Until Spotify answers, the features in question stay as they are: v1 is the owner's decision (item 23), and v2 keeps only the minimum.
+- [ ] **28. Spotify User Management for each friend** (developer dashboard → your app → User Management). Up to 5 people, you included. Their Spotify account email is needed there, and only there.
+
+### Before public launch
+
+- [ ] **29. A written answer from Spotify** to item 27, and extended quota (item 20). Development Mode is for up to 5 users, and the Developer Policy ties wider use to Spotify's approval.
+- [ ] **30. MetaBrainz licence for commercial use, or confirmation that AFTERIMAGE is non-commercial** (draft enquiry in docs/legal/ENQUIRY_DRAFTS.md, "MetaBrainz").
+  - **Why:** MusicBrainz genre tags are CC BY-NC-SA 3.0. AFTERIMAGE is free with no ads, which our reading treats as non-commercial. A public service, or any revenue, needs MetaBrainz's view, and a commercial licence if they consider it commercial.
+  - **Where:** metabrainz.org/contact, or their supporter sign-up (metabrainz.org/supporters).
+  - **Cost:** free for non-commercial use. MetaBrainz asks commercial users to support them at a tier they agree.
+- [ ] **31. Legal advice on the items listed in docs/research/CURATION_COMPLIANCE_RESEARCH.md, "Needs legal advice":**
+  - CC BY-NC-SA "non-commercial" for a free public app;
+  - the Privacy Act and the new automated-decision transparency rules (APP 1.7–1.9). Commentary says these apply from 10 December 2026, but the commencement wasn't checked;
+  - the end-user terms Spotify requires;
+  - relying on our reading of Spotify's terms without written permission.
+- [ ] **32. Confirm each provider's data-transfer mechanism** in the privacy policy (Vercel, Supabase, MetaBrainz, Anthropic if item 26 is used).
+
+### Before monetisation
+
+AFTERIMAGE is free with no tiers or ads (owner's decision). If that ever changes:
+- [ ] **33.** Spotify's commercial terms apply first: in Development Mode, commercial use is not allowed.
+- [ ] **34.** A MetaBrainz commercial licence (item 30).
+- [ ] **35.** Anthropic usage becomes a business cost: review the model choice.
+
+### Optional
+
+- [ ] **36. GetSongBPM** (getsongbpm.com/api): a free API key gives verified tempo and key for some songs. It requires a visible backlink. The terms are unverified, and v2 is not wired to it yet; tempo and key stay "unknown" until a verified source exists. Not needed for v2 to work.
+- [ ] **37. Support MetaBrainz** (metabrainz.org/supporters) if AFTERIMAGE relies on their data. Optional for non-commercial use.
+
 ## Approvals needed before any spending
 
-None requested yet. Anything in docs/COSTS.md's "launch stack" (Vercel Pro, Supabase Pro, a domain) needs your explicit approval first.
+None requested yet. Item 26 (AI request reading) is usage-billed and stays off unless you add a key. Anything in docs/COSTS.md's "launch stack" (Vercel Pro, Supabase Pro, a domain) needs your explicit approval first.

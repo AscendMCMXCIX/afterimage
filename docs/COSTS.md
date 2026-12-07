@@ -31,3 +31,9 @@ These are operating costs only. AFTERIMAGE is free with no paid tiers and no bil
 ## What would add cost
 
 Extended Spotify quota (no fee, but organisation-only), a lawyer's review, trademark filing, an EU/UK representative, paid monitoring or analytics (not planned). None is approved.
+
+**Optional AI request reading (curation engine v2).** It is off and costs nothing until the owner adds `ANTHROPIC_API_KEY` (docs/OWNER_ACTIONS.md, item 26).
+- With a key it is usage-billed: about US$0.013 per call on the default model, or US$0.0003 on Claude Haiku 5.5.
+- It is called only when the built-in parser leaves words it doesn't understand.
+- The database enforces a daily limit the owner sets: default US$0.50, at most US$20.
+- MusicBrainz and ListenBrainz are free; a public or commercial launch needs MetaBrainz's view on licensing (item 30).
