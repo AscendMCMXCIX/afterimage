@@ -58,3 +58,38 @@ export const curationStateSchema = z.object({
 });
 
 export type CurationState = z.infer<typeof curationStateSchema>;
+
+const trim = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+const firstKeys = <V>(r: Record<string, V>, n: number, keyMax: number): Record<string, V> => Object.fromEntries(Object.entries(r).filter(([k]) => k.length <= keyMax).slice(0, n));
+
+/**
+  Bring a server-built state within the schema's limits, so a playlist can always be saved and
+  sent back (review finding 2). Long lists keep the entries the schema allows: the first of what
+  the person named, the newest of what rotated out. Anything that still fails the schema is
+  reported to the caller rather than stored.
+*/
+export function clampCurationState(s: CurationState): CurationState {
+  const i = s.intent;
+  const credit = (c: CurationState["intent"]["excludedArtists"][number]) => ({ ...c, name: trim(c.name, 200), ...(c.disambiguation !== undefined ? { disambiguation: trim(c.disambiguation, 200) } : {}) });
+  const intent: CurationState["intent"] = {
+    ...i,
+    genres: firstKeys(i.genres, 40, 60),
+    avoidGenres: firstKeys(i.avoidGenres, 60, 60),
+    moods: i.moods.filter((m) => m.value.length <= 40).slice(0, 20),
+    anchorArtists: i.anchorArtists.slice(0, 20).map(credit),
+    anchorRecordings: i.anchorRecordings.slice(0, 20).map((r) => ({ ...r, title: trim(r.title, 300), artists: r.artists.slice(0, 20).map(credit), isrcs: r.isrcs.filter((x) => x.length <= 20).slice(0, 10) })),
+    excludedArtists: i.excludedArtists.slice(0, 150).map(credit),
+    excludedRecordings: [...new Set(i.excludedRecordings)].slice(0, 600),
+    contexts: i.contexts.filter((c) => c.length <= 40).slice(0, 20),
+    unknownTerms: i.unknownTerms.map((t) => trim(t, 60)).slice(0, 20),
+    notes: i.notes.map((n) => trim(n, 400)).slice(0, 20),
+  };
+  return {
+    ...s,
+    intent,
+    recordings: firstKeys(s.recordings, 600, 80),
+    recentlyRemoved: [...new Set(s.recentlyRemoved)].slice(-300),
+    text: trim(s.text, 500),
+    context: s.context === null ? null : trim(s.context, 40),
+  };
+}

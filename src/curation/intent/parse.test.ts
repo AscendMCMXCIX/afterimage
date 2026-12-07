@@ -97,3 +97,10 @@ describe("parseText (curation v2)", () => {
     expect(p("afrobeats party").vocals).toBeNull();
   });
 });
+
+describe("unknown terms (review finding 2)", () => {
+  it("shortens a very long unrecognised word, so the stored request stays within its limits", () => {
+    const r = p(`chill ${"q".repeat(90)}`);
+    expect(r.unknownTerms.every((t) => t.length <= 41)).toBe(true);
+  });
+});

@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { findGenre, genreById } from "@/engine/genres";
 import type { GenerationRequest, IdentityProfile, PlaylistDraft, PlaylistItem, Track } from "@/lib/playlist-types";
-import type { CurationState } from "@/lib/curation-state";
+import { clampCurationState, curationStateSchema, type CurationState } from "@/lib/curation-state";
 import type { CatalogSource } from "@/providers/types";
 import { createAiInterpreter, disabledInterpreter, type AiInterpreter } from "@/curation/intent/ai";
 import type { CurationControls } from "@/curation/intent/merge";
@@ -154,6 +154,19 @@ export interface V2Context {
   flags: FeatureFlags;
 }
 
+/** Drop genre ids that are not in the taxonomy (a draft's state comes back from the browser). */
+function knownGenresOnly(intent: IntentProfile): IntentProfile {
+  const keep = <V>(r: Record<string, V>) => Object.fromEntries(Object.entries(r).filter(([g]) => genreById(g)));
+  return { ...intent, genres: keep(intent.genres), avoidGenres: keep(intent.avoidGenres) };
+}
+
+/** Clamp to the schema's limits, then validate, so what is stored can always be saved and sent back. */
+export function checkedState(s: CurationState): CurationState {
+  const parsed = curationStateSchema.safeParse(clampCurationState(s));
+  if (!parsed.success) throw new Error("Curation state failed validation after clamping.");
+  return parsed.data;
+}
+
 export async function generateV2(ctx: V2Context, request: GenerationRequest): Promise<PlaylistDraft> {
   const demo = ctx.source.id === "demo";
   const now = new Date();
@@ -172,7 +185,7 @@ export async function generateV2(ctx: V2Context, request: GenerationRequest): Pr
   if (matcher.stoppedEarly()) limitations.push("Spotify's search limit was reached, so some chosen tracks could not be looked up.");
   const durationMs = items.reduce((s, i) => s + i.track.durationMs, 0);
   const energyArc = result.items.filter((i) => i.match && recordings[i.match.catalogueId]).map((i) => i.features.energy.value ?? 3);
-  const state: CurationState = { version: 2, intent: result.requestIntent, recordings, recentlyRemoved: [], text, context };
+  const state = checkedState({ version: 2, intent: result.requestIntent, recordings, recentlyRemoved: [], text, context });
   const identity = identityFrom(
     result.intent,
     result.items.filter((i) => i.match).map((i) => ({ recording: i.recording, energy: i.features.energy.value, explicit: i.match!.explicit })),
@@ -264,7 +277,7 @@ export async function refreshV2(ctx: V2Context, input: RefreshV2Input): Promise<
   const removed = plan.changes.filter((c) => c.kind === "removed").map((c) => c.mbid);
   const notes = [...plan.explanation];
   if (unmatched) notes.push(`${unmatched} new picks were not found on Spotify, so the playlist is a little shorter this time.`);
-  const state: CurationState = { ...input.state, recordings, recentlyRemoved: [...input.state.recentlyRemoved.filter((r) => !removed.includes(r)), ...removed].slice(-300) };
+  const state = checkedState({ ...input.state, recordings, recentlyRemoved: [...input.state.recentlyRemoved.filter((r) => !removed.includes(r)), ...removed] });
   return { items, notes, state };
 }
 
@@ -275,7 +288,7 @@ export const CONTEXT_LABELS: Record<string, string> = Object.fromEntries(CONTEXT
 export async function replacementsV2(ctx: V2Context, input: { items: PlaylistItem[]; index: number; state: CurationState; targetDurationMs: number }): Promise<{ track: Track; reason: string }[]> {
   const now = new Date();
   const preferences = await loadPreferences(ctx.userId);
-  let intent = input.state.intent as IntentProfile;
+  let intent = knownGenresOnly(input.state.intent as IntentProfile);
   if (preferences) intent = applyPreferences(intent, preferences, input.state.context);
   const inPlaylist = new Set(input.items.map((i) => input.state.recordings[i.track.id]).filter((m): m is string => !!m));
   const pool = await rankPool({ metadata: metadataProvider(), now: () => now }, intent, input.targetDurationMs, now, [...inPlaylist]);
@@ -313,8 +326,9 @@ export function nextCurationState(stored: CurationState, items: PlaylistItem[], 
     const mbid = stored.recordings[it.track.id] ?? proposed.recordings[it.track.id];
     if (mbid) recordings[it.track.id] = mbid;
   }
-  const recentlyRemoved = [...new Set([...proposed.recentlyRemoved, ...stored.recentlyRemoved])].slice(0, 300);
-  return { ...stored, recordings, recentlyRemoved };
+  // Newest last, as refreshV2 builds it: the stored entries first, then what this change rotated out.
+  const recentlyRemoved = [...new Set([...stored.recentlyRemoved, ...proposed.recentlyRemoved])];
+  return checkedState({ ...stored, recordings, recentlyRemoved });
 }
 
 /**

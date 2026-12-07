@@ -3,7 +3,8 @@ import postgres from "postgres";
 import { db, schema } from "@/server/db";
 import { aiSpendToday, dbAiBudget } from "@/server/curation/ai-budget";
 import { dbMetadataCache } from "@/server/curation/cache";
-import { truncateAll } from "./helpers";
+import { suggestReplacementsAction } from "@/server/actions/create";
+import { as, savePlaylist, seedDemoUser, truncateAll, versionItems } from "./helpers";
 
 /*
   Curation v2's database pieces: the shared AI daily spending limit, the open-metadata cache, and
@@ -86,3 +87,19 @@ describe("migration 0006 protections", () => {
     }
   });
 });
+
+describe("replacement suggestions for a saved playlist (review finding 3)", () => {
+  it("read the state from the owner's playlist in the database, so another person's playlist id is refused", async () => {
+    const value = { guestMode: true, newAccounts: true, automation: true, inactiveDeletion: true, maintenanceMessage: null, curationV2: true };
+    await db().insert(schema.appSettings).values({ key: "feature_flags", value }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value } });
+    const owner = await seedDemoUser();
+    const other = await seedDemoUser();
+    const p = await savePlaylist(owner.user.id);
+    const items = await versionItems(p.id, p.currentVersion);
+    const res = await as(other.jar, () => suggestReplacementsAction({ items, index: 0, identity: p.identity, targetDurationMs: p.targetDurationMs, playlistId: p.id }));
+    expect(res).toMatchObject({ ok: false, code: "not_found" });
+    const mine = await as(owner.jar, () => suggestReplacementsAction({ items, index: 0, identity: p.identity, targetDurationMs: p.targetDurationMs, playlistId: p.id }));
+    expect(mine.ok).toBe(true);
+  });
+});
+

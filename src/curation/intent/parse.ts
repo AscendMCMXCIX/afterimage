@@ -256,6 +256,6 @@ export function parseText(text: string, now = new Date()): ParsedText {
     if (consumed[i] || PUNCT.has(t) || STOPWORDS.has(t) || NEGATORS.includes(t) || SCOPE_BREAKS.includes(t) || t.length < 3 || /^\d+$/.test(t)) continue;
     if (!out.unknownTerms.includes(t)) out.unknownTerms.push(t);
   }
-  out.unknownTerms = out.unknownTerms.slice(0, 8);
+  out.unknownTerms = out.unknownTerms.map((t) => (t.length > 40 ? `${t.slice(0, 40)}…` : t)).slice(0, 8);
   return out;
 }

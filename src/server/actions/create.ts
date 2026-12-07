@@ -13,7 +13,7 @@ import { enforceRateLimit, LIMITS, type Limit } from "../rate-limit";
 import { guestIpKey } from "../audit";
 import { allowanceFor, LimitError, withAllowance } from "../allowances";
 import { catalogFor, libraryFor, activeProvider } from "../providers";
-import { userFeedback } from "../playlists";
+import { getOwnedPlaylist, userFeedback } from "../playlists";
 import { guestKey } from "../guest";
 import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
@@ -130,7 +130,7 @@ export async function generateAction(input: unknown): Promise<ActionResult<Playl
   });
 }
 
-const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000), curation: curationStateSchema.optional() });
+const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000), curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional() });
 
 export interface Suggestion {
   item: PlaylistItem;
@@ -144,9 +144,14 @@ export async function suggestReplacementsAction(input: unknown): Promise<ActionR
     if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
     const allowance = await allowanceFor(who.user);
     const flags = await getFeatureFlags();
+    // A saved playlist's state is read from the database, never taken from the browser (review
+    // finding 3). An unsaved draft has only the copy the server sent it, which replacementsV2
+    // re-checks; it can only shape this person's own suggestions.
+    let state = flags.curationV2 && !parsed.playlistId ? parsed.curation : undefined;
+    if (flags.curationV2 && parsed.playlistId && who.user) state = (await getOwnedPlaylist(who.user.id, parsed.playlistId)).request?.curation;
     const suggestions = await withAllowance(allowance, who.subject, "replace", async () => {
       const source = await catalogFor(who.user?.id ?? null);
-      if (flags.curationV2 && parsed.curation) return replacementsV2({ source, userId: who.user?.id ?? null, flags }, { items: parsed.items as PlaylistItem[], index: parsed.index, state: parsed.curation, targetDurationMs: parsed.targetDurationMs });
+      if (state) return replacementsV2({ source, userId: who.user?.id ?? null, flags }, { items: parsed.items as PlaylistItem[], index: parsed.index, state, targetDurationMs: parsed.targetDurationMs });
       const feedback = who.user ? await userFeedback(who.user.id) : undefined;
       return replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });
     });
