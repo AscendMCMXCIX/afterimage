@@ -9,8 +9,8 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
      Migrations are additive (docs/DEPLOYMENT.md, "Releases and rollback"), so the deployment still
      serving keeps working while the new one builds, and an instant rollback meets a compatible schema.
   2. Sets up the scheduler in Supabase: the pg_cron and pg_net extensions, the cron secret in Supabase
-     Vault (encrypted at rest, never in this repository), and a job that calls /api/cron/tick every
-     5 minutes. Idempotent: each build brings the job and the secret up to date. If the database
+     Vault (encrypted at rest, never in this repository), and a job that checks every 5 minutes
+     and calls /api/cron/tick when there is work (TICK_GATE). Idempotent: each build brings the job and the secret up to date. If the database
      isn't Supabase (no Vault or pg_cron), it says so and the build carries on; the owner dashboard
      then shows that the scheduler isn't calling.
 
@@ -36,6 +36,22 @@ export function sessionModeUrl(url: string): string {
   }
 }
 
+/*
+  pg_cron checks every 5 minutes, in the database, whether the tick has anything to do, and calls
+  the app only then: due automations, ready or abandoned jobs, a refresh stuck "running", or the
+  hourly housekeeping window (src/server/jobs/tick.ts runs housekeeping in UTC minutes 0-5). An idle
+  private preview therefore wakes its serverless functions about 24 times a day, not 288, which
+  keeps Vercel Hobby's shared Active CPU allowance for the account's other projects.
+  The conditions mirror tick.ts and claim() in src/server/jobs/queue.ts; tests/db/tick-gate.test.ts
+  holds them to the schema.
+*/
+export const TICK_WORK = [
+  "exists (select 1 from public.automations where enabled and not paused and next_run_at <= now())",
+  "exists (select 1 from public.jobs where (status = 'queued' and run_at <= now()) or (status = 'running' and locked_until < now()))",
+  "exists (select 1 from public.refresh_runs where status = 'running' and started_at < now() - interval '20 minutes')",
+];
+export const TICK_GATE = ["extract(minute from (now() at time zone 'utc')) < 5", ...TICK_WORK].join("\n  or ");
+
 /** The SQL that pg_cron runs every 5 minutes. The secret is read from Vault at call time. */
 export function tickCommand(appUrl: string): string {
   const url = new URL("/api/cron/tick", appUrl);
@@ -47,6 +63,7 @@ export function tickCommand(appUrl: string): string {
     `  headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = '${VAULT_NAME}'), 'Content-Type', 'application/json'),`,
     "  timeout_milliseconds := 60000",
     ")",
+    `where ${TICK_GATE}`,
   ].join("\n");
 }
 
@@ -99,7 +116,7 @@ async function main() {
     }
     try {
       await setUpScheduler(sql, appUrl, cronSecret);
-      say(`scheduler: ${TICK_JOB} calls /api/cron/tick every 5 minutes`);
+      say(`scheduler: ${TICK_JOB} checks every 5 minutes and calls /api/cron/tick when there is work`);
     } catch (err) {
       say(`scheduler: not set up automatically (${describe(err)}). docs/DEPLOYMENT.md, "Scheduler", has the manual steps.`);
     }

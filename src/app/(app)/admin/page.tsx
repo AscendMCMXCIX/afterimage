@@ -20,7 +20,9 @@ export default async function AdminOverviewPage() {
   let tick: Date | null = null;
   if (health.database) [overview, notices, tick] = await Promise.all([getOverview().catch(() => null), listNotifications(12).catch(() => []), lastTickAt().catch(() => null)]);
   // The scheduler calls every 5 minutes; 20 minutes without a call means it has stopped.
-  const schedulerQuiet = !tick || now.getTime() - tick.getTime() > 20 * 60_000;
+  // The scheduler calls at least hourly (housekeeping) and more often only when work is due
+  // (scripts/deploy-setup.ts, TICK_GATE), so quiet means no call for well over an hour.
+  const schedulerQuiet = !tick || now.getTime() - tick.getTime() > 75 * 60_000;
 
   return (
     <>

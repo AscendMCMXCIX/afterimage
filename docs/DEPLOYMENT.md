@@ -8,7 +8,7 @@ Nothing is deployed yet. This is the plan for a **private** deployment on free t
 |---|---|---|---|
 | App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview, not for selling Pro. Functions run in Sydney (`vercel.json`). |
 | Database | Supabase Postgres | Free | Use the pooled (Supavisor, transaction mode) connection string; the app disables prepared statements for it. Free projects pause after a week without activity. |
-| Scheduler | Supabase `pg_cron` + `pg_net` | included | Calls the tick every 5 minutes. Fallback: a Cloudflare Workers cron trigger (free). |
+| Scheduler | Supabase `pg_cron` + `pg_net` | included | Checks every 5 minutes and calls the tick when work is due, and hourly. Fallback: a Cloudflare Workers cron trigger (free). |
 | Domain | `*.vercel.app` | free | A custom domain is optional and costs money: not without approval. |
 
 Vercel's own cron runs at most once a day on Hobby, and GitHub Actions schedules are delayed or dropped under load and bill Actions minutes, so neither is used for refreshes.
@@ -29,7 +29,7 @@ Written so the owner can do their part from an iPhone, in Safari, with nothing i
 
 What happens on each production build (`pnpm vercel-build`, `scripts/deploy-setup.ts`), so nobody runs anything by hand:
 - pending migrations are applied, under an advisory lock, through Supabase's session pooler (the build switches port 6543 to 5432 itself);
-- the scheduler is set up or brought up to date: `pg_cron` and `pg_net`, the cron secret in Supabase Vault, and the `afterimage-tick` job calling `/api/cron/tick` every 5 minutes;
+- the scheduler is set up or brought up to date: `pg_cron` and `pg_net`, the cron secret in Supabase Vault, and the `afterimage-tick` job. Every 5 minutes it checks in the database whether anything is due and calls `/api/cron/tick` only then, and once an hour for housekeeping. An idle preview wakes the app about 24 times a day instead of 288, which matters because Vercel Hobby's Active CPU allowance is shared by every project on the account;
 - a failed migration stops the deployment, and the previous one keeps serving. A failed scheduler step only warns; the owner dashboard then shows that the scheduler is quiet.
 
 Preview deployments skip both steps and must not be given the production `DATABASE_URL`.
