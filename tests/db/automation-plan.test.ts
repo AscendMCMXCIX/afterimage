@@ -94,7 +94,7 @@ describe("automation and the current plan", () => {
     resetEnvCache();
     try {
       newJar();
-      const res = await signInWithProfile({ provider: "spotify", providerUserId: "owner-sp", displayName: "Owner", avatarUrl: null });
+      const res = await signInWithProfile({ provider: "spotify", providerUserId: "owner-sp", displayName: "Owner", avatarUrl: null, ageConfirmed: true });
       const ownerId = res.ok ? res.userId : "";
       // Give the owner a daily automation directly (as the owner may), on another account's demo playlist rows.
       await db().update(schema.playlists).set({ userId: ownerId }).where(eq(schema.playlists.id, playlist.id));

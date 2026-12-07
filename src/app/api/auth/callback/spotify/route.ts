@@ -15,6 +15,8 @@ interface OAuthState {
   state: string;
   verifier: string;
   next: string;
+  /** The person confirmed they are 16 or older when starting this sign-in. */
+  age?: boolean;
   exp: number;
 }
 
@@ -39,8 +41,8 @@ export async function GET(request: NextRequest) {
   try {
     const tokens = await exchangeCode(code, flow.verifier, spotifyRedirectUri());
     const me = await spotifyFetch<{ id: string; display_name?: string | null; images?: { url: string; width?: number | null }[] }>("/me", { token: tokens.access_token, operation: "me" });
-    const result = await signInWithProfile({ provider: "spotify", providerUserId: me.id, displayName: me.display_name ?? "Spotify listener", avatarUrl: image(me.images, 64) });
-    if (!result.ok) return to(result.reason === "preview" ? "/preview?error=invite" : result.reason === "closed" ? "/signin?error=closed" : "/signin?error=conflict");
+    const result = await signInWithProfile({ provider: "spotify", providerUserId: me.id, displayName: me.display_name ?? "Spotify listener", avatarUrl: image(me.images, 64), ageConfirmed: flow.age === true });
+    if (!result.ok) return to(result.reason === "preview" ? "/preview?error=invite" : result.reason === "closed" ? "/signin?error=closed" : result.reason === "age" ? "/signin?error=age" : "/signin?error=conflict");
     await storeTokens(result.userId, me.id, tokens);
     return to(safeNext(flow.next, "/create"));
   } catch (err) {

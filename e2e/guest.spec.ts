@@ -91,6 +91,7 @@ test("guest creates, edits, exports and then saves a playlist after signing in",
     input.value = who;
     form.appendChild(input);
   }, uniqueWho("guest"));
+  await page.locator("#age-demo").check();
   await page.getByTestId("demo-listener").click();
   await page.waitForURL(/\/create\?restore=1/);
   await expect(page.getByText("Your draft is back")).toBeVisible();

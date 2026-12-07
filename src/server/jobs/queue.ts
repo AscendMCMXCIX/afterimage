@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { db, schema, rawSql } from "../db";
+import { notifyDeadJob } from "../notifications";
 
 /*
   A durable job queue in Postgres (docs/AUTOMATION.md).
@@ -58,7 +59,7 @@ export function backoffMs(attempts: number, retryAfterSeconds?: number): number 
 export async function fail(job: JobRow, workerId: string, message: string, opts: { retryable: boolean; retryAfterSeconds?: number }): Promise<"retry" | "dead" | "failed"> {
   const exhausted = job.attempts >= job.maxAttempts;
   const status = !opts.retryable ? "failed" : exhausted ? "dead" : "queued";
-  await db()
+  const updated = await db()
     .update(schema.jobs)
     .set({
       status,
@@ -69,7 +70,10 @@ export async function fail(job: JobRow, workerId: string, message: string, opts:
       finishedAt: status === "queued" ? null : new Date(),
       updatedAt: new Date(),
     })
-    .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.lockedBy, workerId)));
+    .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.lockedBy, workerId)))
+    .returning({ id: schema.jobs.id });
+  // Only the worker that held the job reports it (a lost lease means another worker owns it now).
+  if (status === "dead" && updated.length > 0) await notifyDeadJob(job.type, job.id);
   return status === "queued" ? "retry" : status;
 }
 

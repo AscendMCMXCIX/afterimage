@@ -21,16 +21,19 @@ export interface FeatureFlags {
   newAccounts: boolean;
   /** Global kill switch for scheduled refreshes. */
   automation: boolean;
+  /** Retention: delete accounts unused for the inactivity period (src/server/inactive-accounts.ts). */
+  inactiveDeletion: boolean;
   /** Shown to everyone when set. */
   maintenanceMessage: string | null;
 }
 
-export const DEFAULT_FEATURE_FLAGS: FeatureFlags = { guestMode: true, newAccounts: true, automation: true, maintenanceMessage: null };
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = { guestMode: true, newAccounts: true, automation: true, inactiveDeletion: true, maintenanceMessage: null };
 
 export const featureFlagsSchema = z.object({
   guestMode: z.boolean(),
   newAccounts: z.boolean(),
   automation: z.boolean(),
+  inactiveDeletion: z.boolean().default(true),
   maintenanceMessage: z
     .string()
     .max(280, "Keep the maintenance message under 280 characters.")
@@ -46,7 +49,7 @@ function readFlags(value: unknown): FeatureFlags {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const bool = (k: keyof FeatureFlags) => (typeof v[k] === "boolean" ? (v[k] as boolean) : (DEFAULT_FEATURE_FLAGS[k] as boolean));
   const msg = typeof v.maintenanceMessage === "string" && v.maintenanceMessage.trim() ? v.maintenanceMessage.trim().slice(0, 280) : null;
-  return { guestMode: bool("guestMode"), newAccounts: bool("newAccounts"), automation: bool("automation"), maintenanceMessage: msg };
+  return { guestMode: bool("guestMode"), newAccounts: bool("newAccounts"), automation: bool("automation"), inactiveDeletion: bool("inactiveDeletion"), maintenanceMessage: msg };
 }
 
 async function readSetting(key: string): Promise<{ value: unknown; updatedAt: Date; updatedBy: string | null } | null> {
@@ -141,4 +144,18 @@ export async function setPlanLimitOverrides(limits: Record<PlanId, PlanLimits>, 
 
 export async function resetPlanLimitOverrides(actorUserId: string | null): Promise<void> {
   await writeSetting(LIMITS_KEY, {}, actorUserId);
+}
+
+const TICK_KEY = "scheduler_last_tick";
+
+/** The scheduler's heartbeat: each tick records when it ran (the owner dashboard warns when it stops). */
+export async function recordTick(now = new Date()): Promise<void> {
+  await writeSetting(TICK_KEY, now.toISOString(), null);
+}
+
+export async function lastTickAt(): Promise<Date | null> {
+  const row = await readSetting(TICK_KEY);
+  if (typeof row?.value !== "string") return null;
+  const d = new Date(row.value);
+  return Number.isNaN(d.getTime()) ? null : d;
 }

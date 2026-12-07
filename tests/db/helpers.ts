@@ -36,7 +36,7 @@ export async function createUser(opts: { role?: "user" | "owner"; displayName?: 
     .insert(schema.users)
     // An owner here is a demo owner: the role is honoured only while it is backed by configuration,
     // and in the tests' local demo mode a demo account counts (src/server/auth/session.ts).
-    .values({ displayName: opts.displayName ?? "Test listener", role: opts.role ?? "user", previewAccess: true, timezone: opts.timezone ?? "UTC", isDemo: opts.role === "owner" })
+    .values({ displayName: opts.displayName ?? "Test listener", role: opts.role ?? "user", previewAccess: true, timezone: opts.timezone ?? "UTC", isDemo: opts.role === "owner", ageConfirmedAt: new Date() })
     .returning();
   return u!;
 }
@@ -63,7 +63,7 @@ export interface DemoAccount {
 export async function seedDemoUser(who = unique("listener"), opts: { owner?: boolean } = {}): Promise<DemoAccount> {
   const jar = newJar();
   const providerUserId = opts.owner ? `demo-owner-${who}` : `demo-${who}`;
-  const result = await signInWithProfile({ provider: "demo", providerUserId, displayName: opts.owner ? "Demo owner" : "Demo listener", avatarUrl: null, demoOwner: !!opts.owner });
+  const result = await signInWithProfile({ provider: "demo", providerUserId, displayName: opts.owner ? "Demo owner" : "Demo listener", avatarUrl: null, demoOwner: !!opts.owner, ageConfirmed: true });
   if (!result.ok) throw new Error(`demo sign-in refused: ${result.reason}`);
   await db().insert(schema.providerConnections).values({ userId: result.userId, provider: "demo", providerUserId, status: "active", accessTokenEnc: "demo", scopes: "demo" }).onConflictDoNothing();
   await seedDemoLibrary(providerUserId);
@@ -108,8 +108,8 @@ export async function versionItems(playlistId: string, version: number): Promise
   return row.items;
 }
 
-export async function setFlags(flags: Partial<{ guestMode: boolean; newAccounts: boolean; automation: boolean }>): Promise<void> {
-  const value = { guestMode: true, newAccounts: true, automation: true, maintenanceMessage: null, ...flags };
+export async function setFlags(flags: Partial<{ guestMode: boolean; newAccounts: boolean; automation: boolean; inactiveDeletion: boolean }>): Promise<void> {
+  const value = { guestMode: true, newAccounts: true, automation: true, inactiveDeletion: true, maintenanceMessage: null, ...flags };
   await db().insert(schema.appSettings).values({ key: "feature_flags", value }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value } });
 }
 

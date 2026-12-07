@@ -14,8 +14,9 @@ export async function POST(request: Request) {
   const asOwner = form.get("role") === "owner";
   const who = String(form.get("who") ?? "listener").replace(/[^a-z0-9-]/gi, "").slice(0, 24) || "listener";
   const providerUserId = asOwner ? "demo-owner" : `demo-${who}`;
-  const result = await signInWithProfile({ provider: "demo", providerUserId, displayName: asOwner ? "Demo owner" : "Demo listener", avatarUrl: null, demoOwner: asOwner });
-  if (!result.ok) return NextResponse.redirect(new URL(`/signin?error=${result.reason === "closed" ? "closed" : "demo"}`, env().APP_URL), 303);
+  const ageConfirmed = form.get("age") === "confirmed";
+  const result = await signInWithProfile({ provider: "demo", providerUserId, displayName: asOwner ? "Demo owner" : "Demo listener", avatarUrl: null, demoOwner: asOwner, ageConfirmed });
+  if (!result.ok) return NextResponse.redirect(new URL(`/signin?error=${result.reason === "closed" ? "closed" : result.reason === "age" ? "age" : "demo"}`, env().APP_URL), 303);
   await db()
     .insert(schema.providerConnections)
     .values({ userId: result.userId, provider: "demo", providerUserId, status: "active", accessTokenEnc: "demo", scopes: "demo" })

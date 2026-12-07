@@ -14,9 +14,11 @@ export interface ProviderProfile {
   avatarUrl: string | null;
   /** Demo mode only: sign in as the owner. */
   demoOwner?: boolean;
+  /** The person ticked "I'm 16 or older" for this sign-in (Terms §2). Needed for a new account. */
+  ageConfirmed?: boolean;
 }
 
-export type SignInResult = { ok: true; userId: string; created: boolean } | { ok: false; reason: "preview" | "conflict" | "closed" };
+export type SignInResult = { ok: true; userId: string; created: boolean } | { ok: false; reason: "preview" | "conflict" | "closed" | "age" };
 
 /**
  * Finds or creates the account for a provider identity and starts a fresh session.
@@ -50,6 +52,11 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
   // An owner-configured identity is never linked into another account (that would make it owner).
   if (!user && current && isOwner && current.role !== "owner") return { ok: false, reason: "conflict" };
 
+  // Age eligibility (Terms §2, Privacy Policy "Children"): an account exists only for someone who
+  // has confirmed they are 16 or older. Existing accounts confirm once, at their next sign-in.
+  const confirmedBefore = !!(user?.ageConfirmedAt ?? current?.ageConfirmedAt);
+  if (!p.ageConfirmed && !confirmedBefore) return { ok: false, reason: "age" };
+
   let created = false;
   if (!user && current) {
     await db().insert(schema.identities).values({ userId: current.id, provider: p.provider, providerUserId: p.providerUserId });
@@ -63,14 +70,14 @@ export async function signInWithProfile(p: ProviderProfile): Promise<SignInResul
     }
     const [u] = await db()
       .insert(schema.users)
-      .values({ displayName: p.displayName.slice(0, 80) || "Listener", avatarUrl: p.avatarUrl, role: isOwner ? "owner" : "user", previewAccess: true, isDemo: p.provider === "demo" })
+      .values({ displayName: p.displayName.slice(0, 80) || "Listener", avatarUrl: p.avatarUrl, role: isOwner ? "owner" : "user", previewAccess: true, isDemo: p.provider === "demo", ageConfirmedAt: new Date() })
       .returning();
     user = u!;
     await db().insert(schema.identities).values({ userId: user.id, provider: p.provider, providerUserId: p.providerUserId });
     created = true;
     await recordAudit(user.id, "account.created", { type: "user", id: user.id }, { provider: p.provider, viaInvite: pass?.src.startsWith("invite:") ? pass.src.slice(7) : null });
   } else {
-    const updates: Partial<typeof schema.users.$inferInsert> = { displayName: p.displayName.slice(0, 80) || user.displayName, avatarUrl: p.avatarUrl, previewAccess: true, lastActiveAt: new Date() };
+    const updates: Partial<typeof schema.users.$inferInsert> = { displayName: p.displayName.slice(0, 80) || user.displayName, avatarUrl: p.avatarUrl, previewAccess: true, lastActiveAt: new Date(), deletionScheduledAt: null, ...(user.ageConfirmedAt ? {} : { ageConfirmedAt: new Date() }) };
     // The role follows configuration both ways (getCurrentUser also re-checks it on every request).
     if (isOwner && user.role !== "owner") updates.role = "owner";
     await db().update(schema.users).set(updates).where(eq(schema.users.id, user.id));

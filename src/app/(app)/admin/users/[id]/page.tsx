@@ -14,6 +14,7 @@ import { DataTable } from "@/components/admin/data-table";
 import { PlanBadge } from "@/components/admin/plan-badge";
 import { GrantForm } from "@/components/admin/grant-form";
 import { ActionButton } from "@/components/admin/action-button";
+import { DeleteUserForm } from "@/components/admin/delete-user-form";
 
 export const metadata = { title: "Admin · User" };
 
@@ -130,6 +131,12 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
             }))}
           />
         </Panel>
+
+        {user.role !== "owner" && user.id !== owner.id ? (
+          <Panel title="Delete account" description="For an account found to belong to someone under 16, a deletion request or abuse. Recorded in the audit log with the reason.">
+            <DeleteUserForm userId={user.id} />
+          </Panel>
+        ) : null}
       </div>
     </>
   );

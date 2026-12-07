@@ -23,6 +23,8 @@ let memberJar: CookieJar;
 let grantId: string;
 let inviteId: string;
 let deadJobId: string;
+let victim: UserRow;
+let noticeId: string;
 
 const future = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
@@ -35,9 +37,11 @@ const calls: Record<string, () => Promise<Result>> = {
   resetPlanLimitsAction: () => admin.resetPlanLimitsAction({ confirm: true }),
   createInviteAction: () => admin.createInviteAction({ label: "Friends", maxUses: 3, expires: future() }),
   revokeInviteAction: () => admin.revokeInviteAction({ inviteId }),
+  markNoticesReadAction: () => admin.markNoticesReadAction({ id: noticeId }),
+  deleteUserAction: () => admin.deleteUserAction({ userId: victim.id, confirm: victim.id.slice(0, 8), reason: "under_16" }),
 };
 
-const TABLES = [schema.entitlementGrants, schema.jobs, schema.appSettings, schema.previewInvites, schema.auditLog, schema.users, schema.sessions];
+const TABLES = [schema.entitlementGrants, schema.jobs, schema.appSettings, schema.previewInvites, schema.auditLog, schema.users, schema.sessions, schema.ownerNotifications];
 
 async function state(): Promise<string> {
   return JSON.stringify(await Promise.all(TABLES.map((t) => db().select().from(t))));
@@ -47,6 +51,9 @@ beforeAll(async () => {
   await truncateAll();
   owner = await createUser({ role: "owner", displayName: "Owner" });
   member = await createUser({ displayName: "Member" });
+  victim = await createUser({ displayName: "Victim" });
+  const [n] = await db().insert(schema.ownerNotifications).values({ kind: "dead_job", title: "t", dedupeKey: "k" }).returning();
+  noticeId = n!.id;
   ownerJar = await signedInJar(owner);
   memberJar = await signedInJar(member);
   const [g] = await db().insert(schema.entitlementGrants).values({ userId: member.id, source: "complimentary" }).returning();
@@ -109,5 +116,19 @@ describe("admin actions", () => {
     expect(m!.role).toBe("user");
     const grantOwner = await as(ownerJar, () => admin.grantComplimentaryProAction({ userId: owner.id, until: "permanent" }));
     expect(grantOwner.ok).toBe(false);
+  });
+
+  it("deleting an account needs its short id typed, and never removes an owner or yourself", async () => {
+    const target = await createUser({ displayName: "Target" });
+    expect(await as(ownerJar, () => admin.deleteUserAction({ userId: target.id, confirm: "wrong", reason: "other" }))).toMatchObject({ ok: false, code: "invalid" });
+    expect(await db().select().from(schema.users).where(eq(schema.users.id, target.id))).toHaveLength(1);
+    const otherOwner = await createUser({ role: "owner", displayName: "Other owner" });
+    expect(await as(ownerJar, () => admin.deleteUserAction({ userId: otherOwner.id, confirm: otherOwner.id.slice(0, 8), reason: "other" }))).toMatchObject({ ok: false });
+    expect(await as(ownerJar, () => admin.deleteUserAction({ userId: owner.id, confirm: owner.id.slice(0, 8), reason: "other" }))).toMatchObject({ ok: false });
+    expect(await db().select().from(schema.users).where(eq(schema.users.id, otherOwner.id))).toHaveLength(1);
+    const ok = await as(ownerJar, () => admin.deleteUserAction({ userId: target.id, confirm: target.id.slice(0, 8).toUpperCase(), reason: "request" }));
+    expect(ok).toEqual({ ok: true, data: null });
+    const [audit] = await db().select().from(schema.auditLog).where(eq(schema.auditLog.targetId, target.id));
+    expect(audit).toMatchObject({ action: "admin.delete_user", actorUserId: owner.id, details: { reason: "request" } });
   });
 });

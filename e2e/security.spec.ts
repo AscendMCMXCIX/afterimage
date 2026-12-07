@@ -75,7 +75,7 @@ test("demo sign-in refuses a foreign Origin", async ({ request }) => {
   // And no session cookie was set.
   expect(res.headers()["set-cookie"] ?? "").not.toMatch(/session/i);
   // Same-origin works (the control).
-  const ok = await request.post("/api/auth/demo", { form: { role: "listener", who: "csrf-control" }, headers: { Origin: BASE_URL }, maxRedirects: 0 });
+  const ok = await request.post("/api/auth/demo", { form: { role: "listener", who: "csrf-control", age: "confirmed" }, headers: { Origin: BASE_URL }, maxRedirects: 0 });
   expect(ok.status()).toBe(303);
 });
 

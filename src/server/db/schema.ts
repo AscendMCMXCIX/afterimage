@@ -359,7 +359,7 @@ export const ownerNotifications = pgTable(
   "owner_notifications",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kind: text("kind", { enum: ["dead_job", "error_spike", "automation_failing", "accounts_deleted", "scheduler_silent"] }).notNull(),
+    kind: text("kind", { enum: ["dead_job", "error_spike", "automation_failing", "accounts_deleted"] }).notNull(),
     severity: text("severity", { enum: ["info", "warning", "critical"] }).notNull().default("warning"),
     title: text("title").notNull(),
     body: text("body").notNull().default(""),

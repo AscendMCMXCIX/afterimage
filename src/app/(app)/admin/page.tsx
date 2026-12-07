@@ -4,14 +4,23 @@ import { getOverview, systemHealth, type Overview } from "@/server/admin/overvie
 import { formatBytes, formatCount } from "@/lib/format";
 import { PageHeader, Badge, Notice } from "@/components/ui/misc";
 import { Figure, FigureGrid, KeyValues, Panel } from "@/components/admin/ui";
+import { NoticesPanel } from "@/components/admin/notices-panel";
+import { listNotifications, type NotificationRow } from "@/server/notifications";
+import { lastTickAt } from "@/server/settings";
+import { formatDateTime, relativeTime } from "@/lib/format";
 
 export const metadata = { title: "Admin" };
 
 export default async function AdminOverviewPage() {
-  await requirePageOwner();
+  const owner = await requirePageOwner();
   const health = await systemHealth();
+  const now = new Date();
   let overview: Overview | null = null;
-  if (health.database) overview = await getOverview().catch(() => null);
+  let notices: NotificationRow[] = [];
+  let tick: Date | null = null;
+  if (health.database) [overview, notices, tick] = await Promise.all([getOverview().catch(() => null), listNotifications(12).catch(() => []), lastTickAt().catch(() => null)]);
+  // The scheduler calls every 5 minutes; 20 minutes without a call means it has stopped.
+  const schedulerQuiet = !tick || now.getTime() - tick.getTime() > 20 * 60_000;
 
   return (
     <>
@@ -24,6 +33,12 @@ export default async function AdminOverviewPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-6">
+          {schedulerQuiet && health.production ? (
+            <Notice tone="bad" title="The scheduler isn't calling">
+              {tick ? `The last scheduler call was ${relativeTime(tick, now)}.` : "No scheduler call has been recorded yet."} Scheduled refreshes don&apos;t run until it calls again. docs/DEPLOYMENT.md, &ldquo;Scheduler&rdquo;, explains how to check it.
+            </Notice>
+          ) : null}
+          <NoticesPanel notices={notices} timeZone={owner.timezone} now={now} />
           {overview.flags && (!overview.flags.automation || !overview.flags.newAccounts || !overview.flags.guestMode || overview.flags.maintenanceMessage) ? (
             <Notice tone="warn" title="Some features are switched off">
               {[!overview.flags.automation && "scheduled refreshes are paused", !overview.flags.newAccounts && "new accounts are closed", !overview.flags.guestMode && "guest mode is off", overview.flags.maintenanceMessage && "a maintenance message is showing"].filter(Boolean).join("; ")}.{" "}
@@ -85,6 +100,16 @@ export default async function AdminOverviewPage() {
               { label: "Demo mode", value: health.demoMode ? <Badge tone="warn">On</Badge> : <Badge>Off</Badge> },
               { label: "Private preview", value: health.privatePreview ? <Badge tone="info">On</Badge> : <Badge>Open</Badge> },
               { label: "Environment", value: health.production ? "Production" : "Local / preview" },
+              {
+                label: "Scheduler",
+                value: tick ? (
+                  <time dateTime={tick.toISOString()} title={formatDateTime(tick, owner.timezone)}>
+                    <Badge tone={schedulerQuiet ? "warn" : "good"}>{`Last call ${relativeTime(tick, now)}`}</Badge>
+                  </time>
+                ) : (
+                  <Badge tone={health.production ? "bad" : "neutral"}>No call yet</Badge>
+                ),
+              },
               {
                 label: "Production settings",
                 value:

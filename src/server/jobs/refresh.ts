@@ -10,6 +10,7 @@ import { catalogFor, libraryFor } from "../providers";
 import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { entitlementFor, recordUsage } from "../entitlements";
 import { pgErrorCode } from "../db/errors";
+import { notifyAutomationPaused } from "../notifications";
 import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../automation-policy";
 import { errorMessage, log } from "../log";
 import { getFeatureFlags } from "../settings";
@@ -200,7 +201,7 @@ async function afterSuccess(automationId: string | undefined, status = "Refreshe
 }
 
 export async function recordAutomationFailure(playlistId: string, message: string, final: boolean) {
-  await db()
+  const rows = await db()
     .update(schema.automations)
     .set({
       consecutiveFailures: sql`${schema.automations.consecutiveFailures} + 1`,
@@ -208,7 +209,9 @@ export async function recordAutomationFailure(playlistId: string, message: strin
       ...(final ? { paused: true } : {}),
       updatedAt: new Date(),
     })
-    .where(and(eq(schema.automations.playlistId, playlistId)));
+    .where(and(eq(schema.automations.playlistId, playlistId)))
+    .returning({ id: schema.automations.id });
+  if (final && rows[0]) await notifyAutomationPaused(rows[0].id);
 }
 
 export { nextRun };

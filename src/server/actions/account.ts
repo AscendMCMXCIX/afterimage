@@ -2,12 +2,12 @@
 
 import "server-only";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, schema } from "../db";
-import { requireUser } from "../auth/guards";
+import { requireSession, requireUser } from "../auth/guards";
 import { destroyAllSessions } from "../auth/session";
 import { enforceRateLimit, LIMITS, checkRateLimit } from "../rate-limit";
 import { recordAudit, recordSecurityEvent, clientIp } from "../audit";
@@ -42,7 +42,7 @@ export async function updatePreferencesAction(input: unknown): Promise<ActionRes
  */
 export async function disconnectProviderAction(): Promise<ActionResult<{ deletedPlaylists: number }>> {
   return run("action.disconnect", async () => {
-    const user = await requireUser();
+    const user = await requireSession();
     await enforceRateLimit(LIMITS.mutate, user.id);
     const deleted = await db().delete(schema.playlists).where(eq(schema.playlists.userId, user.id)).returning({ id: schema.playlists.id });
     await db().delete(schema.feedback).where(eq(schema.feedback.userId, user.id));
@@ -57,7 +57,7 @@ export async function disconnectProviderAction(): Promise<ActionResult<{ deleted
 /** Deletes the account and everything stored for it (cascades), then signs out everywhere. */
 export async function deleteAccountAction(input: unknown): Promise<ActionResult<null>> {
   return run("action.deleteAccount", async () => {
-    const user = await requireUser();
+    const user = await requireSession();
     await enforceRateLimit(LIMITS.mutate, user.id);
     const { confirm } = z.object({ confirm: z.literal("DELETE") }).parse(input);
     void confirm;
@@ -72,7 +72,7 @@ export async function deleteAccountAction(input: unknown): Promise<ActionResult<
 
 export async function signOutEverywhereAction(): Promise<ActionResult<null>> {
   return run("action.signoutAll", async () => {
-    const user = await requireUser();
+    const user = await requireSession();
     await destroyAllSessions(user.id);
     await recordSecurityEvent("signout_everywhere", { userId: user.id });
     (await cookies()).delete(sessionCookieName());
@@ -101,6 +101,18 @@ export async function dismissFeedbackForPlaylist(input: unknown): Promise<Action
     const user = await requireUser();
     const { playlistId } = z.object({ playlistId: z.string().uuid() }).parse(input);
     await db().delete(schema.feedback).where(and(eq(schema.feedback.userId, user.id), eq(schema.feedback.playlistId, playlistId)));
+    return null;
+  });
+}
+
+/** Records the age confirmation for an account created before it existed (Terms §2). */
+export async function confirmAgeAction(input: unknown): Promise<ActionResult<null>> {
+  return run("action.confirmAge", async () => {
+    const user = await requireSession();
+    await enforceRateLimit(LIMITS.mutate, user.id);
+    z.object({ confirm: z.literal(true, { message: "Tick the box to confirm you're 16 or older." }) }).parse(input);
+    await db().update(schema.users).set({ ageConfirmedAt: new Date() }).where(and(eq(schema.users.id, user.id), isNull(schema.users.ageConfirmedAt)));
+    await recordAudit(user.id, "account.age_confirmed", { type: "user", id: user.id });
     return null;
   });
 }

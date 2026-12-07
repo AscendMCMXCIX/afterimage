@@ -56,7 +56,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       .update(schema.sessions)
       .set({ lastSeenAt: now, idleExpiresAt: new Date(Math.min(now.getTime() + SESSION_IDLE_MS, row.session.expiresAt.getTime())) })
       .where(eq(schema.sessions.id, id));
-    await db().update(schema.users).set({ lastActiveAt: now }).where(eq(schema.users.id, row.user.id));
+    // Any use clears a pending inactive-account deletion (src/server/inactive-accounts.ts).
+    await db().update(schema.users).set({ lastActiveAt: now, deletionScheduledAt: null }).where(eq(schema.users.id, row.user.id));
   }
   return settleOwnerRole(row.user);
 });

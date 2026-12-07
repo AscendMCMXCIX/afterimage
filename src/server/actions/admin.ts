@@ -16,6 +16,7 @@ import { allPlanLimitsSchema, featureFlagsSchema, getFeatureFlags, getPlanLimitS
 import { endOfLocalDay } from "../admin/dates";
 import { generateInviteCode } from "../admin/invite-code";
 import { DEFAULT_LIMITS } from "@/lib/plans";
+import { markAllNotificationsRead, markNotificationRead } from "../notifications";
 import { run, type ActionResult } from "./result";
 
 /*
@@ -220,6 +221,42 @@ export async function revokeInviteAction(input: unknown): Promise<ActionResult<n
       throw invalid("This invite was already revoked.");
     }
     await recordAudit(owner.id, "admin.revoke_invite", { type: "preview_invite", id: inviteId }, { label: rows[0].label });
+    refreshAdmin();
+    return null;
+  });
+}
+
+/** Marks one owner notice, or all of them, as read. */
+export async function markNoticesReadAction(input: unknown): Promise<ActionResult<{ marked: number }>> {
+  return run("admin.markNotices", async () => {
+    const owner = await requireOwner();
+    await enforceRateLimit(LIMITS.adminAction, owner.id);
+    const data = z.union([z.object({ id: uuid }), z.object({ all: z.literal(true) })]).parse(input);
+    const marked = "id" in data ? ((await markNotificationRead(data.id)) ? 1 : 0) : await markAllNotificationsRead();
+    await recordAudit(owner.id, "admin.notices_read", "id" in data ? { type: "notice", id: data.id } : {}, { marked });
+    refreshAdmin();
+    return { marked };
+  });
+}
+
+/**
+ * Deletes a member's account and everything it holds, as "Delete account" would. For the Privacy
+ * Policy's commitments (an account found to belong to someone under 16, an abuse report). Owners
+ * can't be deleted here, and the owner types the account's short id to confirm.
+ */
+export async function deleteUserAction(input: unknown): Promise<ActionResult<null>> {
+  return run("admin.deleteUser", async () => {
+    const owner = await requireOwner();
+    await enforceRateLimit(LIMITS.adminAction, owner.id);
+    const data = z.object({ userId: uuid, confirm: z.string().trim().max(20), reason: z.enum(["under_16", "abuse", "request", "other"]) }).parse(input);
+    if (data.confirm.toLowerCase() !== data.userId.slice(0, 8)) throw invalid("Type the account's short id exactly to confirm.");
+    if (data.userId === owner.id) throw invalid("You can't delete your own account here.");
+    const [target] = await db().select({ id: schema.users.id, role: schema.users.role }).from(schema.users).where(eq(schema.users.id, data.userId)).limit(1);
+    if (!target) throw new NotFoundError();
+    if (target.role === "owner") throw invalid("Owner accounts can't be deleted here. Remove the id from OWNER_SPOTIFY_USER_IDS first.");
+    const gone = await db().delete(schema.users).where(and(eq(schema.users.id, data.userId), eq(schema.users.role, "user"))).returning({ id: schema.users.id });
+    if (gone.length === 0) throw new NotFoundError();
+    await recordAudit(owner.id, "admin.delete_user", { type: "user", id: data.userId }, { reason: data.reason });
     refreshAdmin();
     return null;
   });

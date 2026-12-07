@@ -22,7 +22,7 @@ async function sessionRows(userId: string) {
 }
 
 function spotify(id: string, name = "Listener"): ProviderProfile {
-  return { provider: "spotify", providerUserId: id, displayName: name, avatarUrl: null };
+  return { provider: "spotify", providerUserId: id, displayName: name, avatarUrl: null, ageConfirmed: true };
 }
 
 function setEnv(changes: Record<string, string | undefined>) {
@@ -340,3 +340,52 @@ describe("page guards", () => {
     expect(jar.has(COOKIE)).toBe(true);
   });
 });
+
+describe("age eligibility (Terms §2)", () => {
+  it("no account is created without the 16+ confirmation", async () => {
+    newJar();
+    expect(await signInWithProfile({ ...spotify("young"), ageConfirmed: false })).toEqual({ ok: false, reason: "age" });
+    expect(await db().select().from(schema.identities).where(eq(schema.identities.providerUserId, "young"))).toHaveLength(0);
+    const ok = await signInWithProfile(spotify("young"));
+    expect(ok).toMatchObject({ ok: true, created: true });
+    const [u] = await db().select().from(schema.users).where(eq(schema.users.id, ok.ok ? ok.userId : ""));
+    expect(u!.ageConfirmedAt).not.toBeNull();
+  });
+
+  it("a confirmed account signs in again without ticking the box (reconnecting)", async () => {
+    newJar();
+    await signInWithProfile(spotify("returning"));
+    newJar();
+    expect(await signInWithProfile({ ...spotify("returning"), ageConfirmed: false })).toMatchObject({ ok: true, created: false });
+  });
+
+  it("an older account without a confirmation must confirm at its next sign-in", async () => {
+    newJar();
+    const first = await signInWithProfile(spotify("legacy"));
+    const id = first.ok ? first.userId : "";
+    await db().update(schema.users).set({ ageConfirmedAt: null }).where(eq(schema.users.id, id));
+    newJar();
+    expect(await signInWithProfile({ ...spotify("legacy"), ageConfirmed: false })).toEqual({ ok: false, reason: "age" });
+    expect(await signInWithProfile(spotify("legacy"))).toMatchObject({ ok: true });
+    expect((await db().select().from(schema.users).where(eq(schema.users.id, id)))[0]!.ageConfirmedAt).not.toBeNull();
+  });
+
+  it("an unconfirmed session is sent to confirm, its member actions refuse, and it can still delete itself", async () => {
+    const user = await createUser();
+    await db().update(schema.users).set({ ageConfirmedAt: null }).where(eq(schema.users.id, user.id));
+    await signedInJar(user);
+    expect(((await requirePageUser("/playlists").catch((e) => e)) as RedirectError).url).toBe("/confirm-age?next=%2Fplaylists");
+    const { updatePreferencesAction, confirmAgeAction, deleteAccountAction } = await import("@/server/actions/account");
+    expect(await updatePreferencesAction({ explicit: "avoid" })).toMatchObject({ ok: false, code: "age" });
+    expect(await confirmAgeAction({ confirm: false })).toMatchObject({ ok: false });
+    expect(await confirmAgeAction({ confirm: true })).toEqual({ ok: true, data: null });
+    expect((await requirePageUser("/playlists")).id).toBe(user.id);
+    // And deletion works for an unconfirmed account (someone under 16 must be able to leave).
+    const other = await createUser();
+    await db().update(schema.users).set({ ageConfirmedAt: null }).where(eq(schema.users.id, other.id));
+    await signedInJar(other);
+    expect(await deleteAccountAction({ confirm: "DELETE" })).toEqual({ ok: true, data: null });
+    expect(await db().select().from(schema.users).where(eq(schema.users.id, other.id))).toHaveLength(0);
+  });
+});
+

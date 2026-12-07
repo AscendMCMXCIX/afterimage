@@ -11,7 +11,7 @@ export interface ShellUser {
   plan: string;
 }
 
-export function AppShell({ user, provider, unseenRuns = 0, children }: { user: ShellUser | null; provider: "spotify" | "demo" | null; unseenRuns?: number; children: React.ReactNode }) {
+export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, children }: { user: ShellUser | null; provider: "spotify" | "demo" | null; unseenRuns?: number; ownerNotices?: number; children: React.ReactNode }) {
   const items: NavItem[] = [
     { href: "/", label: "Home", icon: "home" },
     { href: "/create", label: "Create", icon: "create" },
@@ -19,8 +19,9 @@ export function AppShell({ user, provider, unseenRuns = 0, children }: { user: S
     { href: "/import", label: "Import", icon: "import" },
   ];
   const secondary: NavItem[] = [{ href: "/settings", label: user ? "Account" : "Settings", icon: "settings" }];
-  if (user?.isOwner) secondary.push({ href: "/admin", label: "Admin", icon: "admin" });
-  const tabs: NavItem[] = [items[0]!, items[1]!, items[2]!, { href: "/settings", label: "Account", icon: "settings" }, ...(user?.isOwner ? [{ href: "/admin", label: "Admin", icon: "admin" as const }] : [])];
+  const admin: NavItem = { href: "/admin", label: "Admin", icon: "admin", badge: ownerNotices, badgeLabel: `${ownerNotices} new owner ${ownerNotices === 1 ? "notice" : "notices"}` };
+  if (user?.isOwner) secondary.push(admin);
+  const tabs: NavItem[] = [items[0]!, items[1]!, items[2]!, { href: "/settings", label: "Account", icon: "settings" }, ...(user?.isOwner ? [admin] : [])];
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[var(--nav-width)_1fr]">

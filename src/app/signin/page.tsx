@@ -20,7 +20,28 @@ const ERRORS: Record<string, { title: string; body: string }> = {
   spotify: { title: "Spotify didn't respond as expected", body: "Something went wrong while talking to Spotify. Please try again in a moment." },
   demo: { title: "Demo sign-in failed", body: "The demo account couldn't be created." },
   closed: { title: "New accounts are closed for now", body: "AFTERIMAGE isn't taking new accounts at the moment. Existing members can still sign in." },
+  age: { title: "Please confirm your age", body: "AFTERIMAGE is for people aged 16 and over. Tick the box to confirm you are, then continue." },
 };
+
+/** The age confirmation every sign-in needs (Terms §2). The server checks it too. */
+function AgeConfirm({ id }: { id: string }) {
+  return (
+    <label htmlFor={id} className="flex items-start gap-3 text-sm text-fg-muted">
+      <input id={id} type="checkbox" name="age" value="confirmed" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent)]" />
+      <span>
+        I&apos;m 16 or older, and I agree to the{" "}
+        <Link href="/legal/terms" className="text-fg underline underline-offset-2">
+          Terms
+        </Link>{" "}
+        and the{" "}
+        <Link href="/legal/privacy" className="text-fg underline underline-offset-2">
+          Privacy Policy
+        </Link>
+        .
+      </span>
+    </label>
+  );
+}
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -42,9 +63,13 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       ) : null}
       <div className="mt-6 flex flex-col gap-3">
         {spotify ? (
-          <a href={`/api/auth/spotify?next=${encodeURIComponent(next)}`} className={buttonClass("primary", "lg", "w-full justify-center")} data-testid="signin-spotify">
-            Continue with Spotify
-          </a>
+          <form action="/api/auth/spotify" method="get" className="flex flex-col gap-4">
+            <input type="hidden" name="next" value={next} />
+            <AgeConfirm id="age-spotify" />
+            <button type="submit" className={buttonClass("primary", "lg", "w-full justify-center")} data-testid="signin-spotify">
+              Continue with Spotify
+            </button>
+          </form>
         ) : !demo ? (
           <p className="text-sm text-fg-subtle">Spotify sign-in isn&apos;t available on this server yet.</p>
         ) : null}
@@ -53,14 +78,17 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <p className="text-sm text-fg-muted">
               <span className="font-medium text-warn">Demo mode.</span> A local demo with a fictional catalogue and library. Nothing here touches Spotify.
             </p>
-            <form action="/api/auth/demo" method="post" className="flex flex-col gap-2 sm:flex-row">
+            <form action="/api/auth/demo" method="post" className="flex flex-col gap-3">
               <input type="hidden" name="next" value={next} />
-              <button name="role" value="listener" className={buttonClass("secondary", "md", "flex-1 justify-center")} data-testid="demo-listener">
-                Demo listener
-              </button>
-              <button name="role" value="owner" className={buttonClass("secondary", "md", "flex-1 justify-center")} data-testid="demo-owner">
-                Demo owner
-              </button>
+              <AgeConfirm id="age-demo" />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button name="role" value="listener" className={buttonClass("secondary", "md", "flex-1 justify-center")} data-testid="demo-listener">
+                  Demo listener
+                </button>
+                <button name="role" value="owner" className={buttonClass("secondary", "md", "flex-1 justify-center")} data-testid="demo-owner">
+                  Demo owner
+                </button>
+              </div>
             </form>
           </div>
         ) : null}
@@ -69,7 +97,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </Link>
       </div>
       <p className="mt-6 text-xs text-fg-subtle">
-        By continuing you confirm you are 16 or older and agree to the <Link href="/legal/terms" className="underline">Terms</Link>, and you acknowledge the <Link href="/legal/privacy" className="underline">Privacy Policy</Link>. You can disconnect Spotify and delete your data at any time.
+        AFTERIMAGE is for people aged 16 and over. Without an account you can still create and export playlists in this browser. You can disconnect Spotify and delete your data at any time.
       </p>
     </Standalone>
   );

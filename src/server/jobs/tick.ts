@@ -9,9 +9,11 @@ import { purgeRateLimits } from "../rate-limit";
 import { errorMessage, log } from "../log";
 import { recordAppError } from "../audit";
 import { randomToken } from "../crypto";
-import { getFeatureFlags } from "../settings";
+import { getFeatureFlags, recordTick } from "../settings";
 import { purgeExpiredRecords } from "../retention";
 import { reencryptStaleTokens } from "../spotify/tokens";
+import { processInactiveAccounts } from "../inactive-accounts";
+import { checkErrorSpike } from "../notifications";
 
 /*
   The scheduler tick, called every few minutes by an external scheduler (docs/DEPLOYMENT.md →
@@ -116,9 +118,12 @@ export async function tick(opts: { budgetMs?: number } = {}): Promise<TickResult
   const processed = await processJobs(opts.budgetMs ?? 45_000);
   // Housekeeping roughly once an hour (cheap; safe to run concurrently).
   if (new Date().getUTCMinutes() < 6) {
-    const [, , , rekey] = await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeExpiredRecords(), reencryptStaleTokens()]);
+    const [, , , rekey, inactive] = await Promise.allSettled([purgeExpiredSessions(), purgeRateLimits(), purgeExpiredRecords(), reencryptStaleTokens(), processInactiveAccounts(), checkErrorSpike()]);
     if (rekey.status === "fulfilled" && (rekey.value.reencrypted > 0 || rekey.value.remaining > 0)) log.info("token re-encryption", rekey.value);
+    if (inactive.status === "fulfilled" && (inactive.value.scheduled > 0 || inactive.value.deleted > 0)) log.info("inactive accounts", { ...inactive.value });
+    if (inactive.status === "rejected") await recordAppError("retention.inactive", inactive.reason);
   }
+  await recordTick().catch(() => undefined);
   log.info("tick", { scheduled, ...processed });
   return { scheduled, ...processed };
 }

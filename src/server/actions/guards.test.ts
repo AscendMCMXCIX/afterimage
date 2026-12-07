@@ -11,7 +11,7 @@ import { asyncFunctions, firstAwaitedCall, parse } from "../../../tests/unit/ast
 */
 
 /** Each throws unless the caller is allowed (caller() also admits guests when guest mode is on). */
-const GUARDS = new Set(["requireUser", "requireOwner"]);
+const GUARDS = new Set(["requireUser", "requireOwner", "requireSession"]);
 const GUEST_GUARD = "getCurrentUser"; // only valid as the first step of a caller() helper that then checks the preview pass and guest flag
 
 const PUBLIC: Record<string, string> = {

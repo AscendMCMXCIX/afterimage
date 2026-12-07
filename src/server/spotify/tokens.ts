@@ -75,6 +75,8 @@ export async function storeTokens(userId: string, providerUserId: string, tokens
     scopes: tokens.scope ?? "",
     status: "active" as const,
     lastError: null,
+    // A fresh authorisation: Spotify's refresh token lasts six months from here (the reconnect reminder).
+    authorizedAt: new Date(),
     updatedAt: new Date(),
   };
   await db()

@@ -41,7 +41,7 @@ export function uniqueWho(prefix: string): string {
 export async function signIn(page: Page, role: "listener" | "owner" = "listener", who?: string): Promise<string> {
   const id = who ?? uniqueWho(role === "owner" ? "owner" : "e2e");
   const res = await page.request.post("/api/auth/demo", {
-    form: { role, who: id, next: "/" },
+    form: { role, who: id, next: "/", age: "confirmed" },
     headers: { Origin: BASE_URL },
     maxRedirects: 0,
   });

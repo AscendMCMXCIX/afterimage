@@ -6,6 +6,7 @@ import { baseCookie, oauthCookieName } from "@/server/auth/cookies";
 import { ipFromHeaders } from "@/server/audit";
 import { checkRateLimit, LIMITS } from "@/server/rate-limit";
 import { safeNext } from "@/lib/safe-next";
+import { getCurrentUser } from "@/server/auth/session";
 import { SPOTIFY_BASE_SCOPES, SPOTIFY_HISTORY_SCOPES } from "@/lib/spotify-scopes";
 
 /*
@@ -19,6 +20,10 @@ export async function GET(request: NextRequest) {
   if (!limit.ok) return NextResponse.redirect(new URL("/signin?error=rate", env().APP_URL));
 
   const sp = request.nextUrl.searchParams;
+  // Age eligibility: the sign-in form's "I'm 16 or older" box, or an account that already confirmed
+  // (reconnecting or switching from Settings). Checked again when the account is created or used.
+  const age = sp.get("age") === "confirmed" || !!(await getCurrentUser())?.ageConfirmedAt;
+  if (!age) return NextResponse.redirect(new URL(`/signin?error=age&next=${encodeURIComponent(safeNext(sp.get("next"), "/create"))}`, env().APP_URL));
   const history = sp.get("history") === "1";
   const state = randomToken(24);
   const verifier = randomToken(48);
@@ -39,6 +44,6 @@ export async function GET(request: NextRequest) {
   }).toString();
 
   const res = NextResponse.redirect(authorize);
-  res.cookies.set(oauthCookieName(), signPayload({ state, verifier, next, exp: Date.now() + 10 * 60_000 }, "oauth"), baseCookie(600));
+  res.cookies.set(oauthCookieName(), signPayload({ state, verifier, next, age, exp: Date.now() + 10 * 60_000 }, "oauth"), baseCookie(600));
   return res;
 }

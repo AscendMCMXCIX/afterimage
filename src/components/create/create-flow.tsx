@@ -272,6 +272,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
         <p className="text-xs text-fg-subtle">
           {generationsLeft !== null ? `${generationsLeft} generation${generationsLeft === 1 ? "" : "s"} left today. ` : ""}
           {provider === "demo" ? "Demo mode uses a fictional catalogue." : "Nothing is saved to Spotify until you choose to."}
+          {signedIn ? null : " AFTERIMAGE is for people aged 16 and over."}
         </p>
       </aside>
     </form>
