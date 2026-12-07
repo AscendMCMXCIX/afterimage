@@ -10,7 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
   so tests run in parallel and can be re-run against the same database.
 */
 
-const PORT = 3000;
+// E2E_PORT lets two checkouts run their suites side by side (one server each).
+const PORT = Number(process.env.E2E_PORT || 3000);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://afterimage:afterimage@127.0.0.1:5432/afterimage";
 
@@ -47,8 +48,7 @@ export default defineConfig({
     { name: "desktop", use: { browserName: "chromium", viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {
-    // The start script already binds 127.0.0.1:3000.
-    command: "pnpm start",
+    command: `pnpm exec next start -H 127.0.0.1 -p ${PORT}`,
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: true,
     timeout: 120_000,

@@ -24,7 +24,7 @@ export { expect };
   generated (titles, counts, durations) and specs assert properties rather than exact tracks.
 */
 
-export const BASE_URL = "http://127.0.0.1:3000";
+export const BASE_URL = `http://127.0.0.1:${process.env.E2E_PORT || 3000}`;
 
 /** A demo account id unique to this run and test (letters, digits and dashes; at most 24 characters). */
 export function uniqueWho(prefix: string): string {
