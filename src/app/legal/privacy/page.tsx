@@ -108,7 +108,7 @@ export default function PrivacyPage() {
         />
         <H3 id="familiarity">Listening history: not collected</H3>
         <P>
-          AFTERIMAGE does not request access to your top tracks, recently played tracks or saved tracks, and does not collect your listening history. Spotify sign-in asks only for the four playlist permissions. A possible future &ldquo;familiarity&rdquo; feature (telling songs you know from new ones) could use that data; if it is ever added, it will be <Strong>off unless you turn it on</Strong>, Spotify will ask for your permission separately, and this policy will be updated before it goes live.
+          AFTERIMAGE does not request access to your top tracks, recently played tracks or saved tracks, and does not collect your listening history. Spotify sign-in asks only for the four playlist permissions. We do not use your Spotify activity to build a profile of your taste. Any personalisation comes only from what you tell AFTERIMAGE directly, such as the tracks and artists you mark &ldquo;not for me&rdquo;.
         </P>
         <H3>No payments</H3>
         <P>AFTERIMAGE is free and takes no payments, so we hold no payment or billing information about you.</P>

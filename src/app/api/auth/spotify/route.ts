@@ -7,7 +7,7 @@ import { ipFromHeaders } from "@/server/audit";
 import { checkRateLimit, LIMITS } from "@/server/rate-limit";
 import { safeNext } from "@/lib/safe-next";
 import { getCurrentUser } from "@/server/auth/session";
-import { SPOTIFY_BASE_SCOPES, SPOTIFY_HISTORY_SCOPES } from "@/lib/spotify-scopes";
+import { SPOTIFY_BASE_SCOPES } from "@/lib/spotify-scopes";
 
 /*
   Starts Spotify sign-in: Authorization Code with PKCE (S256) and a random state. The state, the
@@ -24,12 +24,11 @@ export async function GET(request: NextRequest) {
   // (reconnecting or switching from Settings). Checked again when the account is created or used.
   const age = sp.get("age") === "confirmed" || !!(await getCurrentUser())?.ageConfirmedAt;
   if (!age) return NextResponse.redirect(new URL(`/signin?error=age&next=${encodeURIComponent(safeNext(sp.get("next"), "/create"))}`, env().APP_URL));
-  const history = sp.get("history") === "1";
   const state = randomToken(24);
   const verifier = randomToken(48);
   const challenge = createHash("sha256").update(verifier).digest("base64url");
   const next = safeNext(sp.get("next"), "/create");
-  const scopes = [...SPOTIFY_BASE_SCOPES, ...(history ? SPOTIFY_HISTORY_SCOPES : [])];
+  const scopes = SPOTIFY_BASE_SCOPES;
 
   const authorize = new URL("https://accounts.spotify.com/authorize");
   authorize.search = new URLSearchParams({

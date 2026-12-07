@@ -73,23 +73,4 @@ export class SpotifyLibrary implements UserLibrary {
     if (input.description !== undefined) body.description = input.description.slice(0, 300);
     await this.call(`/playlists/${encodeURIComponent(playlistId)}`, "update_playlist", "PUT", body);
   }
-
-  async familiarTrackIds(): Promise<Set<string>> {
-    const ids = new Set<string>();
-    const collect = async (path: string, op: string, pick: (x: Record<string, unknown>) => SpTrack | undefined) => {
-      try {
-        const json = await this.call<{ items: Record<string, unknown>[] }>(path, op);
-        for (const it of json.items) {
-          const t = pick(it);
-          if (t?.id) ids.add(t.id);
-        }
-      } catch (err) {
-        if (!(err instanceof ProviderError && err.kind === "forbidden")) throw err;
-      }
-    };
-    await collect("/me/top/tracks?limit=50&time_range=medium_term", "top_tracks", (x) => x as unknown as SpTrack);
-    await collect("/me/player/recently-played?limit=50", "recently_played", (x) => x.track as SpTrack);
-    await collect("/me/tracks?limit=50", "saved_tracks", (x) => x.track as SpTrack);
-    return ids;
-  }
 }

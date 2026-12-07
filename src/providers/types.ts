@@ -77,8 +77,6 @@ export interface UserLibrary {
   /** Replaces all items (chunked); returns the final snapshot. */
   replaceItems(playlistId: string, trackIds: string[]): Promise<WriteResult>;
   updateDetails(playlistId: string, input: { name?: string; description?: string }): Promise<void>;
-  /** Tracks the user knows (top tracks, recently played, saved), when the user granted the scopes. */
-  familiarTrackIds?(): Promise<Set<string>>;
 }
 
 export class ProviderError extends Error {
