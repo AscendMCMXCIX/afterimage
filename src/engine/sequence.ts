@@ -18,11 +18,35 @@ interface Node {
   genres: string[];
   artist: string;
   year: number | null;
+  /** Set on nodes made together by this module: their genre list's number in a memo they share. */
+  memo?: GenreMemo;
+  genreList?: number;
 }
 
-function nodeOf(item: PlaylistItem, fallbackEnergy: number): Node {
+interface GenreMemo {
+  lists: Map<string, number>;
+  distances: Map<number, number>;
+}
+
+function nodeOf(item: PlaylistItem, fallbackEnergy: number, memo?: GenreMemo): Node {
   const f = features(item.track, fallbackEnergy);
-  return { item, energy: f.energy, vocal: f.vocal, genres: item.track.genres, artist: item.track.artists[0]?.id ?? item.track.id, year: f.year };
+  const node: Node = { item, energy: f.energy, vocal: f.vocal, genres: item.track.genres, artist: item.track.artists[0]?.id ?? item.track.id, year: f.year };
+  if (memo) {
+    const key = item.track.genres.join("\n");
+    let id = memo.lists.get(key);
+    if (id === undefined) {
+      id = memo.lists.size;
+      memo.lists.set(key, id);
+    }
+    node.memo = memo;
+    node.genreList = id;
+  }
+  return node;
+}
+
+/** Nodes made together share one memo, the genre distance between two genre lists being worked out once (most tracks in a playlist share a few lists). */
+function genreMemo(): GenreMemo {
+  return { lists: new Map(), distances: new Map() };
 }
 
 /** The target energy at relative position p (0..1), scaled to the playlist's own energy range. */
@@ -34,8 +58,16 @@ export function arcTarget(p: number, lo: number, hi: number): number {
 
 function genreDistance(a: Node, b: Node): number {
   if (a.genres.length === 0 || b.genres.length === 0) return 0.4;
+  // The distance depends only on the two lists' contents, so the memo never changes a result.
+  const memo = a.memo !== undefined && a.memo === b.memo ? a.memo : null;
+  const key = memo ? a.genreList! * 4_194_304 + b.genreList! : 0;
+  if (memo) {
+    const known = memo.distances.get(key);
+    if (known !== undefined) return known;
+  }
   let best = 0;
   for (const x of a.genres) for (const y of b.genres) best = Math.max(best, genrePairSimilarity(x, y));
+  memo?.distances.set(key, 1 - best);
   return 1 - best;
 }
 
@@ -46,39 +78,111 @@ export function transitionCost(a: Node, b: Node): number {
   return cost;
 }
 
-function sequenceCost(order: Node[], lo: number, hi: number): number {
+/** Pushes onto `out` what position i adds to the order's cost, in the order sequenceCost adds it. */
+function positionAddends(order: Node[], i: number, arc: number[], out: number[]): void {
+  const node = order[i]!;
+  out.push(Math.abs(node.energy - arc[i]!) * 0.35);
+  if (i > 0) out.push(transitionCost(order[i - 1]!, node));
+  // Artist spacing: the same artist back to back is strongly avoided; within three places, mildly.
+  for (let d = 1; d <= 3 && i - d >= 0; d++) if (order[i - d]!.artist === node.artist) out.push(d === 1 ? 3 : d === 2 ? 1 : 0.4);
+}
+
+// A strong opener: the user's own references or high-fit tracks open better than an outlier.
+const opens = (node: Node) => node.item.reason?.startsWith("You chose") ?? false;
+
+/** The arc's target energy at each position of an order of n. */
+function arcTargets(n: number, lo: number, hi: number): number[] {
+  return Array.from({ length: n }, (_, i) => arcTarget(n === 1 ? 0 : i / (n - 1), lo, hi));
+}
+
+/** The whole order's cost (lower is better). */
+export function sequenceCost(order: Node[], arc: number[]): number {
   const n = order.length;
   if (n === 0) return 0;
   let cost = 0;
+  const addends: number[] = [];
   for (let i = 0; i < n; i++) {
-    const node = order[i]!;
-    const p = n === 1 ? 0 : i / (n - 1);
-    cost += Math.abs(node.energy - arcTarget(p, lo, hi)) * 0.35;
-    if (i > 0) cost += transitionCost(order[i - 1]!, node);
-    // Artist spacing: the same artist back to back is strongly avoided; within three places, mildly.
-    for (let d = 1; d <= 3 && i - d >= 0; d++) if (order[i - d]!.artist === node.artist) cost += d === 1 ? 3 : d === 2 ? 1 : 0.4;
+    addends.length = 0;
+    positionAddends(order, i, arc, addends);
+    for (const x of addends) cost += x;
   }
-  // A strong opener: the user's own references or high-fit tracks open better than an outlier.
-  if (order[0]!.item.reason?.startsWith("You chose")) cost -= 0.2;
+  if (opens(order[0]!)) cost -= 0.2;
   return cost;
 }
+
+/*
+  Swapping positions a and b changes only what positions a..a+3 and b..b+3 add (their own energy,
+  the transition into them, and artist spacing up to three places back), and the opener when one of
+  them is 0. So a swap is judged from those few positions instead of the whole order.
+*/
+const scratchOld: number[] = [];
+const scratchNew: number[] = [];
+
+function affectedAddends(order: Node[], a: number, b: number, arc: number[], out: number[]): void {
+  const n = order.length;
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  for (let i = lo; i <= Math.min(lo + 3, n - 1); i++) positionAddends(order, i, arc, out);
+  for (let i = Math.max(hi, lo + 4); i <= Math.min(hi + 3, n - 1); i++) positionAddends(order, i, arc, out);
+}
+
+/**
+  The change in sequenceCost from swapping positions a and b, computed from the positions it
+  affects. `same` is true when every affected addend is unchanged, in which case the whole cost
+  is bit-for-bit the same.
+*/
+export function swapDelta(order: Node[], a: number, b: number, arc: number[]): { delta: number; same: boolean } {
+  scratchOld.length = 0;
+  scratchNew.length = 0;
+  const touchesOpener = a === 0 || b === 0;
+  const openedBefore = touchesOpener && opens(order[0]!);
+  affectedAddends(order, a, b, arc, scratchOld);
+  [order[a], order[b]] = [order[b]!, order[a]!];
+  affectedAddends(order, a, b, arc, scratchNew);
+  const openedAfter = touchesOpener && opens(order[0]!);
+  [order[a], order[b]] = [order[b]!, order[a]!];
+  let same = openedBefore === openedAfter && scratchOld.length === scratchNew.length;
+  let delta = 0;
+  for (let k = 0; k < scratchNew.length; k++) {
+    delta += scratchNew[k]!;
+    if (same && scratchNew[k] !== scratchOld[k]) same = false;
+  }
+  for (const x of scratchOld) delta -= x;
+  if (openedBefore !== openedAfter) delta += openedAfter ? -0.2 : 0.2;
+  return { delta, same };
+}
+
+/** Below this, a swap's change is too small to judge from the delta; the whole cost is compared instead. */
+const NEAR_TIE = 1e-6;
 
 export interface SequenceOptions {
   seed: number;
   /** Local-search effort. */
   iterations?: number;
+  /** Tests only: judge every swap by recomputing the whole order's cost (the reference the incremental search must match). */
+  fullRecompute?: boolean;
+}
+
+export type SequenceNode = Node;
+
+/** The items as the sequencer sees them, and the playlist's own energy range (10th to 90th percentile). */
+export function sequenceNodes(items: PlaylistItem[]): { nodes: Node[]; lo: number; hi: number; arc: number[] } {
+  const n = items.length;
+  const known = items.map((i) => features(i.track).energy);
+  const mean = known.reduce((s, e) => s + e, 0) / n;
+  const memo = genreMemo();
+  const nodes = items.map((i) => nodeOf(i, mean, memo));
+  const energies = nodes.map((x) => x.energy).sort((a, b) => a - b);
+  const lo = energies[Math.floor(n * 0.1)]!;
+  const hi = energies[Math.floor(n * 0.9)]!;
+  return { nodes, lo, hi, arc: arcTargets(n, lo, hi) };
 }
 
 /** Orders items for listening. Pinned items stay at their index; everything else may move. */
 export function sequence(items: PlaylistItem[], opts: SequenceOptions): PlaylistItem[] {
   const n = items.length;
   if (n <= 2) return items.slice();
-  const known = items.map((i) => features(i.track).energy);
-  const mean = known.reduce((s, e) => s + e, 0) / n;
-  const nodes = items.map((i) => nodeOf(i, mean));
-  const energies = nodes.map((x) => x.energy).sort((a, b) => a - b);
-  const lo = energies[Math.floor(n * 0.1)]!;
-  const hi = energies[Math.floor(n * 0.9)]!;
+  const { nodes, lo, hi, arc } = sequenceNodes(items);
   const random = rng(opts.seed);
 
   const pinnedAt = new Map<number, Node>();
@@ -114,26 +218,53 @@ export function sequence(items: PlaylistItem[], opts: SequenceOptions): Playlist
     order[i] = pool.splice(bestIdx, 1)[0]!;
   }
 
-  // Local search: swaps and relocations of free items, kept when the total cost falls.
+  // Local search: swaps of free items, kept when the total cost doesn't rise. Each swap is judged
+  // from the positions it affects (swapDelta), which decides exactly as comparing whole-order costs
+  // would: an unchanged cost is kept, and a change too small to judge reliably from the delta
+  // falls back to the whole-order comparison.
   const seq = order as Node[];
   const freeIdx = seq.map((node, i) => (node.item.pinned ? -1 : i)).filter((i) => i >= 0);
-  let cost = sequenceCost(seq, lo, hi);
+  // The whole-order cost of `seq`, exactly as sequenceCost gives it while `exact` is true.
+  let cost = sequenceCost(seq, arc);
+  let exact = true;
   const iterations = opts.iterations ?? Math.min(6000, 60 * n);
   for (let it = 0; it < iterations && freeIdx.length > 1; it++) {
     const a = freeIdx[Math.floor(random() * freeIdx.length)]!;
     const b = freeIdx[Math.floor(random() * freeIdx.length)]!;
     if (a === b) continue;
-    [seq[a], seq[b]] = [seq[b]!, seq[a]!];
-    const next = sequenceCost(seq, lo, hi);
-    if (next <= cost) cost = next;
-    else [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+    if (opts.fullRecompute) {
+      [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+      const next = sequenceCost(seq, arc);
+      if (next <= cost) cost = next;
+      else [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+      continue;
+    }
+    const { delta, same } = swapDelta(seq, a, b, arc);
+    if (same) {
+      // Bit-for-bit the same total: kept, as `next <= cost` would keep it.
+      [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+    } else if (delta > NEAR_TIE) {
+      continue;
+    } else if (delta < -NEAR_TIE) {
+      [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+      cost += delta;
+      exact = false;
+    } else {
+      if (!exact) cost = sequenceCost(seq, arc);
+      [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+      const next = sequenceCost(seq, arc);
+      exact = true;
+      if (next <= cost) cost = next;
+      else [seq[a], seq[b]] = [seq[b]!, seq[a]!];
+    }
   }
   return seq.map((node) => node.item);
 }
 
 /** Cost-based measures for tests and the summary (lower transition cost = smoother). */
 export function sequenceMetrics(items: PlaylistItem[]): { avgTransition: number; adjacentSameArtist: number; energyArc: number[] } {
-  const nodes = items.map((i) => nodeOf(i, 3));
+  const memo = genreMemo();
+  const nodes = items.map((i) => nodeOf(i, 3, memo));
   let total = 0;
   let same = 0;
   for (let i = 1; i < nodes.length; i++) {
@@ -152,8 +283,9 @@ export function sequenceMetrics(items: PlaylistItem[]): { avgTransition: number;
 /** The best index to insert a track into an existing order (fewest added transition cost), skipping pinned slots' neighbours' constraints. */
 export function bestInsertionIndex(items: PlaylistItem[], track: Track): number {
   if (items.length === 0) return 0;
-  const nodes = items.map((i) => nodeOf(i, 3));
-  const x = nodeOf({ track, locked: false, pinned: false }, 3);
+  const memo = genreMemo();
+  const nodes = items.map((i) => nodeOf(i, 3, memo));
+  const x = nodeOf({ track, locked: false, pinned: false }, 3, memo);
   let best = items.length;
   let bestCost = Infinity;
   for (let i = 0; i <= nodes.length; i++) {
