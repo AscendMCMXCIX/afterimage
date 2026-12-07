@@ -21,7 +21,7 @@ const RUNTIME: [string, string, string, string][] = [
   ["postgres", "3.4.10", "Unlicense", "Rasmus Porsager"],
   ["zod", "4.6.7", "MIT", "Colin McDonnell"],
   ["server-only", "0.0.1", "MIT", "Not stated in the package"],
-  ["@anthropic-ai/sdk", "1.17.0", "Apache-2.0", "Anthropic (used only if the owner turns on AI request reading)"],
+  ["@anthropic-ai/sdk", "1.17.0", "Apache-2.0", "Anthropic (installed but never called: AFTERIMAGE uses no paid AI APIs)"],
 ];
 
 const DEV: [string, string, string][] = [

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateFeatureFlagsAction } from "@/server/actions/admin";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Switch, Textarea } from "@/components/ui/field";
+import { Label, Switch, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 import { OpStatus } from "@/components/ui/op-status";
 import { useOperation } from "@/components/ui/use-operation";
@@ -24,7 +24,8 @@ export function FlagsForm({ initial, aiKeyConfigured, aiBudgetMax }: { initial: 
   const router = useRouter();
   const [flags, setFlags] = useState<FlagsValue>(initial);
   const [message, setMessage] = useState(initial.maintenanceMessage ?? "");
-  const [budget, setBudget] = useState(String(initial.aiDailyBudgetUsd));
+  // The AI budget is kept as stored (paid AI is off by policy: src/server/ai-policy.ts).
+  const [budget] = useState(String(initial.aiDailyBudgetUsd));
   const budgetNumber = Number(budget);
   const budgetValid = budget.trim() !== "" && Number.isFinite(budgetNumber) && budgetNumber >= 0 && budgetNumber <= aiBudgetMax;
   const [error, setError] = useState<string | null>(null);
@@ -81,21 +82,10 @@ export function FlagsForm({ initial, aiKeyConfigured, aiBudgetMax }: { initial: 
         label="Curation engine v2"
         description="Chooses music from open music databases (MusicBrainz, ListenBrainz) and uses Spotify only to find and save the tracks. Off: the original engine runs."
       />
-      <Switch
-        id="flag-ai"
-        checked={flags.aiInterpreter}
-        onChange={(v) => set("aiInterpreter", v)}
-        label="AI request reading"
-        description="With engine v2, an AI model helps read requests the built-in parser can't fully understand. It sees only the words typed into AFTERIMAGE, never Spotify data."
-      />
-      {flags.aiInterpreter && !aiKeyConfigured ? <Notice tone="warn">No ANTHROPIC_API_KEY is set, so AI reading stays off until one is added (docs/OWNER_ACTIONS.md).</Notice> : null}
-      {flags.aiInterpreter && !flags.curationV2 ? <Notice tone="warn">AI reading only works with engine v2 on.</Notice> : null}
-      <div>
-        <Label htmlFor="flag-ai-budget" hint="US dollars a day">
-          AI daily spending limit
-        </Label>
-        <Input id="flag-ai-budget" inputMode="decimal" value={budget} onChange={(e) => (setSaved(false), setBudget(e.target.value))} aria-invalid={!budgetValid} />
-      </div>
+      <Switch id="flag-ai" checked={false} onChange={() => {}} disabled label="AI request reading" description="Off by the owner's policy: AFTERIMAGE uses no paid AI APIs (src/server/ai-policy.ts). The setting is kept as it was, and has no effect." />
+      <Notice tone="info">
+        ChatGPT, through your own subscription, is the only AI AFTERIMAGE works with: Create → Use ChatGPT instead, or a playlist&rsquo;s Modify tab → Refresh with ChatGPT. Sign in with ChatGPT waits for OpenAI&rsquo;s approval (docs/CHATGPT.md).{aiKeyConfigured ? " An ANTHROPIC_API_KEY is still set in the environment; it is never used and can be removed in Vercel." : ""}
+      </Notice>
       <div>
         <Label htmlFor="flag-maintenance" hint={`${message.length}/280`}>
           Maintenance message

@@ -1,4 +1,5 @@
 import "server-only";
+import { PAID_AI_APIS_ALLOWED } from "../ai-policy";
 import { eq } from "drizzle-orm";
 import { findGenre, genreById } from "@/engine/genres";
 import type { GenerationRequest, IdentityProfile, PlaylistDraft, PlaylistItem, Track } from "@/lib/playlist-types";
@@ -50,6 +51,8 @@ export function metadataProvider(): MetadataProvider {
 }
 
 function aiInterpreter(flags: FeatureFlags): AiInterpreter {
+  // The owner's policy: no paid AI APIs, whatever the flags or environment say (src/server/ai-policy.ts).
+  if (!PAID_AI_APIS_ALLOWED) return disabledInterpreter;
   const key = env().ANTHROPIC_API_KEY;
   if (!flags.curationV2 || !flags.aiInterpreter || !key || !anthropicConfigured() || flags.aiDailyBudgetUsd <= 0) return disabledInterpreter;
   return createAiInterpreter({ call: anthropicCall(key), budget: dbAiBudget(flags.aiDailyBudgetUsd), model: env().AFTERIMAGE_AI_MODEL, breaker: AI_BREAKER });
