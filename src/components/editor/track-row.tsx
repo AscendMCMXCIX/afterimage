@@ -18,7 +18,10 @@ export interface RowActions {
   feedback?: (index: number, kind: "dislike_track" | "dislike_artist") => void;
 }
 
-const iconButton = "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors";
+// cn() doesn't merge conflicting utilities, so the display value is kept out of the shared base:
+// a "hidden sm:inline-flex" button would otherwise also get "inline-flex" and show on phones.
+const iconBase = "h-9 w-9 items-center justify-center rounded-md transition-colors";
+const iconButton = `inline-flex ${iconBase}`;
 
 export const TrackRow = React.memo(function TrackRow({ item, index, count, actions, showReason, highlight }: { item: PlaylistItem; index: number; count: number; actions: RowActions; showReason: boolean; highlight?: boolean }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.track.id, disabled: item.pinned });
@@ -56,7 +59,7 @@ export const TrackRow = React.memo(function TrackRow({ item, index, count, actio
         {...listeners}
         aria-label={item.pinned ? `${t.title}: pinned at position ${index + 1}` : `Reorder ${t.title}, position ${index + 1} of ${count}`}
         aria-disabled={item.pinned || undefined}
-        className={cn(iconButton, "w-7 shrink-0 touch-none sm:w-8", item.pinned ? "cursor-not-allowed text-fg-disabled" : "cursor-grab text-fg-subtle hover:text-fg active:cursor-grabbing")}
+        className={cn(iconButton, "shrink-0 touch-none", item.pinned ? "cursor-not-allowed text-fg-disabled" : "cursor-grab text-fg-subtle hover:text-fg active:cursor-grabbing")}
       >
         <GripVertical size={16} aria-hidden />
       </button>
@@ -92,10 +95,10 @@ export const TrackRow = React.memo(function TrackRow({ item, index, count, actio
           {item.locked ? <Lock size={13} aria-label="Locked" /> : null}
           {item.pinned ? <Pin size={13} aria-label="Pinned" /> : null}
         </span>
-        <button type="button" aria-pressed={item.locked} aria-label={item.locked ? `Unlock ${t.title}` : `Lock ${t.title}`} title={item.locked ? "Locked: kept through refreshes" : "Lock: keep through refreshes"} onClick={() => actions.toggle(index, "locked")} className={cn(iconButton, "hidden sm:inline-flex", item.locked ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
+        <button type="button" aria-pressed={item.locked} aria-label={item.locked ? `Unlock ${t.title}` : `Lock ${t.title}`} title={item.locked ? "Locked: kept through refreshes" : "Lock: keep through refreshes"} onClick={() => actions.toggle(index, "locked")} className={cn(iconBase, "hidden sm:inline-flex", item.locked ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
           <Lock size={15} aria-hidden />
         </button>
-        <button type="button" aria-pressed={item.pinned} aria-label={item.pinned ? `Unpin ${t.title}` : `Pin ${t.title} at position ${index + 1}`} title={item.pinned ? "Pinned to this position" : "Pin to this position"} onClick={() => actions.toggle(index, "pinned")} className={cn(iconButton, "hidden sm:inline-flex", item.pinned ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
+        <button type="button" aria-pressed={item.pinned} aria-label={item.pinned ? `Unpin ${t.title}` : `Pin ${t.title} at position ${index + 1}`} title={item.pinned ? "Pinned to this position" : "Pin to this position"} onClick={() => actions.toggle(index, "pinned")} className={cn(iconBase, "hidden sm:inline-flex", item.pinned ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
           <Pin size={15} aria-hidden />
         </button>
         <span className="tabular w-11 text-right text-xs text-fg-subtle">{formatTrackTime(t.durationMs)}</span>

@@ -93,7 +93,8 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const hasCatalogRef = refs.some((r) => r.kind === "artist" || r.kind === "track" || r.kind === "album" || r.kind === "playlist");
   const hasWords = signals.genres.length > 0 || signals.moods.length > 0;
   const unknownGenres = refs.filter((r) => r.kind === "genre" && parseText(r.label).genres.length === 0).map((r) => r.label);
-  const canGenerate = hasCatalogRef || hasWords || text.trim().length >= 3;
+  // A genre outside the known list still counts: it is used as a search term (the note below says so).
+  const canGenerate = hasCatalogRef || hasWords || refs.some((r) => r.kind === "genre") || text.trim().length >= 3;
 
   const generate = async () => {
     setError(null);

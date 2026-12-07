@@ -73,16 +73,15 @@ export default async function SettingsPage() {
           ) : (
             <dl className="mt-3 grid gap-3">
               {usage.map((u) => (
-                <div key={u.label}>
-                  <div className="flex justify-between text-sm">
-                    <dt className="text-fg-muted">{u.label}</dt>
-                    <dd className="tabular text-fg">
-                      {u.used} / {u.max}
-                    </dd>
-                  </div>
-                  <div className="mt-1 h-1 rounded-full bg-surface-3">
+                <div key={u.label} className="grid grid-cols-[1fr_auto] text-sm">
+                  <dt className="text-fg-muted">{u.label}</dt>
+                  <dd className="tabular text-fg">
+                    {u.used} / {u.max}
+                  </dd>
+                  {/* A second <dd> for the bar keeps the list valid (a <dl> group holds only <dt>/<dd>). */}
+                  <dd aria-hidden className="col-span-2 mt-1 h-1 rounded-full bg-surface-3">
                     <div className="h-1 rounded-full bg-accent/70" style={{ width: `${Math.min(100, u.max ? (u.used / u.max) * 100 : 0)}%` }} />
-                  </div>
+                  </dd>
                 </div>
               ))}
               <div className="flex justify-between text-sm">

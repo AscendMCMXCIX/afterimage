@@ -1032,12 +1032,15 @@ function EnergyArc({ values }: { values: number[] }) {
 }
 
 function AboutDraft({
-  notes,
-  limitations,
+  notes: rawNotes,
+  limitations: rawLimitations,
 }: {
   notes: string[];
   limitations: string[];
 }) {
+  // Each line once (they are also the list keys).
+  const notes = [...new Set(rawNotes)];
+  const limitations = [...new Set(rawLimitations)];
   return (
     <details className="panel group p-4 text-sm">
       <summary className="cursor-pointer select-none font-medium text-fg-muted marker:text-fg-subtle">
