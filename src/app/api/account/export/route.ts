@@ -32,7 +32,7 @@ export async function GET() {
   const body = {
     exportedAt: new Date().toISOString(),
     format: "afterimage-export-v1",
-    account: { id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl, role: user.role, timezone: user.timezone, preferences: user.preferences, createdAt: user.createdAt, lastActiveAt: user.lastActiveAt },
+    account: { id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl, role: user.role, timezone: user.timezone, preferences: user.preferences, createdAt: user.createdAt, lastActiveAt: user.lastActiveAt, ageConfirmedAt: user.ageConfirmedAt, deletionScheduledAt: user.deletionScheduledAt },
     connections,
     playlists: playlists.map((p) => ({ ...p, versions: versions.filter((v) => v.playlistId === p.id).sort((a, b) => a.version - b.version), automation: automations.find((a) => a.playlistId === p.id) ?? null })),
     refreshRuns: runs,

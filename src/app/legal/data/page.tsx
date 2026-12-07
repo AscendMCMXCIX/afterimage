@@ -85,7 +85,7 @@ export default function DataPage() {
             ["Security events (with keyed IP hash)", "90 days", "Automatic"],
             ["Error records", "30 days", "Automatic"],
             ["Audit log", "2 years", "Automatic"],
-            ["Inactive accounts", <span key="ia">Deletion after <Todo>[12–24 months]</Todo> without sign-in, with notice in the app first</span>, "Planned"],
+            ["Inactive accounts", "After 12 months without sign-in or use, the account is scheduled for deletion and deleted 30 days later, with everything in it. Signing in or using AFTERIMAGE at any point cancels it. The account page shows the policy; accounts with an automated playlist that is still refreshing, and Pro accounts, are kept", "Automatic"],
             ["Hosting provider request logs (Vercel)", "As set by Vercel's own log retention", "Provider-controlled"],
             ["Database backups", <span key="bk">Deleted data can remain in a backup for up to <Todo>[N days]</Todo> until that backup expires</span>, "To be configured"],
             ["Guest playlists", "Not stored", "Automatic"],

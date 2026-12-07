@@ -187,7 +187,7 @@ export default function PrivacyPage() {
 
       <Section id="retention" title="9. How long we keep information">
         <P>
-          We keep personal information only for as long as it is needed for the purposes above. The full retention table, including which limits are automated today and which are still being built, is on <A href="/legal/data#retention">Your data</A>. In short: account data stays until you delete your account; Spotify-derived playlist data stays until you delete the playlist, disconnect Spotify or delete your account; sessions end after at most 30 days; usage counts are deleted after 400 days.
+          We keep personal information only for as long as it is needed for the purposes above. The full retention table, including which limits are automated today and which are still being built, is on <A href="/legal/data#retention">Your data</A>. In short: account data stays until you delete your account; Spotify-derived playlist data stays until you delete the playlist, disconnect Spotify or delete your account; sessions end after at most 30 days; usage counts are deleted after 400 days; an account unused for 12 months is deleted 30 days after it is scheduled for deletion, unless it is used again in between.
         </P>
       </Section>
 

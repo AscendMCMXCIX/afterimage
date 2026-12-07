@@ -115,6 +115,9 @@ export default async function SettingsPage() {
           <p className="mt-1 max-w-2xl text-sm text-fg-subtle">
             Download everything AFTERIMAGE stores about you as a JSON file. Read how data is used and kept in the <Link href="/legal/privacy" className="underline">Privacy Policy</Link>.
           </p>
+          <p className="mt-2 max-w-2xl text-sm text-fg-subtle">
+            Accounts unused for 12 months are deleted, after a further 30 days in which any visit cancels it. <Link href="/legal/data#retention" className="underline">Retention</Link>
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a href="/api/account/export" className={buttonClass("secondary", "sm")} download>
               Download my data
