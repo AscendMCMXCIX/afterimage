@@ -1,11 +1,13 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateUsageLimitsAction } from "@/server/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 
 type Audience = "guest" | "member";
 type Frequency = "none" | "weekly" | "daily";
@@ -50,7 +52,7 @@ export function UsageLimitsForm({ limits, defaults, ranges }: { limits: Record<A
   const [draft, setDraft] = useState<Draft>(() => toDraft(limits));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [pending, start] = useTransition();
+  const op = useOperation<null>({ slowAfterMs: 5000 });
 
   function update(p: Audience, patch: Partial<Draft[Audience]>) {
     setSaved(false);
@@ -75,23 +77,26 @@ export function UsageLimitsForm({ limits, defaults, ranges }: { limits: Record<A
     return out;
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  // A failure (also a lost connection) shows below and keeps every field as typed, for both audiences.
+  function save() {
     setError(null);
     const parsed = parse();
     if (typeof parsed === "string") {
+      op.reset();
       setError(parsed);
       return;
     }
-    start(async () => {
-      const res = await updateUsageLimitsAction(parsed);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setSaved(true);
-      router.refresh();
+    void op.run(() => updateUsageLimitsAction(parsed), {
+      onSuccess: () => {
+        setSaved(true);
+        router.refresh();
+      },
     });
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    save();
   }
 
   const d = draft[audience];
@@ -104,7 +109,7 @@ export function UsageLimitsForm({ limits, defaults, ranges }: { limits: Record<A
           const changed = d[k].trim() !== String(def[k]);
           return (
             <div key={k}>
-              <Label htmlFor={`${id}-${audience}-${k}`} hint={<span className={changed ? "text-accent" : undefined}>Default {def[k]}</span>}>
+              <Label htmlFor={`${id}-${audience}-${k}`} hint={<span className={changed ? "text-accent" : undefined}>{changed ? `Changed · default ${def[k]}` : `Default ${def[k]}`}</span>}>
                 {ranges[k].label}
               </Label>
               <Input id={`${id}-${audience}-${k}`} type="number" inputMode="numeric" min={ranges[k].min} max={ranges[k].max} step={1} value={d[k]} onChange={(e) => update(audience, { [k]: e.target.value } as Partial<Draft[Audience]>)} className="tabular" />
@@ -123,9 +128,10 @@ export function UsageLimitsForm({ limits, defaults, ranges }: { limits: Record<A
         </div>
       </div>
       {error ? <Notice tone="bad">{error}</Notice> : null}
-      {saved ? <Notice tone="good">Usage limits saved. They apply to new actions at once.</Notice> : null}
+      <OpStatus op={op} working="Saving…" onRetry={save} />
+      {saved && !op.busy ? <Notice tone="good">Usage limits saved. They apply to new actions at once.</Notice> : null}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" busy={pending}>
+        <Button type="submit" variant="primary" busy={op.busy}>
           Save usage limits
         </Button>
         <span className="text-xs text-fg-subtle">Only values that differ from the defaults are stored.</span>

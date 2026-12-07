@@ -5,6 +5,8 @@ import { updatePreferencesAction } from "@/server/actions/account";
 import { Button } from "@/components/ui/button";
 import { Label, Range, Segmented, Select } from "@/components/ui/field";
 import { durationOptions } from "@/components/editor/durations";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 
 interface Prefs {
   explicit: "allow" | "avoid";
@@ -13,16 +15,15 @@ interface Prefs {
 }
 
 export function PreferencesForm({ initial, maxDurationMinutes }: { initial: Prefs; maxDurationMinutes: number }) {
-  const [p, setP] = React.useState(initial);
-  const [busy, setBusy] = React.useState(false);
-  const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
-  const save = async () => {
-    setBusy(true);
-    setMsg(null);
-    const res = await updatePreferencesAction(p);
-    setBusy(false);
-    setMsg(res.ok ? { ok: true, text: "Saved." } : { ok: false, text: res.error });
+  const [p, setPrefs] = React.useState(initial);
+  const op = useOperation<null>({ slowAfterMs: 5000 });
+  // An edit after "Saved." makes that message untrue: clear it.
+  const setP = (next: Prefs) => {
+    if (op.phase === "done") op.reset();
+    setPrefs(next);
   };
+  // Always sends the values shown now (also when trying again after a failure).
+  const save = () => void op.run(() => updatePreferencesAction(p));
   return (
     <div className="mt-3 flex flex-col gap-4">
       <div>
@@ -49,15 +50,11 @@ export function PreferencesForm({ initial, maxDurationMinutes }: { initial: Pref
         />
       </div>
       <Range id="pref-rotation" label="Default share swapped per refresh" min={5} max={60} step={5} value={p.defaultRotationPercent} onChange={(v) => setP({ ...p, defaultRotationPercent: v })} display={`${p.defaultRotationPercent}%`} />
-      <div className="flex items-center gap-3">
-        <Button size="sm" onClick={save} busy={busy}>
+      <div className="flex flex-col items-start gap-2">
+        <Button size="sm" onClick={save} busy={op.busy}>
           Save preferences
         </Button>
-        {msg ? (
-          <span role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-good" : "text-sm text-bad"}>
-            {msg.text}
-          </span>
-        ) : null}
+        <OpStatus op={op} working="Saving…" done="Saved." onRetry={save} className="self-stretch" />
       </div>
     </div>
   );

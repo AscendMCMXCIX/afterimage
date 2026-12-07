@@ -45,3 +45,12 @@ describe("callAction", () => {
     expect(getConnectivity()).toBe("online");
   });
 });
+
+describe("callAction: rejections that are not lost connections", () => {
+  it("treats redirect() as accepted and a thrown server error as internal", async () => {
+    const redirect = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/x;307;" });
+    expect((await callAction(() => Promise.reject(redirect))).ok).toBe(true);
+    const thrown = Object.assign(new Error("An error occurred in the Server Components render."), { digest: "3141592653" });
+    expect(await callAction(() => Promise.reject(thrown))).toMatchObject({ ok: false, code: "internal", ref: "3141592653" });
+  });
+});

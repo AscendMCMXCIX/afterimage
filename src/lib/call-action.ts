@@ -4,6 +4,8 @@ import { reportReachable, reportUnreachable } from "./connectivity";
   Calls a server action (or any request that resolves to an ActionResult) so that it always
   resolves to a result, never throws and never waits forever:
 
+  - An action that ends in redirect() resolves as ok (the router is navigating); an error thrown on
+    the server (it carries a digest) is "internal", not a lost connection.
   - A request that fails on the network makes Next.js reject the action's promise. Here that becomes
     { ok: false, code: "offline" } (the device has no connection) or "network" (it does, but we
     didn't hear back), and the shared connectivity state is told.
@@ -33,7 +35,18 @@ export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeou
           // A malformed answer (e.g. an HTML error page parsed as a result) is a failure, not a success.
           return r && typeof r === "object" && "ok" in r ? r : ({ ok: false, code: "internal", error: "Something went wrong on our side. Please try again." } as Result<T>);
         },
-        (): Result<T> => {
+        (err: unknown): Result<T> => {
+          // A server action that ends in redirect() rejects while the router navigates: accepted.
+          const digest = err && typeof err === "object" && "digest" in err ? String((err as { digest: unknown }).digest) : "";
+          if (digest.startsWith("NEXT_REDIRECT")) {
+            reportReachable();
+            return { ok: true, data: undefined as T };
+          }
+          // An error the server threw arrives with a digest: the server answered, so this is not a lost connection.
+          if (digest) {
+            reportReachable();
+            return { ok: false, code: "internal", error: "Something went wrong on our side. Please try again.", ref: digest.slice(0, 12) };
+          }
           const offline = typeof navigator !== "undefined" && !navigator.onLine;
           if (!offline) reportUnreachable();
           return { ok: false, code: offline ? "offline" : "network", error: offline ? "You're offline." : "Couldn't reach AFTERIMAGE." };

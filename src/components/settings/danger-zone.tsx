@@ -5,34 +5,54 @@ import { deleteAccountAction, disconnectProviderAction, signOutEverywhereAction 
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { Dialog } from "@/components/ui/overlay";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 
 type Which = "signout" | "disconnect" | "delete" | null;
 
 export function DangerZone({ isOwner, providerName }: { isOwner: boolean; providerName: string }) {
   const [open, setOpen] = React.useState<Which>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const [confirm, setConfirm] = React.useState("");
+  // Set once the page is being replaced (a full load), so nothing can be pressed in between:
+  // "done" after the server confirmed, "check" when its answer was lost and a reload shows the outcome.
+  const [leaving, setLeaving] = React.useState<"done" | "check" | null>(null);
+  const op = useOperation<unknown>({ slowAfterMs: 5000 });
+  const busy = op.busy || leaving !== null;
 
   const close = () => {
+    // The request can't be stopped once sent: keep the dialog open until its outcome is known.
+    if (busy) return;
     setOpen(null);
-    setError(null);
     setConfirm("");
+    op.reset();
   };
 
-  const act = async () => {
-    setBusy(true);
-    setError(null);
-    const res = open === "signout" ? await signOutEverywhereAction() : open === "disconnect" ? await disconnectProviderAction() : await deleteAccountAction({ confirm });
-    setBusy(false);
-    if (!res.ok) return setError(res.error);
-    window.location.assign(open === "disconnect" ? "/settings" : "/");
+  const act = () => {
+    const which = open;
+    if (!which) return;
+    void op.run(() => (which === "signout" ? signOutEverywhereAction() : which === "disconnect" ? disconnectProviderAction() : deleteAccountAction({ confirm })), {
+      onSuccess: () => {
+        setLeaving("done");
+        window.location.assign(which === "disconnect" ? "/settings" : "/");
+      },
+      onError: (err) => {
+        // Signing out everywhere or deleting the account may have finished on the server even though
+        // the answer was lost (sessions gone, cookie deleted). A fresh load of the home page shows
+        // which: signed out if it went through, still signed in if it didn't.
+        if (which !== "disconnect" && (err.code === "network" || err.code === "timeout")) {
+          setLeaving("check");
+          // A full load on purpose: the session may have ended, and only a fresh page shows it.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/");
+        }
+      },
+    });
   };
 
   const copy = {
-    signout: { title: "Sign out everywhere?", body: "Every session on every device is signed out, including this one.", action: "Sign out everywhere" },
-    disconnect: { title: `Disconnect ${providerName}?`, body: `AFTERIMAGE deletes everything it got from ${providerName} for your account straight away: your playlists in AFTERIMAGE with their history, automatic refreshes and avoided tracks. Your playlists on ${providerName} itself are not touched. To also remove AFTERIMAGE's access on Spotify's side, visit spotify.com/account/apps.`, action: "Disconnect and delete" },
-    delete: { title: "Delete your account?", body: "Your account and everything AFTERIMAGE stores for it are deleted permanently. Playlists already on Spotify stay there. This can't be undone.", action: "Delete account" },
+    signout: { title: "Sign out everywhere?", body: "Every session on every device is signed out, including this one.", action: "Sign out everywhere", working: "Signing out every session…" },
+    disconnect: { title: `Disconnect ${providerName}?`, body: `AFTERIMAGE deletes everything it got from ${providerName} for your account straight away: your playlists in AFTERIMAGE with their history, automatic refreshes and avoided tracks. Your playlists on ${providerName} itself are not touched. To also remove AFTERIMAGE's access on Spotify's side, visit spotify.com/account/apps.`, action: "Disconnect and delete", working: `Disconnecting ${providerName} and deleting its data…` },
+    delete: { title: "Delete your account?", body: "Your account and everything AFTERIMAGE stores for it are deleted permanently. Playlists already on Spotify stay there. This can't be undone.", action: "Delete account", working: "Deleting your account…" },
   } as const;
 
   return (
@@ -56,7 +76,7 @@ export function DangerZone({ isOwner, providerName }: { isOwner: boolean; provid
           title={copy[open].title}
           footer={
             <>
-              <Button variant="ghost" onClick={close}>
+              <Button variant="ghost" onClick={close} disabled={busy}>
                 Cancel
               </Button>
               <Button variant="danger" busy={busy} onClick={act} disabled={open === "delete" && confirm !== "DELETE"}>
@@ -69,14 +89,16 @@ export function DangerZone({ isOwner, providerName }: { isOwner: boolean; provid
           {open === "delete" ? (
             <div className="mt-4">
               <Label htmlFor="confirm-delete">Type DELETE to confirm</Label>
-              <Input id="confirm-delete" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+              <Input id="confirm-delete" value={confirm} onChange={(e) => setConfirm(e.target.value)} readOnly={busy} autoComplete="off" autoCapitalize="characters" />
             </div>
           ) : null}
-          {error ? (
-            <p role="alert" className="mt-3 text-sm text-bad">
-              {error}
+          {leaving ? (
+            <p role="status" aria-live="polite" className="mt-3 text-sm text-fg-muted">
+              {leaving === "done" ? "Done. Loading the next page…" : "We didn't hear back, so it may already have gone through. Reloading to check…"}
             </p>
-          ) : null}
+          ) : (
+            <OpStatus op={op} working={copy[open].working} onRetry={act} className="mt-3" />
+          )}
         </Dialog>
       ) : null}
     </div>

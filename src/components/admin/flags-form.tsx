@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateFeatureFlagsAction } from "@/server/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Switch, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 
 export interface FlagsValue {
   guestMode: boolean;
@@ -27,7 +29,7 @@ export function FlagsForm({ initial, aiKeyConfigured, aiBudgetMax }: { initial: 
   const budgetValid = budget.trim() !== "" && Number.isFinite(budgetNumber) && budgetNumber >= 0 && budgetNumber <= aiBudgetMax;
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [pending, start] = useTransition();
+  const op = useOperation<null>({ slowAfterMs: 5000 });
   const dirty =
     flags.guestMode !== initial.guestMode ||
     flags.newAccounts !== initial.newAccounts ||
@@ -43,22 +45,25 @@ export function FlagsForm({ initial, aiKeyConfigured, aiBudgetMax }: { initial: 
     setFlags((f) => ({ ...f, [k]: v }));
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  // A failure (also a lost connection) shows below and keeps every change as it is.
+  function save() {
     setError(null);
     if (!budgetValid) {
+      op.reset();
       setError(`Set the AI budget between 0 and ${aiBudgetMax} US dollars.`);
       return;
     }
-    start(async () => {
-      const res = await updateFeatureFlagsAction({ ...flags, aiDailyBudgetUsd: budgetNumber, maintenanceMessage: message.trim() || null });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setSaved(true);
-      router.refresh();
+    void op.run(() => updateFeatureFlagsAction({ ...flags, aiDailyBudgetUsd: budgetNumber, maintenanceMessage: message.trim() || null }), {
+      onSuccess: () => {
+        setSaved(true);
+        router.refresh();
+      },
     });
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    save();
   }
 
   return (
@@ -98,9 +103,10 @@ export function FlagsForm({ initial, aiKeyConfigured, aiBudgetMax }: { initial: 
         <Textarea id="flag-maintenance" value={message} maxLength={280} onChange={(e) => (setSaved(false), setMessage(e.target.value))} placeholder="Shown to everyone when set. Leave empty for none." rows={2} />
       </div>
       {error ? <Notice tone="bad">{error}</Notice> : null}
-      {saved && !dirty ? <Notice tone="good">Settings saved.</Notice> : null}
+      <OpStatus op={op} working="Saving…" onRetry={save} />
+      {saved && !dirty && !op.busy ? <Notice tone="good">Settings saved.</Notice> : null}
       <div>
-        <Button type="submit" variant="primary" busy={pending} disabled={!dirty}>
+        <Button type="submit" variant="primary" busy={op.busy} disabled={!dirty && !op.busy}>
           Save settings
         </Button>
       </div>

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteUserAction } from "@/server/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/field";
-import { Notice } from "@/components/ui/misc";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 
 const REASONS = [
   { value: "under_16", label: "Belongs to someone under 16" },
@@ -19,22 +20,23 @@ export function DeleteUserForm({ userId }: { userId: string }) {
   const router = useRouter();
   const [reason, setReason] = useState<(typeof REASONS)[number]["value"]>("under_16");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const op = useOperation<null>({ slowAfterMs: 5000 });
   const shortId = userId.slice(0, 8);
+
+  // A failure (also a lost connection) shows below and keeps the reason and confirmation as typed.
+  const del = () => {
+    if (confirm.trim().toLowerCase() !== shortId) return;
+    void op.run(() => deleteUserAction({ userId, confirm, reason }), {
+      onSuccess: () => {
+        router.push("/admin/users");
+        router.refresh();
+      },
+    });
+  };
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    start(async () => {
-      const res = await deleteUserAction({ userId, confirm, reason });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      router.push("/admin/users");
-      router.refresh();
-    });
+    del();
   }
 
   return (
@@ -58,9 +60,9 @@ export function DeleteUserForm({ userId }: { userId: string }) {
           <Input id="delete-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20} />
         </div>
       </div>
-      {error ? <Notice tone="bad">{error}</Notice> : null}
+      <OpStatus op={op} working="Deleting the account…" onRetry={del} />
       <div>
-        <Button type="submit" variant="danger" busy={pending} disabled={confirm.trim().toLowerCase() !== shortId}>
+        <Button type="submit" variant="danger" busy={op.busy} disabled={confirm.trim().toLowerCase() !== shortId}>
           Delete account
         </Button>
       </div>

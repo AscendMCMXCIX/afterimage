@@ -1,12 +1,14 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy } from "lucide-react";
 import { createInviteAction } from "@/server/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 
 /** Creates a preview invite and shows its code exactly once. */
 export function InviteForm({ minDate, timeZone }: { minDate: string; timeZone: string }) {
@@ -18,29 +20,33 @@ export function InviteForm({ minDate, timeZone }: { minDate: string; timeZone: s
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ code: string; label: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pending, start] = useTransition();
+  const op = useOperation<{ id: string; code: string }>({ slowAfterMs: 5000 });
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  // A failure (also a lost connection) shows below the fields and keeps what was typed.
+  function create() {
     setError(null);
     const uses = Number(maxUses);
     if (!Number.isInteger(uses) || uses < 1 || uses > 1000) {
+      op.reset();
       setError("Uses must be a whole number from 1 to 1,000.");
       return;
     }
-    start(async () => {
-      const res = await createInviteAction({ label, maxUses: uses, expires: expires || null });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setCreated({ code: res.data.code, label: label.trim() });
-      setCopied(false);
-      setLabel("");
-      setMaxUses("1");
-      setExpires("");
-      router.refresh();
+    const sentLabel = label.trim();
+    void op.run(() => createInviteAction({ label, maxUses: uses, expires: expires || null }), {
+      onSuccess: (data) => {
+        setCreated({ code: data.code, label: sentLabel });
+        setCopied(false);
+        setLabel("");
+        setMaxUses("1");
+        setExpires("");
+        router.refresh();
+      },
     });
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    create();
   }
 
   async function copy() {
@@ -96,8 +102,9 @@ export function InviteForm({ minDate, timeZone }: { minDate: string; timeZone: s
             <Notice tone="bad">{error}</Notice>
           </div>
         ) : null}
+        <OpStatus op={op} working="Creating the invite…" onRetry={create} className="sm:col-span-3" />
         <div className="sm:col-span-3">
-          <Button type="submit" variant="primary" busy={pending}>
+          <Button type="submit" variant="primary" busy={op.busy}>
             Create invite
           </Button>
         </div>
