@@ -220,7 +220,8 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
         if (state) {
           // v2: refresh rotates a share; rebuild rotates everything that is not locked or pinned.
           const out = await refreshV2({ source: catalog, userId: user.id, flags }, { items, state, targetDurationMs: playlist.targetDurationMs, rotationPercent: data.mode === "smart" ? data.rotationPercent : 100 });
-          notes.push(...out.notes);
+          if (data.mode === "rebuild") notes.push("A new selection from the same request. Locked and pinned tracks are kept.", ...out.notes.filter((n) => !n.startsWith("Refreshed:")));
+          else notes.push(...out.notes);
           curation = { recordings: out.state.recordings, recentlyRemoved: out.state.recentlyRemoved };
           return out.items;
         }

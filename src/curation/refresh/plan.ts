@@ -48,6 +48,7 @@ const REASON: Record<string, string> = {
   "outside-years": "it is outside the years this playlist asks for",
   "unknown-year": "its release year is unknown and this playlist asks for specific years",
   vocals: "it has vocals and this playlist asks for instrumentals",
+  "not-a-song": "it is an intro, interlude or skit rather than a song",
 };
 
 export function planRefresh(intent: IntentProfile, current: CurrentItem[], scoredCurrent: Map<string, Scored>, pool: Scored[], opts: RefreshOptions): RefreshPlan {

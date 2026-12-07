@@ -10,12 +10,15 @@ import { GENRES, genrePairSimilarity } from "@/engine/genres";
 
 /** A ruled-out style counts once it carries this share of a recording's genre tags (one stray vote doesn't). */
 const AVOID_MIN_WEIGHT = 0.15;
+
+/** Album framing pieces, not songs: "Intro", "Outro", "Interlude", "Skit" (alone or with a suffix). */
+const NOT_A_SONG = /^(?:intro|outro|interlude|skit)(?:\s*(?:[-–:(]|\d|$)|$)/i;
 import type { IntentProfile } from "../types";
 import { knownGenres, type Scored } from "./score";
 
 export interface Rejection {
   mbid: string;
-  reason: "excluded-recording" | "excluded-artist" | "avoided-genre" | "outside-years" | "unknown-year" | "vocals";
+  reason: "excluded-recording" | "excluded-artist" | "avoided-genre" | "outside-years" | "unknown-year" | "vocals" | "not-a-song";
 }
 
 export function applyConstraints(scored: Scored[], intent: IntentProfile): { kept: Scored[]; rejected: Rejection[] } {
@@ -26,10 +29,13 @@ export function applyConstraints(scored: Scored[], intent: IntentProfile): { kep
   for (const g of GENRES) if ([...avoid].some((a) => g.id.startsWith(`${a} `))) avoid.add(g.id);
   const kept: Scored[] = [];
   const rejected: Rejection[] = [];
+  const anchors = new Set(intent.anchorRecordings.map((r) => r.mbid));
   for (const s of scored) {
     const r = s.candidate.recording;
     const reject = (reason: Rejection["reason"]) => rejected.push({ mbid: r.mbid, reason });
     if (exRec.has(r.mbid)) reject("excluded-recording");
+    // Intros, interludes and skits under a minute aren't songs for a playlist (unless the person named one).
+    else if (!anchors.has(r.mbid) && ((r.lengthMs !== null && r.lengthMs < 60_000) || NOT_A_SONG.test(r.title))) reject("not-a-song");
     else if (r.artists.some((a) => exArtist.has(a.mbid))) reject("excluded-artist");
     else if (knownGenres(s.candidate).some((t) => t.weight >= AVOID_MIN_WEIGHT && avoid.has(t.id))) reject("avoided-genre");
     else if (intent.years.hard && (intent.years.from !== null || intent.years.to !== null) && r.year === null) reject("unknown-year");

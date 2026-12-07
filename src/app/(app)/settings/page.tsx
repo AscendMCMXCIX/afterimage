@@ -104,6 +104,14 @@ export default async function SettingsPage() {
           <PreferencesForm initial={{ explicit: user.preferences.explicit ?? "allow", defaultDurationMin: user.preferences.defaultDurationMin ?? 60, defaultRotationPercent: user.preferences.defaultRotationPercent ?? 15 }} maxDurationMinutes={limits.maxDurationMinutes} />
         </section>
 
+        <section className="panel p-4 sm:p-5" aria-labelledby="fb">
+          <h2 id="fb" className="label-text">
+            Avoided tracks and artists
+          </h2>
+          <p className="mt-1 text-sm text-fg-subtle">{feedback.length ? `${plural(feedback.length, "item")} you marked “not for me” or “less of this artist”.` : "Nothing yet. Use a track's menu to tell AFTERIMAGE what to avoid."}</p>
+          <FeedbackList items={feedback.map((f) => ({ id: f.id, kind: f.kind, label: f.label }))} />
+        </section>
+
         {flags.curationV2 || musicProfile ? (
           <section className="panel p-4 sm:p-5 lg:col-span-2" aria-labelledby="music-profile">
             <h2 id="music-profile" className="label-text">
@@ -113,14 +121,6 @@ export default async function SettingsPage() {
             <MusicProfileForm initial={musicProfile} genres={genreOptions} contexts={contextOptions} />
           </section>
         ) : null}
-
-        <section className="panel p-4 sm:p-5" aria-labelledby="fb">
-          <h2 id="fb" className="label-text">
-            Avoided tracks and artists
-          </h2>
-          <p className="mt-1 text-sm text-fg-subtle">{feedback.length ? `${plural(feedback.length, "item")} you marked “not for me” or “less of this artist”.` : "Nothing yet. Use a track's menu to tell AFTERIMAGE what to avoid."}</p>
-          <FeedbackList items={feedback.map((f) => ({ id: f.id, kind: f.kind, label: f.label }))} />
-        </section>
 
         <section className="panel p-4 sm:p-5 lg:col-span-2" aria-labelledby="data">
           <h2 id="data" className="label-text">
