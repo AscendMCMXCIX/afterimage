@@ -16,11 +16,12 @@ import { cn } from "@/lib/cn";
   position or the list's length changes.
 */
 export interface RowActions {
-  toggle: (trackId: string, flag: "locked" | "pinned") => void;
-  move: (trackId: string, to: "up" | "down" | "top" | "bottom") => void;
-  remove: (trackId: string) => void;
-  replace: (trackId: string) => void;
-  feedback?: (trackId: string, kind: "dislike_track" | "dislike_artist") => void;
+  // Each takes the row's key (row-keys.ts): unique even when a track appears twice.
+  toggle: (rowKey: string, flag: "locked" | "pinned") => void;
+  move: (rowKey: string, to: "up" | "down" | "top" | "bottom") => void;
+  remove: (rowKey: string) => void;
+  replace: (rowKey: string) => void;
+  feedback?: (rowKey: string, kind: "dislike_track" | "dislike_artist") => void;
 }
 
 // cn() doesn't merge conflicting utilities, so the display value is kept out of the shared base:
@@ -92,8 +93,8 @@ const MORE_ICON = rowIcon("more", 18);
   drag handle. RowBody, memoised, draws the rest; it re-renders only when its track, its position
   or whether it is last changes, so adding or removing one track redraws the bodies after it, once.
 */
-export const TrackRow = React.memo(function TrackRow({ item, index, count, actions, showReason, highlight }: { item: PlaylistItem; index: number; count: number; actions: RowActions; showReason: boolean; highlight?: boolean }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.track.id, disabled: item.pinned });
+export const TrackRow = React.memo(function TrackRow({ item, rowKey, index, count, actions, showReason, highlight }: { item: PlaylistItem; rowKey: string; index: number; count: number; actions: RowActions; showReason: boolean; highlight?: boolean }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: rowKey, disabled: item.pinned });
   const t = item.track;
   return (
     <li
@@ -113,31 +114,31 @@ export const TrackRow = React.memo(function TrackRow({ item, index, count, actio
       >
         {GRIP_ICON}
       </button>
-      <RowBody item={item} index={index} last={index === count - 1} actions={actions} showReason={showReason} />
+      <RowBody item={item} rowKey={rowKey} index={index} last={index === count - 1} actions={actions} showReason={showReason} />
     </li>
   );
 });
 
-const RowBody = React.memo(function RowBody({ item, index, last, actions, showReason }: { item: PlaylistItem; index: number; last: boolean; actions: RowActions; showReason: boolean }) {
+const RowBody = React.memo(function RowBody({ item, rowKey, index, last, actions, showReason }: { item: PlaylistItem; rowKey: string; index: number; last: boolean; actions: RowActions; showReason: boolean }) {
   const t = item.track;
   const artists = t.artists.map((a) => a.name).join(", ");
   const menu: (MenuItem | "separator")[] = [
-    { label: item.locked ? "Unlock" : "Lock", hint: item.locked ? undefined : "Keep through refreshes", onSelect: () => actions.toggle(t.id, "locked") },
-    { label: item.pinned ? "Unpin position" : "Pin position", hint: item.pinned ? undefined : "Keep at #" + (index + 1), onSelect: () => actions.toggle(t.id, "pinned") },
-    { label: "Replace…", onSelect: () => actions.replace(t.id), disabled: item.locked, hint: item.locked ? "Locked" : undefined },
+    { label: item.locked ? "Unlock" : "Lock", hint: item.locked ? undefined : "Keep through refreshes", onSelect: () => actions.toggle(rowKey, "locked") },
+    { label: item.pinned ? "Unpin position" : "Pin position", hint: item.pinned ? undefined : "Keep at #" + (index + 1), onSelect: () => actions.toggle(rowKey, "pinned") },
+    { label: "Replace…", onSelect: () => actions.replace(rowKey), disabled: item.locked, hint: item.locked ? "Locked" : undefined },
     "separator",
-    { label: "Move up", onSelect: () => actions.move(t.id, "up"), disabled: index === 0 || item.pinned },
-    { label: "Move down", onSelect: () => actions.move(t.id, "down"), disabled: last || item.pinned },
-    { label: "Move to top", onSelect: () => actions.move(t.id, "top"), disabled: index === 0 || item.pinned },
-    { label: "Move to bottom", onSelect: () => actions.move(t.id, "bottom"), disabled: last || item.pinned },
+    { label: "Move up", onSelect: () => actions.move(rowKey, "up"), disabled: index === 0 || item.pinned },
+    { label: "Move down", onSelect: () => actions.move(rowKey, "down"), disabled: last || item.pinned },
+    { label: "Move to top", onSelect: () => actions.move(rowKey, "top"), disabled: index === 0 || item.pinned },
+    { label: "Move to bottom", onSelect: () => actions.move(rowKey, "bottom"), disabled: last || item.pinned },
     "separator",
   ];
   if (t.externalUrl) menu.push({ label: "Open in Spotify", href: t.externalUrl, onSelect: () => undefined });
   if (actions.feedback) {
-    menu.push({ label: "Not for me", hint: "Avoid this track", onSelect: () => actions.feedback!(t.id, "dislike_track") });
-    menu.push({ label: "Less of this artist", onSelect: () => actions.feedback!(t.id, "dislike_artist") });
+    menu.push({ label: "Not for me", hint: "Avoid this track", onSelect: () => actions.feedback!(rowKey, "dislike_track") });
+    menu.push({ label: "Less of this artist", onSelect: () => actions.feedback!(rowKey, "dislike_artist") });
   }
-  menu.push({ label: "Remove", tone: "danger", onSelect: () => actions.remove(t.id), disabled: item.locked, hint: item.locked ? "Locked" : undefined });
+  menu.push({ label: "Remove", tone: "danger", onSelect: () => actions.remove(rowKey), disabled: item.locked, hint: item.locked ? "Locked" : undefined });
 
   return (
     <>
@@ -173,10 +174,10 @@ const RowBody = React.memo(function RowBody({ item, index, last, actions, showRe
           {item.locked ? <Lock size={13} aria-label="Locked" /> : null}
           {item.pinned ? <Pin size={13} aria-label="Pinned" /> : null}
         </span>
-        <button type="button" aria-pressed={item.locked} aria-label={item.locked ? `Unlock ${t.title}` : `Lock ${t.title}`} title={item.locked ? "Locked: kept through refreshes" : "Lock: keep through refreshes"} onClick={() => actions.toggle(t.id, "locked")} className={cn(iconBase, "hidden sm:inline-flex", item.locked ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
+        <button type="button" aria-pressed={item.locked} aria-label={item.locked ? `Unlock ${t.title}` : `Lock ${t.title}`} title={item.locked ? "Locked: kept through refreshes" : "Lock: keep through refreshes"} onClick={() => actions.toggle(rowKey, "locked")} className={cn(iconBase, "hidden sm:inline-flex", item.locked ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
           {LOCK_ICON}
         </button>
-        <button type="button" aria-pressed={item.pinned} aria-label={item.pinned ? `Unpin ${t.title}` : `Pin ${t.title} at position ${index + 1}`} title={item.pinned ? "Pinned to this position" : "Pin to this position"} onClick={() => actions.toggle(t.id, "pinned")} className={cn(iconBase, "hidden sm:inline-flex", item.pinned ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
+        <button type="button" aria-pressed={item.pinned} aria-label={item.pinned ? `Unpin ${t.title}` : `Pin ${t.title} at position ${index + 1}`} title={item.pinned ? "Pinned to this position" : "Pin to this position"} onClick={() => actions.toggle(rowKey, "pinned")} className={cn(iconBase, "hidden sm:inline-flex", item.pinned ? "text-accent" : "text-fg-disabled hover:text-fg-muted")}>
           {PIN_ICON}
         </button>
         <span className="tabular w-11 text-right text-xs text-fg-subtle">{formatTrackTime(t.durationMs)}</span>

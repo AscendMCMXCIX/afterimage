@@ -124,3 +124,26 @@ test.describe("selects before the page has hydrated", () => {
     await expect(duration).toHaveValue(String(90 * 60_000));
   });
 });
+
+test.describe("typing before the page has hydrated", () => {
+  /*
+    Regression (measured in WebKit and Chromium with scripts arriving late, as on a slow phone):
+    words typed into Describe or search before React took over were wiped at hydration, and the
+    search never ran. They are now kept and used as if typed after.
+  */
+  test("words typed into Describe and search before hydration are kept, and the search runs", async ({ page }) => {
+    await signIn(page);
+    await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.continue();
+    });
+    await page.goto("/create", { waitUntil: "commit" });
+    await page.locator("#describe").fill("dark melodic dubstep");
+    await page.getByLabel("Search for artists, tracks or albums").fill("glass");
+    await expect(page.locator("#duration")).toHaveAttribute("data-hydrated", "", { timeout: 30_000 });
+    await expect(page.locator("#ref-search-results li").first()).toBeVisible();
+    await expect(page.locator("#describe")).toHaveValue("dark melodic dubstep");
+    // React holds it too: the direction panel reads the genre from it.
+    await expect(page.getByText(/dubstep/i).first()).toBeVisible();
+  });
+});

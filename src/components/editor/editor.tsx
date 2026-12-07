@@ -72,6 +72,7 @@ import { RowIconSprite, TrackRow, type RowActions } from "./track-row";
 import { CatalogSearch } from "./catalog-search";
 import { DURATION_PRESETS, durationOptions } from "./durations";
 import { useDeferredWrite } from "./use-deferred-write";
+import { rowKeys } from "./row-keys";
 import { cn } from "@/lib/cn";
 
 /*
@@ -371,22 +372,22 @@ export function Editor(props: EditorProps) {
   // latest list when it runs, so it acts on that track wherever it is now.
   const signedIn = props.signedIn;
   const actions: RowActions = React.useMemo(() => {
-    const find = (trackId: string) => {
+    const find = (rowKey: string) => {
       const items = latest.current.list.items;
-      const index = items.findIndex((i) => i.track.id === trackId);
+      const index = rowKeys(items).indexOf(rowKey);
       return { items, index, it: index < 0 ? undefined : items[index] };
     };
     return {
-      toggle: (trackId, flag) => {
-        const { items, index, it } = find(trackId);
+      toggle: (rowKey, flag) => {
+        const { items, index, it } = find(rowKey);
         if (!it) return;
         commit(
           { items: toggleFlag(items, index, flag) },
           `${flag === "locked" ? (it.locked ? "unlock" : "lock") : it.pinned ? "unpin" : "pin"} track`,
         );
       },
-      move: (trackId, to) => {
-        const { items, index } = find(trackId);
+      move: (rowKey, to) => {
+        const { items, index } = find(rowKey);
         if (index < 0) return;
         let dest: number | null = null;
         if (to === "up") dest = neighbourSlot(items, index, -1);
@@ -404,14 +405,14 @@ export function Editor(props: EditorProps) {
         setStatus({ tone: "info", text: `Moved to position ${dest + 1}.` });
         setRecent(items[index]!.track.id);
       },
-      remove: (trackId) => {
-        const { items, index, it } = find(trackId);
+      remove: (rowKey) => {
+        const { items, index, it } = find(rowKey);
         if (!it || it.locked) return;
         commit({ items: removeAt(items, index) }, "remove track");
         setStatus({ tone: "info", text: `Removed “${it.track.title}”.` });
       },
-      replace: (trackId) => {
-        const { items, index } = find(trackId);
+      replace: (rowKey) => {
+        const { items, index } = find(rowKey);
         if (index < 0) return;
         const { props: p, list } = latest.current;
         const req = ++replaceSeq.current;
@@ -442,8 +443,8 @@ export function Editor(props: EditorProps) {
         });
       },
       feedback: signedIn
-        ? async (trackId, kind) => {
-            const { it } = find(trackId);
+        ? async (rowKey, kind) => {
+            const { it } = find(rowKey);
             if (!it || feedbackBusy.current) return;
             const p = latest.current.props;
             const artist = it.track.artists[0];
@@ -489,8 +490,10 @@ export function Editor(props: EditorProps) {
     (e: DragEndEvent) => {
       if (!e.over || e.active.id === e.over.id) return;
       const items = latest.current.list.items;
-      const from = items.findIndex((i) => i.track.id === e.active.id);
-      const to = items.findIndex((i) => i.track.id === e.over!.id);
+      const keys = rowKeys(items);
+      const from = keys.indexOf(String(e.active.id));
+      const to = keys.indexOf(String(e.over.id));
+      if (from < 0 || to < 0) return;
       const next = moveItem(items, from, to);
       if (next === items)
         return setStatus({
@@ -1048,8 +1051,8 @@ export function Editor(props: EditorProps) {
           setReplace(null);
         }}
         onRetry={(index) => {
-          const trackId = items[index]?.track.id;
-          if (trackId) actions.replace(trackId);
+          const key = rowKeys(items)[index];
+          if (key) actions.replace(key);
         }}
         onPick={(index, s) => {
           const prev = items[index];
@@ -1090,17 +1093,15 @@ const TrackList = React.memo(function TrackList({
     useSensor(TouchSensor, TOUCH_SENSOR),
     useSensor(KeyboardSensor, KEYBOARD_SENSOR),
   );
-  const ids = React.useMemo(() => items.map((i) => i.track.id), [items]);
+  const ids = React.useMemo(() => rowKeys(items), [items]);
   // Announcements look the track up when they are spoken, so they stay one object.
-  const itemsRef = React.useRef(items);
+  const itemsRef = React.useRef({ items, ids });
   React.useLayoutEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
+    itemsRef.current = { items, ids };
+  }, [items, ids]);
   const accessibility = React.useMemo(() => {
-    const titleOf = (id: string | number) =>
-      itemsRef.current.find((i) => i.track.id === id)?.track.title ?? "track";
-    const indexOf = (id: string | number) =>
-      itemsRef.current.findIndex((i) => i.track.id === id) + 1;
+    const indexOf = (id: string | number) => itemsRef.current.ids.indexOf(String(id)) + 1;
+    const titleOf = (id: string | number) => itemsRef.current.items[indexOf(id) - 1]?.track.title ?? "track";
     const announcements: Announcements = {
       onDragStart: ({ active }) =>
         `Picked up ${titleOf(active.id)} at position ${indexOf(active.id)}. Use the arrow keys to move, space to drop, escape to cancel.`,
@@ -1130,7 +1131,8 @@ const TrackList = React.memo(function TrackList({
         <ol className="panel p-0" aria-label="Tracks">
           {items.map((item, i) => (
             <TrackRow
-              key={item.track.id}
+              key={ids[i]}
+              rowKey={ids[i]!}
               item={item}
               index={i}
               count={items.length}

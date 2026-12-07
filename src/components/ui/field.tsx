@@ -19,25 +19,58 @@ export function Label({ htmlFor, children, hint }: { htmlFor?: string; children:
   );
 }
 
-export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={cn(inputClass, className)} {...rest} />;
-});
-
-export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
-  return <textarea ref={ref} className={cn(inputClass, "h-auto min-h-20 py-2 leading-relaxed", className)} {...rest} />;
-});
-
 const noop = () => () => {};
 /** False while the server's HTML is showing and React hasn't taken over the page yet. */
 function useHydrated(): boolean {
   return React.useSyncExternalStore(noop, () => true, () => false);
 }
 
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/*
+  Typing before the page has hydrated. The server's HTML takes typing at once, but hydration then
+  puts back the value React holds (empty), so on a slow phone the first words typed into Describe,
+  search or the ChatGPT answer vanished (measured in WebKit and Chromium with scripts arriving
+  late). While hydrating, a controlled field with an id reads what was typed into it, and once
+  mounted passes it to its own onChange, as if typed now.
+*/
+function useEarlyTyping<E extends TextField>(props: { id?: string; value?: unknown; onChange?: React.ChangeEventHandler<E> }, forwarded: React.ForwardedRef<E>) {
+  const hydrated = useHydrated();
+  const [early] = React.useState(() => {
+    if (hydrated || !props.id || props.value === undefined || typeof document === "undefined") return null;
+    const el = document.getElementById(props.id) as TextField | null;
+    return el && el.value !== String(props.value) ? el.value : null;
+  });
+  const own = React.useRef<E | null>(null);
+  const latest = React.useRef(props.onChange);
+  React.useLayoutEffect(() => {
+    latest.current = props.onChange;
+  });
+  React.useLayoutEffect(() => {
+    const el = own.current;
+    if (early === null || !el || !latest.current) return;
+    el.value = early;
+    latest.current({ target: el, currentTarget: el } as React.ChangeEvent<E>);
+  }, [early]);
+  React.useImperativeHandle(forwarded, () => own.current as E, []);
+  return own;
+}
+
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
+  const setRef = useEarlyTyping(rest, ref);
+  return <input ref={setRef} className={cn(inputClass, className)} {...rest} />;
+});
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
+  const setRef = useEarlyTyping(rest, ref);
+  return <textarea ref={setRef} className={cn(inputClass, "h-auto min-h-20 py-2 leading-relaxed", className)} {...rest} />;
+});
+
 /*
   Only rendered by client components. Until the page has hydrated it ignores taps: Safari (WebKit)
   lets a select be changed in the server's HTML, and hydration then puts back the value React holds,
-  so the choice was silently lost (measured in WebKit; Chromium kept it). Text fields aren't
-  affected. The select looks the same meanwhile; hydration takes a moment.
+  so the choice was silently lost (measured in WebKit; Chromium kept it). Text fields keep what
+  was typed instead (useEarlyTyping). The select looks the same meanwhile; hydration takes a moment.
 */
 export function Select({ className, children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   const hydrated = useHydrated();
