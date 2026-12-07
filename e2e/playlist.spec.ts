@@ -105,8 +105,9 @@ test("automation: schedule weekly refreshes, pause, resume and refresh now", asy
   const enabled = page.getByRole("switch", { name: "Refresh automatically" });
   await expect(enabled).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("radiogroup", { name: "How often" }).getByRole("radio", { name: "Weekly" })).toHaveAttribute("aria-checked", "true");
-  // Free plan: one day a week. Choose Friday.
+  // Weekly on chosen days: add Friday, then drop Monday.
   await page.getByRole("button", { name: "Fri", exact: true }).click();
+  await page.getByRole("button", { name: "Mon", exact: true }).click();
   await expect(page.getByRole("button", { name: "Fri", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Mon", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("If saved now, the first refresh would be")).toBeVisible();
@@ -119,9 +120,12 @@ test("automation: schedule weekly refreshes, pause, resume and refresh now", asy
   await expect(status.locator("dt", { hasText: "Next refresh" }).locator("+ dd")).toContainText(/Fri|\d/);
   await expect(page.getByText("Auto-refresh", { exact: true }).first()).toBeVisible();
 
-  // Daily isn't on the free plan.
-  await page.getByRole("radiogroup", { name: "How often" }).getByRole("radio", { name: "Daily" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Daily refreshes are part of Afterimage Pro" })).toBeVisible();
+  // Daily is open to every member (no paid tier): choosing it raises no alert.
+  const often = page.getByRole("radiogroup", { name: "How often" });
+  await often.getByRole("radio", { name: "Daily" }).click();
+  await expect(often.getByRole("radio", { name: "Daily" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await often.getByRole("radio", { name: "Weekly" }).click();
 
   // Pause and resume.
   await status.getByRole("button", { name: "Pause" }).click();

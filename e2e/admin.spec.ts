@@ -10,7 +10,6 @@ import { expect, test, currentUserId, isDesktop, signIn, uniqueWho } from "./hel
 const SECTIONS: { path: string; heading: string }[] = [
   { path: "/admin", heading: "Overview" },
   { path: "/admin/users", heading: "Users" },
-  { path: "/admin/pro", heading: "Complimentary Pro" },
   { path: "/admin/jobs", heading: "Jobs & refreshes" },
   { path: "/admin/errors", heading: "Errors" },
   { path: "/admin/security", heading: "Security" },
@@ -56,33 +55,24 @@ test("a listener can't reach the admin pages and sees no Admin link", async ({ p
   }
 });
 
-test("granting complimentary Pro shows on the listener's Account page", async ({ page, browser }) => {
-  // The listener, in their own browser context.
-  const listenerContext = await browser.newContext();
-  const listener = await listenerContext.newPage();
-  await signIn(listener, "listener", uniqueWho("pro"));
-  const userId = await currentUserId(listener);
-  await listener.goto("/settings");
-  await expect(listener.getByRole("region", { name: "Plan" }).getByText("Free", { exact: true })).toBeVisible();
+test("every member has the same usage limits, with no paid plan anywhere", async ({ page }) => {
+  await signIn(page, "listener", uniqueWho("limits"));
+  await page.goto("/settings");
+  const usage = page.getByRole("region", { name: "Usage" });
+  await expect(usage).toContainText("Everyone has the same features and limits.");
+  // Daily refreshes are open to every member.
+  await expect(usage.locator("dt", { hasText: "Refreshes" }).locator("+ dd")).toHaveText("Daily or weekly");
+  await expect(page.getByText(/afterimage pro|upgrade|premium|subscription/i)).toHaveCount(0);
+  // The retired pages are gone.
+  expect((await page.goto("/legal/subscription"))?.status()).toBe(404);
+});
 
-  // The owner grants Pro from the user's admin page.
+test("the owner sets usage limits for members and guests", async ({ page }) => {
   await signIn(page, "owner");
-  await page.goto(`/admin/users/${userId}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Demo listener" })).toBeVisible();
-  const form = page.getByRole("form", { name: "Grant complimentary Pro to Demo listener" });
-  await form.getByLabel("Note").fill("E2E beta tester");
-  await form.getByRole("button", { name: "Grant complimentary Pro" }).click();
-  await expect(form.getByRole("status")).toContainText("Demo listener now has complimentary Pro.");
-  await expect(page.getByRole("table", { name: "Entitlement history" }).or(page.getByText("E2E beta tester")).first()).toBeVisible();
-
-  // The listener sees it.
-  await listener.reload();
-  const plan = listener.getByRole("region", { name: "Plan" });
-  await expect(plan.getByText(/^Afterimage Pro/)).toBeVisible();
-  await expect(plan).toContainText("Complimentary Pro.");
-  // Pro limits apply.
-  await expect(plan.locator("dt", { hasText: "Refreshes" }).locator("+ dd")).toHaveText("Daily or weekly");
-  await listenerContext.close();
+  await page.goto("/admin/settings");
+  await expect(page.getByRole("heading", { name: "Usage limits" })).toBeVisible();
+  await expect(page.getByText(/afterimage pro|complimentary|upgrade/i)).toHaveCount(0);
+  expect((await page.goto("/admin/pro"))?.status()).toBe(404);
 });
 
 test("creating an invite shows its code once", async ({ page }) => {

@@ -162,7 +162,7 @@ test("member pages fit the screen", async ({ page }) => {
 
 test("admin pages fit the screen", async ({ page }) => {
   await signIn(page, "owner");
-  for (const path of ["/admin", "/admin/users", "/admin/pro", "/admin/jobs", "/admin/errors", "/admin/security", "/admin/usage", "/admin/settings", "/admin/invites"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/jobs", "/admin/errors", "/admin/security", "/admin/usage", "/admin/settings", "/admin/invites"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await check(page, path.slice(1).replace(/\//g, "-"));
