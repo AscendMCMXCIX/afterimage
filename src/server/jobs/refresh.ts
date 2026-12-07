@@ -8,7 +8,7 @@ import { nextRun } from "@/lib/schedule";
 import { db, schema } from "../db";
 import { catalogFor, libraryFor } from "../providers";
 import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
-import { allowanceFor, recordUsage } from "../allowances";
+import { allowanceFor, LimitError, recordUsage } from "../allowances";
 import { pgErrorCode } from "../db/errors";
 import { notifyAutomationPaused } from "../notifications";
 import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../automation-policy";
@@ -193,6 +193,13 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
         await finish("failed", `${msg} It will be retried automatically.`);
         return { status: "retry", message: msg, retryAfterSeconds: err.retryAfterSeconds };
       }
+    }
+    // Something retrying can't fix (the playlist grew past what AFTERIMAGE holds): each retry would
+    // re-read every page from Spotify for nothing, so the automation is paused with the reason.
+    if (err instanceof LimitError) {
+      await finish("failed", `${msg} Automation was paused.`);
+      await db().update(schema.automations).set({ paused: true, lastStatus: msg.slice(0, 200), updatedAt: new Date() }).where(eq(schema.automations.playlistId, payload.playlistId));
+      return { status: "failed", message: "limit" };
     }
     if (err instanceof NotFoundError) {
       await finish("failed", "The playlist no longer exists.");

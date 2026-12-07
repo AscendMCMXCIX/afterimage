@@ -99,7 +99,20 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
       {tab === "tracks" ? (
         <Editor key={playlist.id} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.allowance.limits.maxDurationMinutes} signedIn />
       ) : null}
-      {tab === "refresh" ? <ModesPanel playlistId={playlist.id} origin={playlist.origin} linked={linked} /> : null}
+      {tab === "refresh" ? (
+        <ModesPanel
+          playlistId={playlist.id}
+          origin={playlist.origin}
+          linked={linked}
+          chatgpt={{
+            targetDurationMs: playlist.targetDurationMs,
+            references: playlist.request?.references ?? [],
+            advanced: playlist.request?.advanced,
+            swappable: items.filter((i) => !i.locked && !i.pinned).length,
+            demo: (playlist.provider ?? ctx.provider) === "demo",
+          }}
+        />
+      ) : null}
       {tab === "automation" ? (
         <AutomationPanel
           playlistId={playlist.id}

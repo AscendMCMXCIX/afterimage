@@ -8,7 +8,8 @@ import { after } from "next/server";
   starts. Failures are swallowed: this is bookkeeping, never part of the operation.
 */
 export function inBackground(work: () => Promise<unknown>): void {
-  const run = () => work().catch(() => undefined);
+  // Promise.resolve().then(...) also catches a synchronous throw from `work` itself.
+  const run = () => Promise.resolve().then(work).catch(() => undefined);
   try {
     after(run);
   } catch {

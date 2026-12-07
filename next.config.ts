@@ -12,6 +12,8 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // The build a page came from, so a page left open across a deployment can tell (src/lib/app-version.ts).
+  env: { NEXT_PUBLIC_BUILD_VERSION: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local" },
   poweredByHeader: false,
   reactStrictMode: true,
   typedRoutes: false,
@@ -21,7 +23,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   experimental: {
-    serverActions: { bodySizeLimit: "512kb" },
+    // A save carries the whole track list: MAX_ITEMS (1,000) tracks at about 650 bytes each.
+    serverActions: { bodySizeLimit: "1mb" },
   },
 };
 

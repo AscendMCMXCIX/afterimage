@@ -13,3 +13,6 @@ next-env.d.ts
 .DS_Store
 *.log
 /tmp/
+
+# Parallel checkouts made by coding agents (git worktrees)
+.claude/worktrees/

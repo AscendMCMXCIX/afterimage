@@ -1,0 +1,308 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ABANDON_AFTER_MS, createImportQueue, MAX_AUTO_RETRIES, SLOW_AFTER_MS, summarize, type ImportResult } from "./import-queue";
+import { resetConnectivity } from "./connectivity";
+
+/*
+  The Import page's queue (src/lib/import-queue.ts): order, one import at a time, removal, the
+  rate-limit pause, the slot an abandoned action keeps, and one idempotency key per import.
+*/
+
+interface Call {
+  providerPlaylistId: string;
+  idempotencyKey: string;
+  resolve: (r: ImportResult) => void;
+  reject: (e: unknown) => void;
+}
+
+function setup(opts: { libraryChanged?: boolean } = {}) {
+  const calls: Call[] = [];
+  let n = 0;
+  const libraryChanged = vi.fn(async () => ({ ok: true as const, data: null }));
+  const q = createImportQueue({
+    importPlaylist: (input) =>
+      new Promise<ImportResult>((resolve, reject) => {
+        calls.push({ ...input, resolve, reject });
+      }),
+    libraryChanged: opts.libraryChanged === false ? undefined : libraryChanged,
+    newKey: () => `key-0000${++n}`,
+  });
+  return { q, calls, libraryChanged };
+}
+
+const ok = (id: string, existing = false): ImportResult => ({ ok: true, data: { id, existing } });
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("navigator", { onLine: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  resetConnectivity();
+});
+
+describe("import queue", () => {
+  it("runs imports one at a time, in the order they were pressed", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    q.enqueue("c", "C");
+    await flush();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a"]);
+    expect(q.getState().items.a?.status).toBe("importing");
+    expect(q.getState().items.b?.status).toBe("queued");
+    expect(summarize(q.getState())?.text).toBe("Importing 1 of 3…");
+
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+    expect(q.getState().items.a).toMatchObject({ status: "done", result: { id: "p-a", existing: false } });
+    expect(summarize(q.getState())?.text).toBe("Importing 2 of 3…");
+
+    calls[1]!.resolve(ok("p-b"));
+    await flush();
+    calls[2]!.resolve(ok("p-c", true));
+    await flush();
+    expect(calls).toHaveLength(3);
+    expect(q.getState().active).toBeNull();
+    expect(summarize(q.getState())).toEqual({ active: false, text: "2 imported · 1 already in your library" });
+  });
+
+  it("ignores a second press on a row that's queued, importing or done", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("a", "A");
+    await flush();
+    q.enqueue("a", "A");
+    expect(q.getState().queue).toEqual([]);
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    q.enqueue("a", "A");
+    await flush();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("removes a queued item without sending it; an import under way can't be removed", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    q.enqueue("c", "C");
+    await flush();
+    q.remove("b");
+    q.remove("a");
+    expect(q.getState().items.b).toBeUndefined();
+    expect(q.getState().items.a?.status).toBe("importing");
+    expect(summarize(q.getState())?.text).toBe("Importing 1 of 2…");
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "c"]);
+  });
+
+  it("a failure on one row leaves the rest importing, and Try again reuses its key", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "provider_not_found", error: "Spotify couldn't find that playlist." });
+    await flush();
+    expect(q.getState().items.a?.status).toBe("failed");
+    expect(q.getState().items.a?.error).toMatchObject({ title: "Spotify refused this", message: "Spotify couldn't find that playlist." });
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+    calls[1]!.resolve(ok("p-b"));
+    await flush();
+    expect(summarize(q.getState())?.text).toBe("1 imported · 1 failed");
+
+    q.retry("a");
+    await flush();
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.idempotencyKey).toBe(calls[0]!.idempotencyKey);
+    // A new run: the summary counts only the retried row.
+    expect(summarize(q.getState())?.text).toBe("Importing 1 playlist…");
+  });
+
+  it("retries a lost answer by itself with the same key, then gives up with Try again", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    for (let i = 0; i <= MAX_AUTO_RETRIES; i++) {
+      calls[i]!.reject(new TypeError("Failed to fetch"));
+      await vi.advanceTimersByTimeAsync(15_000);
+    }
+    expect(calls.slice(0, MAX_AUTO_RETRIES + 1).map((c) => c.providerPlaylistId)).toEqual(Array(MAX_AUTO_RETRIES + 1).fill("a"));
+    expect(new Set(calls.slice(0, MAX_AUTO_RETRIES + 1).map((c) => c.idempotencyKey)).size).toBe(1);
+    expect(q.getState().items.a).toMatchObject({ status: "failed", error: { kind: "unreachable", retryable: true } });
+    // Only then does the next one start.
+    expect(calls[MAX_AUTO_RETRIES + 1]?.providerPlaylistId).toBe("b");
+  });
+
+  it("an answer saying the first request is still running is asked again, with the same key", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "in_progress", error: "Still being done." });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.idempotencyKey).toBe(calls[0]!.idempotencyKey);
+    calls[1]!.resolve(ok("p-a"));
+    await flush();
+    expect(q.getState().items.a?.status).toBe("done");
+  });
+
+  it("pauses on a Spotify rate limit instead of sending the rest, then carries on by itself", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "provider_rate_limited", error: "Spotify is limiting requests.", retryAfterSeconds: 20 });
+    await flush();
+    const s = q.getState();
+    expect(s.paused).not.toBeNull();
+    expect(s.paused!.until - s.paused!.at).toBe(20_000);
+    expect(s.items.a?.status).toBe("queued");
+    expect(s.queue).toEqual(["a", "b"]);
+    expect(summarize(s, s.paused!.at + 5000)).toEqual({ active: true, text: "Spotify is busy, so the rest are waiting.", detail: "Carrying on in 15 seconds." });
+
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(q.getState().paused).toBeNull();
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ providerPlaylistId: "a", idempotencyKey: calls[0]!.idempotencyKey });
+  });
+
+  it("our own rate limit pauses too; Carry on now and Cancel the rest end the pause", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    q.enqueue("c", "C");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "rate_limited", error: "Too many requests.", retryAfterSeconds: 60 });
+    await flush();
+    expect(q.getState().paused).not.toBeNull();
+    q.resume();
+    await flush();
+    expect(q.getState().paused).toBeNull();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "a"]);
+
+    calls[1]!.resolve({ ok: false, code: "provider_rate_limited", error: "Spotify is limiting requests." });
+    await flush();
+    // No Retry-After: a default wait.
+    expect(q.getState().paused!.until - q.getState().paused!.at).toBe(30_000);
+    q.cancelQueued();
+    await flush();
+    expect(q.getState()).toMatchObject({ paused: null, queue: [], active: null });
+    expect(q.getState().items.b).toBeUndefined();
+    expect(calls).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("keeps the slot after Stop waiting until the abandoned action settles, then shows its answer", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    await vi.advanceTimersByTimeAsync(SLOW_AFTER_MS);
+    expect(q.getState().items.a?.slow).toBe(true);
+    q.stop("a");
+    expect(q.getState().items.a?.status).toBe("stopped");
+    expect(q.getState().active).toBe("a");
+    expect(summarize(q.getState())?.text).toBe("Waiting for the stopped import to finish before the next one…");
+
+    // Long past the old 45-second client timeout: still nothing else sent behind it.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(calls).toHaveLength(1);
+
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    expect(q.getState().items.a).toMatchObject({ status: "done", result: { id: "p-a" } });
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+  });
+
+  it("a stopped import that later fails isn't retried by itself", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    await flush();
+    q.stop("a");
+    calls[0]!.reject(new TypeError("Failed to fetch"));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(calls).toHaveLength(1);
+    expect(q.getState().items.a?.status).toBe("failed");
+  });
+
+  it("frees the slot if an answer never comes", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    await vi.advanceTimersByTimeAsync(ABANDON_AFTER_MS);
+    expect(q.getState().items.a).toMatchObject({ status: "failed", error: { kind: "timeout" } });
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+  });
+
+  it("revalidates the library once after a run that added playlists, holding the slot meanwhile", async () => {
+    const { q, calls, libraryChanged } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    expect(libraryChanged).not.toHaveBeenCalled();
+    calls[1]!.resolve(ok("p-b"));
+    await flush();
+    expect(libraryChanged).toHaveBeenCalledTimes(1);
+    expect(q.getState().refreshing).toBe(false);
+
+    // A run that only found playlists already in the library changes nothing.
+    q.enqueue("c", "C");
+    await flush();
+    calls[2]!.resolve(ok("p-c", true));
+    await flush();
+    expect(libraryChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("an import pressed while the library revalidates waits for it", async () => {
+    let finish: () => void = () => {};
+    const calls: string[] = [];
+    const q = createImportQueue({
+      importPlaylist: async ({ providerPlaylistId }) => {
+        calls.push(providerPlaylistId);
+        return ok(`p-${providerPlaylistId}`);
+      },
+      libraryChanged: () => new Promise((r) => (finish = () => r({ ok: true, data: null }))),
+    });
+    q.enqueue("a", "A");
+    await flush();
+    expect(q.getState().refreshing).toBe(true);
+    q.enqueue("b", "B");
+    await flush();
+    expect(calls).toEqual(["a"]);
+    // The run had ended: this press starts a new one.
+    expect(q.getState().batch).toEqual(["b"]);
+    finish();
+    await flush();
+    expect(calls).toEqual(["a", "b"]);
+  });
+
+  it("tells subscribers about every change and survives without any (the page left and came back)", async () => {
+    const { q, calls } = setup({ libraryChanged: false });
+    const seen: string[] = [];
+    const unsubscribe = q.subscribe(() => seen.push(q.getState().items.a?.status ?? "-"));
+    q.enqueue("a", "A");
+    await flush();
+    unsubscribe();
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    expect(seen).toContain("importing");
+    expect(q.getState().items.a?.status).toBe("done");
+  });
+});
+
+describe("summarize", () => {
+  it("says nothing before the first press", () => {
+    const { q } = setup();
+    expect(summarize(q.getState())).toBeNull();
+  });
+});

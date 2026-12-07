@@ -2,7 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { and, eq, gt, lt, or } from "drizzle-orm";
 import { cache } from "react";
-import { db, schema } from "../db";
+import { db, schema, withDbRetry } from "../db";
 import { randomToken, sha256Hex } from "../crypto";
 import { baseCookie, sessionCookieName } from "./cookies";
 import { isDemoMode, ownerSpotifyIds } from "../env";
@@ -43,12 +43,15 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!token || token.length < 30 || token.length > 100) return null;
   const id = sha256Hex(token);
   const now = new Date();
-  const rows = await db()
-    .select({ session: schema.sessions, user: schema.users })
-    .from(schema.sessions)
-    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.id, id), gt(schema.sessions.expiresAt, now), gt(schema.sessions.idleExpiresAt, now)))
-    .limit(1);
+  // Every signed-in page starts here: a dropped pooled connection is retried once, not shown as an error page.
+  const rows = await withDbRetry(() =>
+    db()
+      .select({ session: schema.sessions, user: schema.users })
+      .from(schema.sessions)
+      .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+      .where(and(eq(schema.sessions.id, id), gt(schema.sessions.expiresAt, now), gt(schema.sessions.idleExpiresAt, now)))
+      .limit(1),
+  );
   const row = rows[0];
   if (!row) return null;
   if (now.getTime() - row.session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {

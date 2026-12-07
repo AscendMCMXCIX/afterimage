@@ -66,8 +66,18 @@ export async function deleteAccountAction(input: unknown): Promise<ActionResult<
     await destroyAllSessions(user.id);
     await db().delete(schema.users).where(eq(schema.users.id, user.id));
     (await cookies()).delete(sessionCookieName());
-    return null;
+    return leaveForHome();
   });
+}
+
+/*
+  Deleting the session cookie in an action makes Next.js render the current page again for the
+  answer, and a member page then redirects to sign-in, racing the browser's own move to the home
+  page (seen in WebKit: the person landed on /signin?next=/settings). Answering with the redirect
+  to the home page decides it.
+*/
+function leaveForHome(): never {
+  redirect("/");
 }
 
 export async function signOutEverywhereAction(): Promise<ActionResult<null>> {
@@ -76,7 +86,7 @@ export async function signOutEverywhereAction(): Promise<ActionResult<null>> {
     await destroyAllSessions(user.id);
     await recordSecurityEvent("signout_everywhere", { userId: user.id });
     (await cookies()).delete(sessionCookieName());
-    return null;
+    return leaveForHome();
   });
 }
 

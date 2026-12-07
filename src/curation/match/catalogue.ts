@@ -38,7 +38,8 @@ export function normaliseTitle(s: string): string {
     .replace(/\s+-\s+(\d{4}\s+)?(remaster(ed)?|mono|stereo|single version|radio edit)\b.*$/g, "")
     .replace(/\s*[([](\d{4}\s+)?(remaster(ed)?|mono|stereo)[^)\]]*[)\]]/g, "")
     .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, " ")
+    // Letters and digits of any script, so non-Latin titles keep their words (and never normalise to "").
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
 }
 
@@ -63,7 +64,9 @@ export function matchRecording(rec: Recording, candidates: CatalogueCandidate[],
 
   const title = normaliseTitle(rec.title);
   const ourVersion = VERSION_WORDS.test(title);
-  const artists = new Set(rec.artists.map((a) => normaliseArtist(a.name)));
+  const artists = new Set(rec.artists.map((a) => normaliseArtist(a.name)).filter(Boolean));
+  // Nothing left to compare (only punctuation or symbols): no match is better than a wrong match.
+  if (!title || !artists.size) return null;
   let best: { c: CatalogueCandidate; conf: number } | null = null;
   for (const c of usable) {
     const ct = normaliseTitle(c.title);

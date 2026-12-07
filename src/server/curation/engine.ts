@@ -1,4 +1,5 @@
 import "server-only";
+import { PAID_AI_APIS_ALLOWED } from "../ai-policy";
 import { eq } from "drizzle-orm";
 import { findGenre, genreById } from "@/engine/genres";
 import type { GenerationRequest, IdentityProfile, PlaylistDraft, PlaylistItem, Track } from "@/lib/playlist-types";
@@ -24,7 +25,7 @@ import type { ArtistCredit, IntentProfile, Recording } from "@/curation/types";
 import { db, schema } from "../db";
 import { anthropicConfigured, env, isDemoMode } from "../env";
 import type { FeatureFlags } from "../settings";
-import { anthropicCall } from "./anthropic";
+import type { AiCall } from "@/curation/intent/ai";
 import { dbAiBudget } from "./ai-budget";
 import { dbMetadataCache } from "./cache";
 import { demoMbid, demoMetadataProvider } from "./demo-metadata";
@@ -50,9 +51,18 @@ export function metadataProvider(): MetadataProvider {
 }
 
 function aiInterpreter(flags: FeatureFlags): AiInterpreter {
+  // The owner's policy: no paid AI APIs, whatever the flags or environment say (src/server/ai-policy.ts).
+  if (!PAID_AI_APIS_ALLOWED) return disabledInterpreter;
   const key = env().ANTHROPIC_API_KEY;
   if (!flags.curationV2 || !flags.aiInterpreter || !key || !anthropicConfigured() || flags.aiDailyBudgetUsd <= 0) return disabledInterpreter;
-  return createAiInterpreter({ call: anthropicCall(key), budget: dbAiBudget(flags.aiDailyBudgetUsd), model: env().AFTERIMAGE_AI_MODEL, breaker: AI_BREAKER });
+  // The SDK is loaded only when this path can run (paid AI is off by policy), so it costs nothing
+  // on the pages that use the curation engine.
+  let call: Promise<AiCall> | null = null;
+  const lazyCall: AiCall = async (args) => {
+    call ??= import("./anthropic").then((m) => m.anthropicCall(key));
+    return (await call)(args);
+  };
+  return createAiInterpreter({ call: lazyCall, budget: dbAiBudget(flags.aiDailyBudgetUsd), model: env().AFTERIMAGE_AI_MODEL, breaker: AI_BREAKER });
 }
 
 export async function loadPreferences(userId: string | null): Promise<PreferenceProfile | null> {

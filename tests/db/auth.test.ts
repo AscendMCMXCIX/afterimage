@@ -387,7 +387,8 @@ describe("age eligibility (Terms §2)", () => {
     const other = await createUser();
     await db().update(schema.users).set({ ageConfirmedAt: null }).where(eq(schema.users.id, other.id));
     await signedInJar(other);
-    expect(await deleteAccountAction({ confirm: "DELETE" })).toEqual({ ok: true, data: null });
+    // It answers with the redirect to the home page (src/server/actions/account.ts, leaveForHome).
+    expect(((await deleteAccountAction({ confirm: "DELETE" }).catch((e) => e)) as RedirectError).url).toBe("/");
     expect(await db().select().from(schema.users).where(eq(schema.users.id, other.id))).toHaveLength(0);
   });
 });

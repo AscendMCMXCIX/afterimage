@@ -50,7 +50,7 @@ export default function PrivacyPage() {
             <li>We keep usage counts and basic security records. IP addresses are stored only as a keyed hash.</li>
             <li>No advertising, no third-party analytics, no tracking cookies, no sale or sharing of personal information for advertising.</li>
             <li>Spotify content is never sent to AI providers or used to train any model.</li>
-            <li>If the operator turns on AI request reading, only the words you type to describe a playlist are sent to Anthropic, to help understand them. Nothing from Spotify, and nothing that identifies you, goes with them.</li>
+            <li>AFTERIMAGE sends nothing to any AI provider. If you choose &ldquo;Use ChatGPT instead&rdquo;, you copy a request into your own ChatGPT account yourself and paste its answer back; the request holds only your own words, genres and moods from AFTERIMAGE&rsquo;s lists, and artists from MusicBrainz, never anything from Spotify. OpenAI&rsquo;s own terms and privacy policy cover what you send in ChatGPT.</li>
             <li>You can export your data, disconnect Spotify (which deletes your Spotify-derived playlist data immediately) or delete your account at any time.</li>
           </ul>
         </Callout>
@@ -168,7 +168,6 @@ export default function PrivacyPage() {
               <Todo key="region">{DB_REGION}</Todo>,
             ],
             ["MetaBrainz Foundation (MusicBrainz, ListenBrainz)", "Only with the newer engine: answers look-ups for the artist names you search and the recordings being considered. The look-ups come from our servers and carry no account details. We keep each answer, with the search words that asked for it but nothing that links them to you, in our own cache for up to 37 days (7 days fresh, then kept as a fallback) so the same search does not reach them again", "United States"],
-            ["Anthropic PBC", "Only if the operator turns on AI request reading: receives the words you typed to describe a playlist, to help understand them, and nothing else. Its commercial terms govern its use and retention of that text", "United States"],
             [<Todo key="sched">[Scheduler provider, if used]</Todo>, "Triggers scheduled refreshes; sees no personal data beyond a signed request", <Todo key="sr">[region]</Todo>],
           ]}
         />

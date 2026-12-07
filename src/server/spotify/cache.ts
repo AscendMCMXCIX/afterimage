@@ -15,6 +15,9 @@ export class TtlCache<V> {
     this.map.set(key, e);
     return e.v;
   }
+  delete(key: string) {
+    this.map.delete(key);
+  }
   set(key: string, v: V, ttlMs: number) {
     if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value!);
     this.map.set(key, { v, exp: Date.now() + ttlMs });

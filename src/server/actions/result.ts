@@ -1,5 +1,6 @@
 import "server-only";
 import { ZodError } from "zod";
+import { unstable_rethrow } from "next/navigation";
 import { AuthError } from "../auth/guards";
 import { RateLimitError } from "../rate-limit";
 import { LimitError } from "../allowances";
@@ -30,6 +31,8 @@ async function settle<T>(source: string, body: () => Promise<T>): Promise<Action
   try {
     return { ok: true, data: await body() };
   } catch (err) {
+    // A redirect() (or notFound()) inside an action is Next.js's own control flow, not a failure.
+    unstable_rethrow(err);
     if (err instanceof AuthError) return { ok: false, error: err.message, code: err.code };
     if (err instanceof RateLimitError) return { ok: false, error: err.message, code: "rate_limited", retryAfterSeconds: err.retryAfterSeconds };
     if (err instanceof LimitError) return { ok: false, error: err.message, code: "limit" };
@@ -39,9 +42,19 @@ async function settle<T>(source: string, body: () => Promise<T>): Promise<Action
     if (err instanceof ConflictError) return { ok: false, error: err.message, code: "conflict" };
     if (err instanceof GenerationInputError) return { ok: false, error: err.message, code: "input" };
     if (err instanceof StillRunningError) return { ok: false, error: err.message, code: "in_progress" };
-    if (err instanceof ZodError) return { ok: false, error: err.issues[0]?.message && !err.issues[0].message.startsWith("Invalid") ? err.issues[0].message : "Some of the details weren't valid. Please check and try again.", code: "invalid" };
+    if (err instanceof ZodError) return { ok: false, error: readableIssue(err), code: "invalid" };
     const ref = newRef();
     await recordAppError(source, err, { ref });
     return { ok: false, error: "Something went wrong on our side. Please try again.", code: "internal", ref };
   }
+}
+
+/*
+  A message written for people (a schema's own message, or a custom issue) is shown as it is;
+  zod's built-in wording ("Too big: expected number to be <=36000000") never reaches the screen.
+*/
+const BUILT_IN = /^(Invalid|Too (big|small)|Unrecognized|Expected|Required|Input|String must|Number must|Array must)/;
+export function readableIssue(err: ZodError): string {
+  const message = err.issues[0]?.message;
+  return message && !BUILT_IN.test(message) ? message : "Some of the details weren't valid. Please check and try again.";
 }

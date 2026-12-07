@@ -42,6 +42,7 @@ const attempts: Record<string, () => Promise<Result>> = {
   exportLinked: () => playlistActions.exportPlaylistAction({ id: playlist.id, target: "linked", overwrite: true }),
   proposeSmart: () => playlistActions.proposeChangeAction({ id: playlist.id, mode: "smart" }),
   proposePreserve: () => playlistActions.proposeChangeAction({ id: playlist.id, mode: "preserve" }),
+  proposeChatGpt: () => playlistActions.proposeFromChatGptAction({ id: playlist.id, answer: "1. Some Artist – Some Title" }),
   applyThis: () => playlistActions.applyProposalAction({ id: playlist.id, baseVersion: 1, mode: "smart", items: items.slice(2), target: "this" }),
   applyNew: () => playlistActions.applyProposalAction({ id: playlist.id, baseVersion: 1, mode: "rebuild", items, target: "new", name: "Copied" }),
   feedbackOnPlaylist: () => playlistActions.feedbackAction({ kind: "dislike_track", subjectKey: "x", label: "x", playlistId: playlist.id }),

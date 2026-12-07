@@ -186,3 +186,19 @@ body {
   animation: shimmer 1.6s linear infinite;
   border-radius: var(--radius-md);
 }
+
+/*
+  Track rows in long lists: a row off screen skips rendering its contents until it nears the
+  viewport (a 400-track playlist is about 9,000 elements). Its content box is held at a row's
+  height (the 40px artwork; padding and border are added as usual), and `auto` remembers the real
+  height once drawn. Containment would clip the row's menu and become the containing block of the
+  phone sheet, so it is off while the row has focus or its menu is open.
+*/
+@utility track-row-skip {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--spacing) * 10);
+  &:focus-within,
+  &:has([aria-expanded="true"]) {
+    content-visibility: visible;
+  }
+}

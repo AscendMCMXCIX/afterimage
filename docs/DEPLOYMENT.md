@@ -88,6 +88,8 @@ Do this weekly and before every migration. Backups contain encrypted tokens and 
 
 - `main` is production. Work on branches; CI (`.github/workflows/ci.yml`) runs verify, the database tests and the build on pull requests.
 - **Rollback:** Vercel → Deployments → the previous production deployment → "Instant Rollback". Code rolls back in seconds.
+- **Pages left open across a deployment:** each build carries its commit (`NEXT_PUBLIC_BUILD_VERSION`, the `x-afterimage-version` header on `/api/ping`). A page from an older build whose action the new server no longer has shows "AFTERIMAGE was updated" with Reload, instead of a connection error, and a page coming back from the background after five minutes offers to reload when a new version is live. Nothing typed is lost: unsaved edits are kept in the tab.
+- **After a production deploy:** `/api/health` shows the deployed commit; check it matches, then load the public pages and Admin → Errors (docs/STABILITY.md, "Checking a deployment").
 - **Migrations** are forward-only and should be additive (new columns nullable or defaulted, no drops in the same release that stops using them), so that rolling back the code never meets an incompatible schema. Take a backup before any migration.
 - **Emergency switches** (Owner → Settings): turn off automation globally, close new accounts, turn off guest mode, or show a maintenance message, without a deploy.
 

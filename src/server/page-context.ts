@@ -1,14 +1,16 @@
 import "server-only";
 import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { cache } from "react";
-import { db, schema } from "./db";
+import { db, schema, withDbRetry } from "./db";
 import { getCurrentUser } from "./auth/session";
 import { allowanceFor } from "./allowances";
 import { activeProvider, connectionFor } from "./providers";
 import { unreadNotificationCount } from "./notifications";
 
 /** What every page's shell needs. Display only: each page enforces its own access. */
-export const pageContext = cache(async () => {
+export const pageContext = cache(() => withDbRetry(loadPageContext));
+
+async function loadPageContext() {
   const user = await getCurrentUser();
   const provider = activeProvider();
   if (!user) return { user: null, provider, shellUser: null, unseenRuns: 0, ownerNotices: 0, allowance: await allowanceFor(null), connection: null };
@@ -31,4 +33,4 @@ export const pageContext = cache(async () => {
     ownerNotices,
     shellUser: { displayName: user.displayName, avatarUrl: user.avatarUrl, isOwner: user.role === "owner", role: user.role === "owner" ? "Owner" : "Member" },
   };
-});
+}
