@@ -9,11 +9,12 @@ describe("reconnectDue", () => {
   it("is quiet until three weeks before the six months run out", () => {
     expect(reconnectDue(conn(SPOTIFY_GRANT_DAYS - REMIND_DAYS_BEFORE - 1), now)).toBeNull();
     const due = reconnectDue(conn(SPOTIFY_GRANT_DAYS - REMIND_DAYS_BEFORE), now);
-    expect(due?.getTime()).toBe(now.getTime() + REMIND_DAYS_BEFORE * DAY);
+    expect(due?.expires.getTime()).toBe(now.getTime() + REMIND_DAYS_BEFORE * DAY);
+    expect(due?.expired).toBe(false);
   });
 
   it("keeps reminding once the date has passed", () => {
-    expect(reconnectDue(conn(SPOTIFY_GRANT_DAYS + 10), now)).not.toBeNull();
+    expect(reconnectDue(conn(SPOTIFY_GRANT_DAYS + 10), now)?.expired).toBe(true);
   });
 
   it("only for an active Spotify connection", () => {

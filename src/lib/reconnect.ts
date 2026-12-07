@@ -13,9 +13,16 @@ export interface ConnectionLike {
   authorizedAt: Date;
 }
 
+export interface ReconnectReminder {
+  expires: Date;
+  /** The authorisation has already run out. */
+  expired: boolean;
+}
+
 /** When the connection runs out, if that is close enough to remind about; otherwise null. */
-export function reconnectDue(conn: ConnectionLike | null, now = new Date()): Date | null {
+export function reconnectDue(conn: ConnectionLike | null, now = new Date()): ReconnectReminder | null {
   if (!conn || conn.provider !== "spotify" || conn.status !== "active") return null;
   const expires = new Date(conn.authorizedAt.getTime() + SPOTIFY_GRANT_DAYS * DAY);
-  return expires.getTime() - now.getTime() <= REMIND_DAYS_BEFORE * DAY ? expires : null;
+  const left = expires.getTime() - now.getTime();
+  return left <= REMIND_DAYS_BEFORE * DAY ? { expires, expired: left <= 0 } : null;
 }

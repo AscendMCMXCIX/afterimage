@@ -8,11 +8,11 @@ function sign(data: unknown, secret: string): string {
 }
 
 describe("isOpenPath", () => {
-  it.each(["/preview", "/preview/x", "/api/auth/spotify", "/api/auth/callback/spotify", "/api/health", "/api/cron/tick", "/legal", "/legal/privacy", "/_next/static/a.js", "/robots.txt", "/icon.svg", "/favicon.ico"])("%s is open", (p) => {
+  it.each(["/preview", "/preview/x", "/signin", "/api/auth/spotify", "/api/auth/callback/spotify", "/api/health", "/api/cron/tick", "/legal", "/legal/privacy", "/_next/static/a.js", "/robots.txt", "/icon.svg", "/favicon.ico"])("%s is open", (p) => {
     expect(isOpenPath(p)).toBe(true);
   });
 
-  it.each(["/", "/create", "/playlists", "/admin", "/settings", "/api/account/export", "/previewx", "/legalese", "/api/healthz", "/api/cron", "/api/auth", "/robots.txt.bak", "/_nextx/a", "/api/preview-hack"])("%s needs the pass", (p) => {
+  it.each(["/", "/create", "/playlists", "/admin", "/settings", "/api/account/export", "/previewx", "/legalese", "/api/healthz", "/api/cron", "/api/auth", "/robots.txt.bak", "/_nextx/a", "/api/preview-hack", "/signinx", "/confirm-age"])("%s needs the pass", (p) => {
     expect(isOpenPath(p)).toBe(false);
   });
 });
