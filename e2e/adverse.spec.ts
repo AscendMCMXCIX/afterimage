@@ -130,7 +130,9 @@ test("generation shows its real stages, and a server failure keeps the form with
   });
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("region", { name: "Playlist editor" })).toBeVisible({ timeout: 60_000 });
-  // The server reported the stages it actually went through, in order.
+  // The server reported the stages it actually went through, in order. The response body is read
+  // asynchronously, and the editor can open before that read finishes.
+  await expect.poll(() => stages.length).toBeGreaterThan(1);
   expect(stages.slice(0, 2)).toEqual(["understand", "find"]);
   expect(stages).toContain("build");
 });
