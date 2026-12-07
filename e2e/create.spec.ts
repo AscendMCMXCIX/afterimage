@@ -117,7 +117,7 @@ test.describe("create form", () => {
 /** Generates and checks: non-empty, near the target length, no duplicate title + artist. */
 async function expectGoodPlaylist(page: Page, minutes: number, allowFill = false) {
   const count = await generate(page);
-  expect(count).toBeGreaterThan(5);
+  expect(count).toBeGreaterThan(allowFill ? 0 : 5);
   let seconds = await totalSeconds(page);
   const target = minutes * 60;
   if (allowFill && seconds < target - Math.max(3 * 60, target * 0.05)) {
@@ -141,9 +141,8 @@ async function expectGoodPlaylist(page: Page, minutes: number, allowFill = false
   expect(keys.every((k) => /^.+ — .+$/.test(k))).toBe(true);
 }
 
-// allowFill: the demo catalogue has no tracks tagged plain "alternative" (only its sub-genres), and
-// the engine often stops short of the target for it (it says so in the draft's notes). Until the
-// engine widens to neighbouring genres, the test accepts a short draft that "Fill to length" completes.
+// allowFill: accept a short draft that "Fill to length" completes. No scenario needs it now: umbrella
+// genres such as "alternative" (no demo artists tagged with it directly) widen to their sub-genres.
 const SCENARIOS: { name: string; genres: string[]; moods?: string[]; minutes: number; expectGenres: string[]; allowFill?: boolean }[] = [
   { name: "melodic bass", genres: ["melodic bass"], moods: ["uplifting"], minutes: 60, expectGenres: ["melodic bass"] },
   { name: "dubstep", genres: ["dubstep"], moods: ["aggressive"], minutes: 45, expectGenres: ["dubstep"] },
@@ -152,7 +151,7 @@ const SCENARIOS: { name: string; genres: string[]; moods?: string[]; minutes: nu
   { name: "k-pop", genres: ["k-pop"], moods: ["bright"], minutes: 45, expectGenres: ["k-pop"] },
   { name: "electronic", genres: ["electronic"], minutes: 60, expectGenres: ["electronic"] },
   { name: "lo-fi", genres: ["lo-fi"], moods: ["focus"], minutes: 90, expectGenres: ["lo-fi"] },
-  { name: "alternative", genres: ["alternative"], minutes: 45, expectGenres: ["alternative"], allowFill: true },
+  { name: "alternative", genres: ["alternative"], minutes: 45, expectGenres: ["alternative"] },
   { name: "mixed: dubstep + lo-fi", genres: ["dubstep", "lo-fi"], minutes: 60, expectGenres: ["dubstep", "lo-fi"] },
 ];
 

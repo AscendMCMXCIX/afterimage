@@ -83,7 +83,7 @@ export function generate(input: GenerateInput): GenerateOutput {
   return { items: ordered, pool: sel.pool, identity, summary: summarise(ordered, targetDurationMs, notes) };
 }
 
-export const STANDARD_LIMITATIONS = [
+export const STANDARD_LIMITATIONS: readonly string[] = [
   "Energy and mood are estimated from genres and track titles. AFTERIMAGE does not analyse audio.",
   "AFTERIMAGE does not use your listening history, so it cannot tell which songs you already know.",
 ];
@@ -104,7 +104,7 @@ export function summarise(items: PlaylistItem[], targetDurationMs: number, notes
     topGenres: top,
     energyArc: m.energyArc,
     notes,
-    limitations: STANDARD_LIMITATIONS,
+    limitations: [...STANDARD_LIMITATIONS], // a copy: callers add their own lines
   };
 }
 

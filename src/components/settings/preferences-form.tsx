@@ -35,7 +35,8 @@ export function PreferencesForm({ initial, maxDurationMinutes }: { initial: Pref
           ))}
         </Select>
       </div>
-      <div className="grid gap-2">
+      {/* justify-items-start: a grid item stretches, and the segmented control should keep its own width. */}
+      <div className="grid justify-items-start gap-2">
         <span className="text-sm font-medium text-fg-muted">Explicit tracks</span>
         <Segmented
           label="Explicit tracks"

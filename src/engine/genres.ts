@@ -139,7 +139,7 @@ const ROWS: Row[] = [
   ["rock", "Rock", "rock", 4, 0.9, ["energetic"], ["alternative rock", "hard rock", "indie rock", "classic rock"]],
   ["alternative", "Alternative", "rock", 3, 0.9, ["varied"], ["alternative rock", "indie rock", "indie pop", "post-punk"], ["alt"]],
   ["alternative rock", "Alternative rock", "rock", 4, 0.9, ["energetic", "melancholic"], ["alternative", "indie rock", "grunge", "post-grunge", "rock"], ["alt rock", "alt-rock"]],
-  ["indie rock", "Indie rock", "rock", 3, 0.9, ["bright", "nostalgic"], ["alternative rock", "indie pop", "post-punk", "garage rock"]],
+  ["indie rock", "Indie rock", "rock", 3, 0.9, ["bright", "nostalgic"], ["alternative rock", "indie pop", "post-punk", "garage rock"], ["indie"]],
   ["indie pop", "Indie pop", "pop", 3, 0.9, ["bright", "dreamy"], ["indie rock", "dream pop", "bedroom pop", "indietronica", "alternative"]],
   ["bedroom pop", "Bedroom pop", "pop", 2, 0.9, ["dreamy", "melancholic", "warm"], ["indie pop", "dream pop", "lo-fi"]],
   ["dream pop", "Dream pop", "rock", 2, 0.8, ["dreamy", "melancholic"], ["shoegaze", "indie pop", "chillwave", "bedroom pop"]],
@@ -323,6 +323,23 @@ export function findGenre(label: string): Genre | undefined {
 
 export function genreById(id: string): Genre | undefined {
   return BY_ID.get(id);
+}
+
+/**
+ * Genres to widen into, closest first: each genre's own neighbours, then genres that name it as a
+ * neighbour (often its sub-genres: "rock" ← "indie rock"), then neighbours of neighbours. A broad
+ * umbrella genre may have few artists tagged with it directly, while its sub-genres have many.
+ */
+export function widenGenres(ids: string[], limit = 10): string[] {
+  const start = new Set(ids);
+  const out: string[] = [];
+  const push = (g: string) => {
+    if (!start.has(g) && !out.includes(g) && BY_ID.has(g)) out.push(g);
+  };
+  for (const id of ids) genreById(id)?.neighbours.forEach(push);
+  for (const g of GENRES) if (g.neighbours.some((n) => start.has(n))) push(g.id);
+  for (const id of [...out]) genreById(id)?.neighbours.forEach(push);
+  return out.slice(0, limit);
 }
 
 const FAMILY_NEIGHBOURS: Record<Family, Family[]> = {

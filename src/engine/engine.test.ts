@@ -228,3 +228,23 @@ describe("replacement and rebuild", () => {
     expect(diff.kept.length).toBeLessThanOrEqual(2 + Math.ceil((items.length - 2) * 0.35));
   });
 });
+
+describe("genre-only requests", () => {
+  // Umbrella genres often have few artists tagged with them directly; the engine widens to their
+  // neighbours and sub-genres, and keeps gathering until the pool has enough different artists.
+  it.each([["rock"], ["alternative"], ["alternative rock"], ["indie"]])("%s alone fills a 45-minute playlist", async (genre) => {
+    for (const seed of [1, 2, 3]) {
+      const { draft } = await generatePlaylist({ source: new DemoCatalog() }, { ...req("x", [{ kind: "genre", id: genre, label: genre }], 45), seed });
+      const minutes = draft.summary.durationMs / 60_000;
+      expect(minutes, `${genre} seed ${seed}`).toBeGreaterThan(45 - 3);
+      expect(minutes).toBeLessThan(45 + 4);
+    }
+  });
+
+  it("each draft gets its own limitations list (callers may add lines)", async () => {
+    const a = await generatePlaylist({ source: new DemoCatalog() }, req("a", [{ kind: "genre", id: "dubstep", label: "dubstep" }], 30));
+    a.draft.summary.limitations.unshift("extra");
+    const b = await generatePlaylist({ source: new DemoCatalog() }, req("b", [{ kind: "genre", id: "dubstep", label: "dubstep" }], 30));
+    expect(b.draft.summary.limitations).not.toContain("extra");
+  });
+});

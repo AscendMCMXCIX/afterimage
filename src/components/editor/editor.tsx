@@ -811,7 +811,14 @@ export function Editor(props: EditorProps) {
             ) : props.signedIn ? (
               "Not saved yet"
             ) : (
-              "Sign in with Spotify to save it and keep it fresh automatically."
+              <>
+                {/* Short on phones, where the bar has room for one line beside its buttons. */}
+                <span className="sm:hidden">Not saved yet</span>
+                <span className="hidden sm:inline">
+                  Sign in with Spotify to save it and keep it fresh
+                  automatically.
+                </span>
+              </>
             )}
           </p>
           <div className="flex items-center gap-2">

@@ -1,6 +1,6 @@
 import type { Track } from "@/lib/playlist-types";
 import type { AlbumInfo, ArtistInfo, CatalogSource } from "@/providers/types";
-import { genreById } from "./genres";
+import { genreById, widenGenres } from "./genres";
 import type { Intent } from "./intent";
 import type { Candidate } from "./select";
 import { rng, shuffle } from "./random";
@@ -77,14 +77,20 @@ export async function gatherCandidates(source: CatalogSource, intent: Intent, op
   const seenTracks = new Set<string>();
   const seenArtists = new Set<string>(opts.skipArtists ?? []);
   const notes: string[] = [];
+  const poolArtists = new Set<string>();
   const add = (tracks: Track[], provenance: Candidate["provenance"], via?: string) => {
     for (const t of tracks) {
       if (seenTracks.has(t.id)) continue;
       seenTracks.add(t.id);
       candidates.push({ track: t, provenance, via });
+      const primary = t.artists[0]?.id;
+      if (primary) poolArtists.add(primary);
     }
   };
-  const enough = () => candidates.length >= opts.wantTracks * 4;
+  // Enough tracks, from enough different artists: with at most maxPerArtist tracks each, a pool of
+  // a few prolific artists can't fill the playlist however many tracks it holds.
+  const artistsNeeded = Math.ceil((opts.wantTracks / Math.max(1, intent.maxPerArtist)) * 1.5);
+  const enough = () => candidates.length >= opts.wantTracks * 4 && poolArtists.size >= artistsNeeded;
 
   const browseArtist = async (artist: ArtistInfo | { id: string; name: string; genres?: string[] }, provenance: Candidate["provenance"], albumsWanted: number, via?: string) => {
     seenArtists.add(artist.id);
@@ -119,26 +125,40 @@ export async function gatherCandidates(source: CatalogSource, intent: Intent, op
     }
   }
 
-  // 3. Genres: the intent's strongest genres first, then their neighbours for breadth.
+  // 3. Genres: the intent's strongest genres first, then wider ones (docs/RECOMMENDATIONS.md).
   const genreOrder = Object.entries(intent.genres)
     .sort((a, b) => b[1] - a[1])
     .map(([g]) => g);
-  const neighbourGenres = genreOrder.flatMap((g) => genreById(g)?.neighbours.slice(0, 2) ?? []).filter((g) => !genreOrder.includes(g));
-  const genreQueue = [...genreOrder.slice(0, 4), ...neighbourGenres.slice(0, 2)];
-  for (const [gi, g] of genreQueue.entries()) {
-    if (enough() || budget.left < 3) break;
-    const isNeighbour = gi >= Math.min(4, genreOrder.length);
+  const primaryGenres = genreOrder.slice(0, 4);
+  const usable = (list: ArtistInfo[]) => list.filter((a) => !seenArtists.has(a.id) && !intent.excludedArtistIds.has(a.id));
+  const browseGenre = async (g: string, artistsWanted: number, provenance: Candidate["provenance"]): Promise<number> => {
     const offset = Math.floor(random() * 2) * 10;
     let artists = await budget.spend(() => source.artistsForGenre(g, { limit: 10, offset }), [] as ArtistInfo[]);
-    const usable = (list: ArtistInfo[]) => list.filter((a) => !seenArtists.has(a.id) && !intent.excludedArtistIds.has(a.id));
     // A random second page varies results between playlists; fall back to the first page when it is thin.
     if (offset > 0 && usable(artists).length < 4) artists = [...artists, ...(await budget.spend(() => source.artistsForGenre(g, { limit: 10, offset: 0 }), [] as ArtistInfo[]))];
-    const fresh = shuffle(usable(artists), random);
-    for (const a of fresh.slice(0, isNeighbour ? 2 : anchors.length === 0 ? 7 : 4)) {
+    const fresh = shuffle(usable(artists), random).slice(0, artistsWanted);
+    let browsed = 0;
+    for (const a of fresh) {
       if (enough() || budget.left < 2) break;
       const info = a.genres.length ? a : { ...a, genres: [g] };
-      await browseArtist(info, isNeighbour ? "genre" : "similar-artist", 1, genreById(g)?.label);
+      await browseArtist(info, provenance, 1, genreById(g)?.label);
+      browsed++;
     }
+    return browsed;
+  };
+  let primaryArtists = 0;
+  for (const g of primaryGenres) {
+    if (enough() || budget.left < 3) break;
+    primaryArtists += await browseGenre(g, anchors.length === 0 ? 7 : 4, "similar-artist");
+  }
+  // Wider genres: always a couple for breadth; more, with more artists each, while the pool is thin
+  // (an umbrella genre like "rock" may have few artists tagged with it directly).
+  const thin = () => candidates.length < opts.wantTracks * 2.5 || poolArtists.size < artistsNeeded;
+  const wider = widenGenres(primaryGenres, 10);
+  for (const [i, g] of wider.entries()) {
+    if (enough() || budget.left < 3) break;
+    if (i >= 2 && !thin()) break;
+    await browseGenre(g, thin() ? (primaryArtists < 3 ? 4 : 3) : 2, "genre");
   }
 
   // 4. Unknown terms: plain track search.
