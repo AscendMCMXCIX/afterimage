@@ -32,6 +32,8 @@ async function member() {
 
 /** One press of a write button: a retry of the same press sends the same key (src/server/idempotency.ts). */
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional();
+/** What a request asks for, without its key: the same key with a different request is refused. */
+const asked = <T extends { idempotencyKey?: string }>({ idempotencyKey: _key, ...rest }: T) => rest;
 
 const saveInput = z.object({
   idempotencyKey,
@@ -53,7 +55,7 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ id
       if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
       const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
       return { id: p.id };
-    });
+    }, { request: asked(data) });
     revalidatePath("/playlists");
     return out;
   });
@@ -82,7 +84,7 @@ export async function updatePlaylistAction(input: unknown): Promise<ActionResult
       const allowance = await allowanceFor(user);
       const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
       return { version };
-    });
+    }, { request: asked(data) });
     revalidatePath(`/playlists/${data.id}`);
     return out;
   });
@@ -123,12 +125,15 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
         return { providerPlaylistId: playlist.providerPlaylistId, externalUrl: fresh?.externalUrl ?? null };
       }
       const created = await library.createPlaylist({ name: playlist.name, description: playlist.description, isPublic: data.isPublic });
+      // Linked at once: if adding the tracks fails, the next Sync updates this playlist instead of
+      // creating another one.
+      await markSynced(db(), playlist.id, created.snapshotId, created.id, library.id);
       const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
       await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
       await recordUsage({ userId: user.id }, "export");
       revalidatePath(`/playlists/${playlist.id}`);
       return { providerPlaylistId: created.id, externalUrl: created.externalUrl };
-    });
+    }, { request: asked(data) });
   });
 }
 
@@ -291,7 +296,7 @@ export async function applyProposalAction(input: unknown): Promise<ActionResult<
       const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(request !== playlist.request ? { patch: { request } } : {}) });
       revalidatePath(`/playlists/${playlist.id}`);
       return { id: playlist.id, version };
-    });
+    }, { request: asked(data) });
   });
 }
 
@@ -307,7 +312,7 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
       const allowance = await allowanceFor(user);
       const version = await addVersion(db(), playlist, items, { reason: "restored", note: `Restored version ${data.version}.`, keep: allowance.limits.versionsKept });
       return { version };
-    });
+    }, { request: asked(data) });
     revalidatePath(`/playlists/${data.id}`);
     return out;
   });

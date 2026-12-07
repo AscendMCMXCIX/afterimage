@@ -101,7 +101,8 @@ test("opening a playlist from the list: time to first visible response and to co
   for (let i = 0; i < 3; i++) {
     const handler = async (route: Route) => {
       if (route.request().headers()["rsc"] === "1") await new Promise((r) => setTimeout(r, 1500));
-      await route.continue();
+      // Next.js may have dropped the request meanwhile (a prefetch superseded by the navigation).
+      await route.continue().catch(() => undefined);
     };
     await page.route("**/*", handler);
     await page.goto("/playlists");

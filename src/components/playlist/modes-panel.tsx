@@ -8,7 +8,7 @@ import { applyProposalAction, proposeChangeAction, type Proposal } from "@/serve
 import { Button } from "@/components/ui/button";
 import { OpStatus } from "@/components/ui/op-status";
 import { useOperation } from "@/components/ui/use-operation";
-import { newIdempotencyKey } from "@/lib/call-action";
+import { useIntentKey } from "@/components/ui/use-intent-key";
 import { Range } from "@/components/ui/field";
 import { Artwork, Badge, Notice } from "@/components/ui/misc";
 import { formatTrackTime, plural } from "@/lib/format";
@@ -40,7 +40,7 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
   // Preview reads Spotify and may rebuild the list: it can take a while, so say so early.
   const proposeOp = useOperation<Proposal>({ write: false, slowAfterMs: 8000 });
   const applyOp = useOperation<{ id: string; version: number }>({ slowAfterMs: 8000 });
-  const intent = React.useRef<{ key: string; proposal: Proposal; target: "this" | "new" } | null>(null);
+  const intent = useIntentKey();
   const scrollToProposal = React.useRef(false);
 
   React.useEffect(() => {
@@ -65,13 +65,12 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
   const apply = (target: "this" | "new") => {
     if (!proposal || proposeOp.busy || applyOp.busy) return;
     // One key per press of one choice on one preview; "Try again" after a lost answer reuses it.
-    if (intent.current?.proposal !== proposal || intent.current.target !== target) intent.current = { key: newIdempotencyKey(), proposal, target };
-    const { key } = intent.current;
+    const key = intent.keyFor({ baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, curation: proposal.curation, target });
     setApplying(target);
     setApplied(null);
     void applyOp.run(() => applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation, idempotencyKey: key }), {
       onSuccess: (data) => {
-        intent.current = null;
+        intent.settle({ ok: true });
         if (target === "new") {
           // The preview stays on screen, with the button working, until the new playlist opens.
           router.push(`/playlists/${data.id}?saved=1`);
@@ -82,7 +81,7 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
         router.refresh();
       },
       onError: (err) => {
-        if (!err.retryable) intent.current = null;
+        intent.settle({ ok: false, code: err.code });
         if (err.code === "conflict") {
           // Applying the same preview again would fail the same way: drop it and ask for a new one.
           setProposal(null);

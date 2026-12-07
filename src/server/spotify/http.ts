@@ -108,7 +108,8 @@ async function call<T>(path: string, opts: CallOptions): Promise<T> {
         await sleep(jittered(600));
         continue;
       }
-      throw new ProviderError(repeatable ? "Spotify could not be reached. Please try again shortly." : "Spotify didn't answer in time, so this may or may not have gone through. Check Spotify before trying again.", "unavailable");
+      if (repeatable) throw new ProviderError("Spotify could not be reached. Please try again shortly.", "unavailable");
+      throw new ProviderError("Spotify didn't answer in time, so this may or may not have gone through. Check Spotify before trying again.", "uncertain");
     }
     if (res.ok) {
       if (res.status === 204) return undefined as T;
@@ -135,6 +136,11 @@ async function call<T>(path: string, opts: CallOptions): Promise<T> {
     if (res.status >= 500 && attempt < 1 && repeatable) {
       await sleep(jittered(800));
       continue;
+    }
+    // A write that failed on Spotify's side may still have been carried out.
+    if (res.status >= 500 && !repeatable) {
+      log.warn("spotify request failed", { operation: opts.operation, status: res.status });
+      throw new ProviderError("Spotify had a problem while doing this, so it may or may not have gone through. Check Spotify before trying again.", "uncertain");
     }
     log.warn("spotify request failed", { operation: opts.operation, status: res.status });
     if (res.status === 401) throw new ProviderError("Your Spotify connection has expired. Reconnect Spotify to continue.", "auth");

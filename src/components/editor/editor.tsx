@@ -63,9 +63,10 @@ import { Artwork, Notice } from "@/components/ui/misc";
 import { Dialog, Menu } from "@/components/ui/overlay";
 import { useHistory } from "./use-history";
 import { setUnsaved } from "./unsaved";
-import { callAction, newIdempotencyKey } from "@/lib/call-action";
-import { describeError, isTransient, type AppError } from "@/lib/errors";
+import { callAction } from "@/lib/call-action";
+import { describeError, type AppError } from "@/lib/errors";
 import { useOperation } from "@/components/ui/use-operation";
+import { useIntentKey } from "@/components/ui/use-intent-key";
 import { ErrorLine } from "@/components/ui/op-status";
 import { TrackRow, type RowActions } from "./track-row";
 import { CatalogSearch } from "./catalog-search";
@@ -158,8 +159,9 @@ export function Editor(props: EditorProps) {
   const [conflict, setConflict] = React.useState(false);
   const saveOp = useOperation<{ id?: string; version?: number }>({ slowAfterMs: 8000 });
   const saving = saveOp.busy;
-  // One key per press of Save; pressing again after a lost answer sends the same key.
-  const saveKey = React.useRef<string | null>(null);
+  // One key per intent: pressing Save again after a lost answer, with nothing changed, sends the
+  // same key; any change to what is saved is a new intent.
+  const saveKey = useIntentKey();
   const [restoredEdits, setRestoredEdits] = React.useState(false);
   const [showReasons, setShowReasons] = React.useState(false);
   const [detailsOpen, setDetailsOpen] = React.useState(props.mode === "draft");
@@ -555,29 +557,21 @@ export function Editor(props: EditorProps) {
         text: "Give the playlist a name before saving.",
       });
     setStatus(null);
-    saveKey.current ??= newIdempotencyKey();
-    const idempotencyKey = saveKey.current;
-    const keepKeyFor = (err: AppError) => {
-      // Trying again after a lost answer must send the same key; anything else is a new press.
-      if (!isTransient(err.code) && err.code !== "in_progress") saveKey.current = null;
-    };
     // What is being saved; edits made while the save is on its way stay unsaved, and on screen.
     const sent = { list: history.value, name, description };
     if (props.mode === "draft") {
-      await saveOp.run(
-        () =>
-          saveDraftAction({
-            idempotencyKey,
-            name: name.trim(),
-            description,
-            targetDurationMs,
-            items,
-            identity: props.identity,
-            request: props.request ? { ...props.request, name: name.trim() } : undefined,
-          }),
-        {
+      const draft = {
+        name: name.trim(),
+        description,
+        targetDurationMs,
+        items,
+        identity: props.identity,
+        request: props.request ? { ...props.request, name: name.trim() } : undefined,
+      };
+      const idempotencyKey = saveKey.keyFor(draft);
+      await saveOp.run(() => saveDraftAction({ idempotencyKey, ...draft }), {
           onSuccess: (data) => {
-            saveKey.current = null;
+            saveKey.settle({ ok: true });
             try {
               sessionStorage.removeItem(DRAFT_STORAGE_KEY);
               sessionStorage.removeItem(CREATE_FORM_STORAGE_KEY);
@@ -587,9 +581,8 @@ export function Editor(props: EditorProps) {
             // Stays "Saving…" until the playlist page has arrived, so it can't be saved twice.
             router.push(`/playlists/${data.id}?saved=1`);
           },
-          onError: keepKeyFor,
-        },
-      );
+          onError: (err) => saveKey.settle({ ok: false, code: err.code }),
+        });
       return;
     }
     const reason =
@@ -599,21 +592,11 @@ export function Editor(props: EditorProps) {
       description === saved.description
         ? "optimised"
         : "edited";
-    await saveOp.run(
-      () =>
-        updatePlaylistAction({
-          idempotencyKey,
-          id: props.playlistId,
-          expectedVersion: version,
-          name: name.trim(),
-          description,
-          targetDurationMs,
-          items,
-          reason,
-        }),
-      {
+    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items, reason };
+    const idempotencyKey = saveKey.keyFor(update);
+    await saveOp.run(() => updatePlaylistAction({ idempotencyKey, ...update }), {
         onSuccess: (data) => {
-          saveKey.current = null;
+          saveKey.settle({ ok: true });
           setVersion(data.version!);
           setSeenVersion(data.version!);
           setSaved(sent);
@@ -626,11 +609,10 @@ export function Editor(props: EditorProps) {
           router.refresh();
         },
         onError: (err) => {
-          keepKeyFor(err);
+          saveKey.settle({ ok: false, code: err.code });
           if (err.code === "conflict") setConflict(true);
         },
-      },
-    );
+      });
   };
 
   const signInToSave = () => {

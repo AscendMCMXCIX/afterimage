@@ -54,7 +54,7 @@ describe("spotifyFetch retries", () => {
         calls++;
         return fail();
       });
-      await expect(spotifyFetch("/users/x/playlists", { token: "t", operation: "test", method: "POST", body: {} })).rejects.toMatchObject({ kind: "unavailable" });
+      await expect(spotifyFetch("/users/x/playlists", { token: "t", operation: "test", method: "POST", body: {} })).rejects.toMatchObject({ kind: "uncertain" });
       expect(calls).toBe(1);
     }
   });

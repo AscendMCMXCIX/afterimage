@@ -82,7 +82,8 @@ export interface UserLibrary {
 export class ProviderError extends Error {
   constructor(
     message: string,
-    public readonly kind: "auth" | "rate_limited" | "not_found" | "forbidden" | "unavailable" | "invalid" | "quota",
+    /** "uncertain": a write whose answer was lost; it may or may not have been carried out. */
+    public readonly kind: "auth" | "rate_limited" | "not_found" | "forbidden" | "unavailable" | "invalid" | "quota" | "uncertain",
     public readonly retryAfterSeconds?: number,
   ) {
     super(message);

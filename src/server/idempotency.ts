@@ -1,16 +1,26 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
+import { ProviderError } from "@/providers/types";
 import { db, schema } from "./db";
+import { ConflictError } from "./playlists";
 
 /*
   Idempotent writes. The browser makes one random key per intent (one press of Save, Sync or
-  Import) and sends it with the request; a retry of the same intent sends the same key.
+  Import) and sends it with the request; a retry of exactly the same request sends the same key.
 
-  - The first request with a key claims it (insert, primary key per user and key) and runs.
+  - The first request with a key claims it (insert, primary key per user and key), with a hash of
+    what it asks for, and runs.
   - A repeat while the first is still running waits briefly for its result, then answers "still
     working" rather than running the work a second time.
   - A repeat after it finished gets the first result back.
-  - If the first request failed, its key is released, so trying again really tries again.
+  - The same key with different details (new edits, another version) is refused as a conflict,
+    never answered with the result of the earlier request.
+  - If the first request failed, its key is released, so trying again really tries again; except
+    when the outcome is unknown (a write to Spotify whose answer was lost): then the key stays and
+    repeats get the same "check first" answer, so a retry can't do it a second time.
+  - If the work succeeded but its result couldn't be stored, the key stays claimed (and counts as
+    abandoned after ABANDONED_MS), so a retry can't redo work that was done.
 
   Keys are scoped to the user and kept for a day (src/server/retention.ts).
 */
@@ -29,42 +39,70 @@ export function validKey(key: unknown): key is string {
   return typeof key === "string" && KEY.test(key);
 }
 
-export async function once<T>(userId: string, key: string | undefined, operation: string, fn: () => Promise<T>, opts: { waitMs?: number } = {}): Promise<T> {
-  if (!key || !validKey(key)) return fn();
-  const claimed = await db().insert(schema.idempotencyKeys).values({ userId, key, operation }).onConflictDoNothing().returning({ key: schema.idempotencyKeys.key });
-  if (claimed.length) {
+/** A stable hash of what a request asks for (object keys sorted). */
+export function requestHash(request: unknown): string {
+  const stable = (v: unknown): unknown => (Array.isArray(v) ? v.map(stable) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, stable((v as Record<string, unknown>)[k])])) : v);
+  return createHash("sha256").update(JSON.stringify(stable(request) ?? null)).digest("hex").slice(0, 32);
+}
+
+type Stored<T> = { value: T } | { uncertain: string };
+
+const where = (userId: string, key: string) => and(eq(schema.idempotencyKeys.userId, userId), eq(schema.idempotencyKeys.key, key));
+
+async function store<T>(userId: string, key: string, result: Stored<T>): Promise<void> {
+  for (let i = 0; i < 2; i++) {
     try {
-      const result = await fn();
-      await db()
-        .update(schema.idempotencyKeys)
-        .set({ result: { value: result ?? null } })
-        .where(and(eq(schema.idempotencyKeys.userId, userId), eq(schema.idempotencyKeys.key, key)));
-      return result;
+      await db().update(schema.idempotencyKeys).set({ result }).where(where(userId, key));
+      return;
+    } catch {
+      // One more try; if storing still fails the key stays claimed (see above).
+    }
+  }
+}
+
+function replay<T>(result: unknown): T {
+  const r = result as Stored<T>;
+  if ("uncertain" in r) throw new ProviderError(r.uncertain, "uncertain");
+  return r.value;
+}
+
+/**
+ * Runs `fn` once per (user, key). `request` is what the request asks for, without the key; the
+ * same key with a different request is refused.
+ */
+export async function once<T>(userId: string, key: string | undefined, operation: string, fn: () => Promise<T>, opts: { request?: unknown; waitMs?: number } = {}): Promise<T> {
+  if (!key || !validKey(key)) return fn();
+  const hash = requestHash({ operation, request: opts.request ?? null });
+  const claimed = await db().insert(schema.idempotencyKeys).values({ userId, key, operation, requestHash: hash }).onConflictDoNothing().returning({ key: schema.idempotencyKeys.key });
+  if (claimed.length) {
+    let result: T;
+    try {
+      result = await fn();
     } catch (err) {
-      await db()
-        .delete(schema.idempotencyKeys)
-        .where(and(eq(schema.idempotencyKeys.userId, userId), eq(schema.idempotencyKeys.key, key)))
-        .catch(() => {});
+      if (err instanceof ProviderError && err.kind === "uncertain") await store(userId, key, { uncertain: err.message });
+      else await db().delete(schema.idempotencyKeys).where(where(userId, key)).catch(() => {});
       throw err;
     }
+    await store(userId, key, { value: result ?? null });
+    return result;
   }
   // Someone already claimed this key: the same intent, sent again.
   const deadline = Date.now() + (opts.waitMs ?? 8000);
   for (;;) {
     const [row] = await db()
-      .select({ result: schema.idempotencyKeys.result, operation: schema.idempotencyKeys.operation, createdAt: schema.idempotencyKeys.createdAt })
+      .select({ result: schema.idempotencyKeys.result, operation: schema.idempotencyKeys.operation, requestHash: schema.idempotencyKeys.requestHash, createdAt: schema.idempotencyKeys.createdAt })
       .from(schema.idempotencyKeys)
-      .where(and(eq(schema.idempotencyKeys.userId, userId), eq(schema.idempotencyKeys.key, key)))
+      .where(where(userId, key))
       .limit(1);
     if (!row) return once(userId, key, operation, fn, opts); // the first attempt failed and released it
-    if (row.operation !== operation) throw new Error("Idempotency key reused for a different operation.");
-    if (row.result) return (row.result as { value: T }).value;
+    if (row.operation !== operation || row.requestHash !== hash) throw new ConflictError("This was already sent with different details. Reload the page, then try again.");
+    if (row.result) return replay<T>(row.result);
     // A first attempt that never finished (its function was stopped) is abandoned after a while,
     // so the key can't block the same intent forever.
     if (Date.now() - row.createdAt.getTime() > ABANDONED_MS) {
       await db()
         .delete(schema.idempotencyKeys)
-        .where(and(eq(schema.idempotencyKeys.userId, userId), eq(schema.idempotencyKeys.key, key), eq(schema.idempotencyKeys.createdAt, row.createdAt)));
+        .where(and(where(userId, key), eq(schema.idempotencyKeys.createdAt, row.createdAt)));
       return once(userId, key, operation, fn, opts);
     }
     if (Date.now() > deadline) throw new StillRunningError();

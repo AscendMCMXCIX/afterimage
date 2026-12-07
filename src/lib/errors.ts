@@ -81,6 +81,8 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
       return { ...base, kind: "rate_limited", title: "Spotify is busy", message: res.error, retryable: true };
     case "provider_unavailable":
       return { ...base, kind: "spotify", title: "Spotify isn't responding", message: res.error, retryable: true };
+    case "provider_uncertain":
+      return { ...base, kind: "spotify", title: "Not sure it went through", message: res.error, retryable: false };
     case "provider_unconfigured":
       return { ...base, kind: "spotify", title: "Spotify isn't set up", message: res.error, retryable: false };
     default:

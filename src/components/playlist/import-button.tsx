@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { importPlaylistAction } from "@/server/actions/playlists";
 import { Button } from "@/components/ui/button";
 import { useOperation } from "@/components/ui/use-operation";
-import { newIdempotencyKey } from "@/lib/call-action";
+import { useIntentKey } from "@/components/ui/use-intent-key";
 
 /*
   Import one playlist from the music service. One import at a time on the page: while one is under
@@ -37,7 +37,7 @@ export function ImportButton({ providerPlaylistId, name, disabled }: { providerP
     () => null,
   );
   const otherImport = current !== null && current !== providerPlaylistId;
-  const keyRef = React.useRef<string | null>(null);
+  const intent = useIntentKey();
 
   // Leaving the page (the import opened its playlist) frees the page-wide slot.
   React.useEffect(
@@ -49,16 +49,15 @@ export function ImportButton({ providerPlaylistId, name, disabled }: { providerP
 
   const go = () => {
     if (importing !== null || op.busy) return;
-    keyRef.current ??= newIdempotencyKey();
-    const key = keyRef.current;
+    const key = intent.keyFor({ providerPlaylistId });
     setImporting(providerPlaylistId);
     void op.run(() => importPlaylistAction({ providerPlaylistId, idempotencyKey: key }), {
       onSuccess: (data) => {
-        keyRef.current = null;
+        intent.settle({ ok: true });
         router.push(`/playlists/${data.id}?tab=refresh`);
       },
       onError: (err) => {
-        if (!err.retryable) keyRef.current = null;
+        intent.settle({ ok: false, code: err.code });
       },
     });
   };

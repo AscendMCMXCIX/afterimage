@@ -426,6 +426,8 @@ export const idempotencyKeys = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     operation: text("operation").notNull(),
+    /** What the request asked for (a hash): the same key with different details is refused, never replayed. */
+    requestHash: text("request_hash"),
     /** null while the first request is still running. */
     result: jsonb("result"),
     createdAt: ts("created_at").notNull().defaultNow(),

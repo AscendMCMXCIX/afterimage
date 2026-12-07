@@ -4,8 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { markRunsSeenAction } from "@/server/actions/automation";
 import { restoreVersionAction } from "@/server/actions/playlists";
-import { newIdempotencyKey } from "@/lib/call-action";
-import { isTransient } from "@/lib/errors";
+import { useIntentKey } from "@/components/ui/use-intent-key";
 import { formatDateTime, plural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { OpStatus } from "@/components/ui/op-status";
@@ -61,20 +60,20 @@ export function HistoryPanel({ playlistId, currentVersion, versions, runs, tz }:
     if (anyFinished) void markRunsSeenAction({ playlistId }).catch(() => undefined);
   }, [anyFinished, runs.length, playlistId]);
 
-  // One key per press of Restore; "Try again" after a lost answer sends the same key.
-  const restoreKey = React.useRef<{ version: number; key: string } | null>(null);
+  // One key per intent (this version, onto this current version); "Try again" after a lost answer
+  // sends the same key.
+  const restoreKey = useIntentKey();
   const restore = (version: number) => {
     if (restoreOp.busy) return;
     setRestoring(version);
-    if (restoreKey.current?.version !== version) restoreKey.current = { version, key: newIdempotencyKey() };
-    const idempotencyKey = restoreKey.current.key;
+    const idempotencyKey = restoreKey.keyFor({ version, currentVersion });
     void restoreOp.run(() => restoreVersionAction({ idempotencyKey, id: playlistId, version }), {
       onSuccess: () => {
-        restoreKey.current = null;
+        restoreKey.settle({ ok: true });
         router.refresh();
       },
       onError: (err) => {
-        if (!isTransient(err.code) && err.code !== "in_progress") restoreKey.current = null;
+        restoreKey.settle({ ok: false, code: err.code });
       },
     });
   };

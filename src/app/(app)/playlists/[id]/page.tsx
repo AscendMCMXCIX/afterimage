@@ -64,7 +64,7 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
               Open in Spotify
             </a>
           ) : null}
-          <SyncButton playlistId={playlist.id} linked={linked} origin={playlist.origin} disabled={items.length === 0 || !ctx.connection} providerName={playlist.provider === "demo" || ctx.provider === "demo" ? "the demo library" : "Spotify"} />
+          <SyncButton playlistId={playlist.id} version={playlist.currentVersion} linked={linked} origin={playlist.origin} disabled={items.length === 0 || !ctx.connection} providerName={playlist.provider === "demo" || ctx.provider === "demo" ? "the demo library" : "Spotify"} />
         </div>
       </header>
 

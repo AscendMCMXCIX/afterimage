@@ -1,0 +1,57 @@
+{
+  "at": "2026-12-07T11:47:02.451Z",
+  "label": "after",
+  "results": {
+    "openPlaylist": {
+      "serverDelay0ms": {
+        "firstChangeMs": 49,
+        "contentMs": 405
+      },
+      "serverDelay1500ms": {
+        "firstChangeMs": 49,
+        "contentMs": 1900
+      },
+      "coldPrefetchInFlight1500ms": {
+        "loadingScreenWithNameMs": [
+          50,
+          59,
+          62
+        ],
+        "contentMs": 1908
+      }
+    },
+    "failedSave": {
+      "buttonStuckAfter4s": false,
+      "errorMessageShown": true
+    },
+    "searchBehindSlowAction": {
+      "searchAloneMs": 840,
+      "whileGeneratingHeld4s": [
+        {
+          "first": "results",
+          "ms": 801
+        },
+        {
+          "first": "results",
+          "ms": 798
+        }
+      ]
+    },
+    "serverRenderMs": {
+      "/": 20,
+      "/playlists": 19,
+      "/playlists/:id": 22,
+      "/playlists/:id?tab=history": 22,
+      "/create": 24,
+      "/import": 18,
+      "/settings": 21
+    },
+    "firstVisitScriptKB": {
+      "/": 498,
+      "/playlists": 498,
+      "/playlists/:id": 656,
+      "/create": 645,
+      "/settings": 525
+    }
+  }
+}

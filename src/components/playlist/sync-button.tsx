@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/misc";
 import { OpStatus } from "@/components/ui/op-status";
 import { useOperation } from "@/components/ui/use-operation";
 import { useUnsaved } from "@/components/editor/unsaved";
-import { newIdempotencyKey } from "@/lib/call-action";
+import { useIntentKey } from "@/components/ui/use-intent-key";
 import { cn } from "@/lib/cn";
 
 /*
@@ -29,7 +29,7 @@ import { cn } from "@/lib/cn";
 
 type Target = "linked" | "new";
 
-export function SyncButton({ playlistId, linked, origin, disabled, providerName }: { playlistId: string; linked: boolean; origin: "generated" | "imported"; disabled?: boolean; providerName: string }) {
+export function SyncButton({ playlistId, version, linked, origin, disabled, providerName }: { playlistId: string; version: number; linked: boolean; origin: "generated" | "imported"; disabled?: boolean; providerName: string }) {
   const router = useRouter();
   const unsaved = useUnsaved(playlistId);
   // Saved as a new playlist from here: it is linked now, even before the page has refreshed.
@@ -42,17 +42,16 @@ export function SyncButton({ playlistId, linked, origin, disabled, providerName 
   const [externalChange, setExternalChange] = React.useState(false);
   const [done, setDone] = React.useState<string | null>(null);
   const op = useOperation<ExportResult>({ slowAfterMs: 8000 });
-  const intent = React.useRef<{ key: string; sig: string } | null>(null);
+  const intent = useIntentKey();
 
   const submit = (overwrite = false) => {
     if (op.busy) return;
-    const sig = `${target}|${overwrite}|${isPublic}`;
-    if (intent.current?.sig !== sig) intent.current = { key: newIdempotencyKey(), sig };
-    const { key } = intent.current;
+    // The saved version is part of the intent: after a new save, Sync sends the new version.
+    const key = intent.keyFor({ target, overwrite, isPublic, version });
     const chosen = target;
     void op.run(() => exportPlaylistAction({ id: playlistId, target: chosen, overwrite, isPublic, idempotencyKey: key }), {
       onSuccess: () => {
-        intent.current = null;
+        intent.settle({ ok: true });
         setExternalChange(false);
         if (chosen === "new") setExported(true);
         setDone(chosen === "linked" ? `Updated on ${providerName}.` : `Saved as a new playlist on ${providerName}.`);
@@ -60,7 +59,7 @@ export function SyncButton({ playlistId, linked, origin, disabled, providerName 
       },
       onError: (err) => {
         // A definite answer ends this intent; a lost one keeps its key for "Try again".
-        if (!err.retryable) intent.current = null;
+        intent.settle({ ok: false, code: err.code });
         if (err.code === "conflict") {
           setExternalChange(true);
           op.reset();
