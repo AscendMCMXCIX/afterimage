@@ -136,8 +136,8 @@ export async function addVersion(
 }
 
 export class ConflictError extends Error {
-  constructor() {
-    super("This playlist changed in another tab or by an automatic refresh. Reload to see the latest version.");
+  constructor(message = "This playlist changed in another tab or by an automatic refresh. Reload to see the latest version.") {
+    super(message);
   }
 }
 

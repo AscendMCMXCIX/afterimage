@@ -6,11 +6,25 @@ import { log } from "../log";
 
 /*
   Spotify Web API transport: timeouts, Retry-After handling for 429 (rolling 30-second window),
-  one retry for transient 5xx, typed errors, and anonymous per-day usage counters for the owner
-  dashboard. Tokens are passed in by the caller and never logged.
+  typed errors, and anonymous per-day usage counters for the owner dashboard. Tokens are passed in
+  by the caller and never logged.
+
+  Retries: a lost connection or a 5xx is retried once, after a jittered backoff, but only for
+  requests that are safe to repeat (GET, PUT, DELETE: reading, replacing a playlist's items or
+  details). A POST (creating a playlist, adding items) is never retried blindly: Spotify may have
+  done it before the answer was lost, and repeating it would create a duplicate. A 429 is waited
+  out inline only when Spotify asks for a short wait (Retry-After, plus jitter), for any method,
+  since a 429 means the request was not carried out.
 */
 export const API_BASE = "https://api.spotify.com/v1";
 const MAX_INLINE_WAIT_S = 5;
+
+/** ±30% jitter, so many callers that failed together don't retry together. */
+export function jittered(ms: number, random: () => number = Math.random): number {
+  return Math.round(ms * (0.7 + 0.6 * random()));
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /*
   At most MAX_CONCURRENT calls to Spotify at once per server instance. Callers (playlist
@@ -75,12 +89,14 @@ export async function spotifyFetch<T>(path: string, opts: CallOptions): Promise<
 async function call<T>(path: string, opts: CallOptions): Promise<T> {
   let token = opts.token;
   let refreshed = false;
+  const method = opts.method ?? "GET";
+  const repeatable = method !== "POST";
   for (let attempt = 0; attempt < 3; attempt++) {
     countUsage(opts.operation, "call");
     let res: Response;
     try {
       res = await fetch(path.startsWith("https://") ? path : `${API_BASE}${path}`, {
-        method: opts.method ?? "GET",
+        method,
         headers: { Authorization: `Bearer ${token}`, ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}) },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: AbortSignal.timeout(12_000),
@@ -88,8 +104,11 @@ async function call<T>(path: string, opts: CallOptions): Promise<T> {
       });
     } catch {
       countUsage(opts.operation, "error");
-      if (attempt < 1) continue;
-      throw new ProviderError("Spotify could not be reached. Please try again shortly.", "unavailable");
+      if (attempt < 1 && repeatable) {
+        await sleep(jittered(600));
+        continue;
+      }
+      throw new ProviderError(repeatable ? "Spotify could not be reached. Please try again shortly." : "Spotify didn't answer in time, so this may or may not have gone through. Check Spotify before trying again.", "unavailable");
     }
     if (res.ok) {
       if (res.status === 204) return undefined as T;
@@ -107,14 +126,14 @@ async function call<T>(path: string, opts: CallOptions): Promise<T> {
       const body = await res.text().catch(() => "");
       if (body.includes("QUOTA_EXCEEDED")) throw new ProviderError("Spotify's usage quota for AFTERIMAGE is used up for now.", "quota", retryAfter);
       if (retryAfter <= MAX_INLINE_WAIT_S && attempt < 2) {
-        await new Promise((r) => setTimeout(r, retryAfter * 1000));
+        await sleep(retryAfter * 1000 + jittered(250));
         continue;
       }
       throw new ProviderError("Spotify is limiting requests right now. Please try again in a moment.", "rate_limited", retryAfter);
     }
     countUsage(opts.operation, "error");
-    if (res.status >= 500 && attempt < 1) {
-      await new Promise((r) => setTimeout(r, 800));
+    if (res.status >= 500 && attempt < 1 && repeatable) {
+      await sleep(jittered(800));
       continue;
     }
     log.warn("spotify request failed", { operation: opts.operation, status: res.status });

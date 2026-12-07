@@ -35,3 +35,40 @@ describe("spotifyFetch concurrency", () => {
     expect(spotifyQueueState()).toEqual({ active: 0, waiting: 0 });
   });
 });
+
+describe("spotifyFetch retries", () => {
+  it("retries a read once after a lost connection", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      if (++calls === 1) throw new TypeError("fetch failed");
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    expect(await spotifyFetch<{ ok: boolean }>("/me", { token: "t", operation: "test" })).toEqual({ ok: true });
+    expect(calls).toBe(2);
+  });
+
+  it("never repeats a POST whose answer was lost or failed with a 5xx (it may have been done)", async () => {
+    for (const fail of [() => Promise.reject(new TypeError("fetch failed")), () => Promise.resolve(new Response("", { status: 502 }))]) {
+      let calls = 0;
+      vi.stubGlobal("fetch", () => {
+        calls++;
+        return fail();
+      });
+      await expect(spotifyFetch("/users/x/playlists", { token: "t", operation: "test", method: "POST", body: {} })).rejects.toMatchObject({ kind: "unavailable" });
+      expect(calls).toBe(1);
+    }
+  });
+
+  it("waits out a short Retry-After even for a POST (a 429 was not carried out)", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => (++calls === 1 ? new Response("", { status: 429, headers: { "retry-after": "0" } }) : new Response(JSON.stringify({ id: "p" }), { status: 201 })));
+    expect(await spotifyFetch<{ id: string }>("/users/x/playlists", { token: "t", operation: "test", method: "POST", body: {} })).toEqual({ id: "p" });
+    expect(calls).toBe(2);
+  });
+
+  it("jitter stays within ±30%", async () => {
+    const { jittered } = await import("@/server/spotify/http");
+    expect(jittered(1000, () => 0)).toBe(700);
+    expect(jittered(1000, () => 1)).toBe(1300);
+  });
+});

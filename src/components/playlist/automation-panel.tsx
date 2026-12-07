@@ -6,6 +6,8 @@ import { refreshNowAction, saveAutomationAction, setAutomationPausedAction } fro
 import { WEEKDAYS, describeSchedule, nextRun } from "@/lib/schedule";
 import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 import { Input, Label, Range, Segmented, Select, Switch } from "@/components/ui/field";
 import { Badge, Notice } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
@@ -51,8 +53,14 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
   const [tz, setTz] = React.useState(automation?.timezone ?? userTimezone);
   const [rotation, setRotation] = React.useState(automation?.rotationPercent ?? 15);
   const [onExternal, setOnExternal] = React.useState<"adopt" | "skip">(automation?.onExternalChange ?? "adopt");
-  const [busy, setBusy] = React.useState<null | "save" | "pause" | "now">(null);
-  const [message, setMessage] = React.useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  // One operation per control, so a slow "Refresh now" never locks Save or Pause.
+  const saveOp = useOperation<{ nextRunAt: string | null }>();
+  const pauseOp = useOperation<null>();
+  const nowOp = useOperation<{ queued: boolean }>({ slowAfterMs: 8000 });
+  // What each press asked for, so its confirmation describes that press (not later edits).
+  const [saved, setSaved] = React.useState<{ enabled: boolean; tz: string }>({ enabled: true, tz: userTimezone });
+  const [pausing, setPausing] = React.useState(false);
+  const [limitNote, setLimitNote] = React.useState<string | null>(null);
 
   // First set-up: suggest the browser's time zone if the account has none yet.
   React.useEffect(() => {
@@ -79,35 +87,25 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
     setDays((xs) => (xs.includes(d) ? (xs.length > 1 ? xs.filter((x) => x !== d) : xs) : [...xs, d].sort()));
   };
 
-  const save = async () => {
-    setBusy("save");
-    setMessage(null);
-    const res = await saveAutomationAction({ playlistId, settings: { enabled, ...schedule, rotationPercent: rotation, onExternalChange: onExternal } });
-    setBusy(null);
-    if (!res.ok) return setMessage({ tone: "bad", text: res.error });
-    setMessage({ tone: "good", text: enabled && res.data.nextRunAt ? `Saved. Next refresh ${formatDateTime(res.data.nextRunAt, tz)}.` : "Saved. Automatic refreshes are off." });
-    router.refresh();
+  const save = () => {
+    if (saveOp.busy) return;
+    const press = { enabled, tz };
+    setSaved(press);
+    void saveOp.run(() => saveAutomationAction({ playlistId, settings: { enabled, ...schedule, rotationPercent: rotation, onExternalChange: onExternal } }), { onSuccess: () => router.refresh() });
   };
 
-  const pause = async (paused: boolean) => {
-    setBusy("pause");
-    setMessage(null);
-    const res = await setAutomationPausedAction({ playlistId, paused });
-    setBusy(null);
-    if (!res.ok) return setMessage({ tone: "bad", text: res.error });
-    setMessage({ tone: "good", text: paused ? "Paused. Nothing will change until you resume." : "Resumed." });
-    router.refresh();
+  const pause = (paused: boolean) => {
+    if (pauseOp.busy) return;
+    setPausing(paused);
+    void pauseOp.run(() => setAutomationPausedAction({ playlistId, paused }), { onSuccess: () => router.refresh() });
   };
 
-  const refreshNow = async () => {
-    setBusy("now");
-    setMessage(null);
-    const res = await refreshNowAction({ playlistId });
-    setBusy(null);
-    if (!res.ok) return setMessage({ tone: "bad", text: res.error });
-    setMessage({ tone: "good", text: res.data.queued ? "Refresh started. The result appears under History." : "A refresh is already queued for this playlist." });
-    router.refresh();
+  const refreshNow = () => {
+    void nowOp.run(() => refreshNowAction({ playlistId }), { onSuccess: () => router.refresh() });
   };
+
+  const savedText = saveOp.data !== undefined ? (saved.enabled && saveOp.data.nextRunAt ? `Saved. Next refresh ${formatDateTime(saveOp.data.nextRunAt, saved.tz)}.` : "Saved. Automatic refreshes are off.") : undefined;
+  const nowText = nowOp.data !== undefined ? (nowOp.data.queued ? "Refresh started. The result appears under History." : "A refresh is already queued for this playlist.") : undefined;
 
   if (!linked) {
     return (
@@ -125,14 +123,17 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
       <div className="panel flex flex-col gap-5 p-4 sm:p-5">
         <Switch id="auto-enabled" label="Refresh automatically" description="Runs on AFTERIMAGE's servers; you don't need to have the site open." checked={enabled} onChange={setEnabled} />
 
-        <div className={cn("flex flex-col gap-5", !enabled && "pointer-events-none opacity-50")} aria-disabled={!enabled || undefined}>
+        {/* A disabled fieldset turns every control in it off for keyboards and screen readers too. */}
+        <fieldset disabled={!enabled} className={cn("flex min-w-0 flex-col gap-5", !enabled && "opacity-50")}>
+          <legend className="sr-only">Schedule</legend>
           <div className="grid gap-2">
             <span className="text-sm font-medium text-fg-muted">How often</span>
             <Segmented
               label="How often"
               value={frequency}
               onChange={(v) => {
-                if (v === "daily" && weeklyOnly) return setMessage({ tone: "bad", text: "Automatic refreshes are limited to one day a week on this server right now." });
+                if (v === "daily" && weeklyOnly) return setLimitNote("Automatic refreshes are limited to one day a week on this server right now.");
+                setLimitNote(null);
                 setFrequency(v);
               }}
               options={[
@@ -140,6 +141,11 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
                 { value: "daily", label: "Daily" },
               ]}
             />
+            {limitNote ? (
+              <p role="alert" className="text-sm text-bad">
+                {limitNote}
+              </p>
+            ) : null}
           </div>
 
           {frequency === "weekly" ? (
@@ -191,19 +197,15 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
               ))}
             </div>
           </fieldset>
-        </div>
+        </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-sm text-fg-subtle">{enabled && validTime ? describeSchedule(schedule) : enabled ? "Enter a valid time." : "Automatic refreshes are off."}</p>
-          <Button variant="primary" onClick={save} busy={busy === "save"} disabled={busy !== null || (enabled && !validTime)} data-testid="automation-save">
+          <Button variant="primary" onClick={save} busy={saveOp.busy} disabled={enabled && !validTime} data-testid="automation-save">
             Save schedule
           </Button>
         </div>
-        {message ? (
-          <p role={message.tone === "bad" ? "alert" : "status"} className={cn("text-sm", message.tone === "bad" ? "text-bad" : "text-good")}>
-            {message.text}
-          </p>
-        ) : null}
+        <OpStatus op={saveOp} working="Saving…" done={savedText} />
       </div>
 
       <aside className="flex flex-col gap-4">
@@ -230,9 +232,10 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
                   </div>
                 ) : null}
               </dl>
-              <Button size="sm" onClick={() => pause(!automation.paused)} busy={busy === "pause"} disabled={busy !== null}>
+              <Button size="sm" onClick={() => pause(!automation.paused)} busy={pauseOp.busy}>
                 {automation.paused ? "Resume" : "Pause"}
               </Button>
+              <OpStatus op={pauseOp} working={pausing ? "Pausing…" : "Resuming…"} done={pausing ? "Paused. Nothing will change until you resume." : "Resumed."} />
             </>
           ) : (
             <p className="text-sm text-fg-subtle">{preview ? `If saved now, the first refresh would be ${formatDateTime(preview.toISOString(), tz)}.` : "Not set up yet."}</p>
@@ -241,9 +244,10 @@ export function AutomationPanel({ playlistId, linked, automation, fastest, userT
         <div className="panel flex flex-col gap-2 p-4">
           <h2 className="label-text">Refresh now</h2>
           <p className="text-sm text-fg-subtle">Runs one refresh straight away with the saved settings and updates the playlist on Spotify.</p>
-          <Button size="sm" onClick={refreshNow} busy={busy === "now"} disabled={busy !== null} data-testid="refresh-now">
+          <Button size="sm" onClick={refreshNow} busy={nowOp.busy} data-testid="refresh-now">
             Refresh now
           </Button>
+          <OpStatus op={nowOp} working="Refreshing. This can take up to half a minute…" slow="Still refreshing. It carries on even if you leave this page…" done={nowText} allowCancel />
         </div>
         {weeklyOnly ? <p className="px-1 text-xs text-fg-subtle">Automatic refreshes are limited to one day a week on this server right now.</p> : null}
       </aside>

@@ -4,8 +4,12 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { markRunsSeenAction } from "@/server/actions/automation";
 import { restoreVersionAction } from "@/server/actions/playlists";
+import { newIdempotencyKey } from "@/lib/call-action";
+import { isTransient } from "@/lib/errors";
 import { formatDateTime, plural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
 import { Badge, EmptyState } from "@/components/ui/misc";
 
 /*
@@ -47,21 +51,32 @@ export interface RunView {
 
 export function HistoryPanel({ playlistId, currentVersion, versions, runs, tz }: { playlistId: string; currentVersion: number; versions: VersionView[]; runs: RunView[]; tz: string }) {
   const router = useRouter();
-  const [busy, setBusy] = React.useState<number | null>(null);
-  const [message, setMessage] = React.useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const restoreOp = useOperation<{ version: number }>();
+  const [restoring, setRestoring] = React.useState<number | null>(null);
 
+  // Opening the history marks this playlist's finished runs as seen. Skipped while every run is
+  // still running, so a run that later fails can still raise the badge.
+  const anyFinished = runs.some((r) => r.status !== "running");
   React.useEffect(() => {
-    if (runs.length) void markRunsSeenAction({ playlistId }).catch(() => undefined);
-  }, [runs.length, playlistId]);
+    if (anyFinished) void markRunsSeenAction({ playlistId }).catch(() => undefined);
+  }, [anyFinished, runs.length, playlistId]);
 
-  const restore = async (version: number) => {
-    setBusy(version);
-    setMessage(null);
-    const res = await restoreVersionAction({ id: playlistId, version });
-    setBusy(null);
-    if (!res.ok) return setMessage({ tone: "bad", text: res.error });
-    setMessage({ tone: "good", text: `Version ${version} restored as version ${res.data.version}.` });
-    router.refresh();
+  // One key per press of Restore; "Try again" after a lost answer sends the same key.
+  const restoreKey = React.useRef<{ version: number; key: string } | null>(null);
+  const restore = (version: number) => {
+    if (restoreOp.busy) return;
+    setRestoring(version);
+    if (restoreKey.current?.version !== version) restoreKey.current = { version, key: newIdempotencyKey() };
+    const idempotencyKey = restoreKey.current.key;
+    void restoreOp.run(() => restoreVersionAction({ idempotencyKey, id: playlistId, version }), {
+      onSuccess: () => {
+        restoreKey.current = null;
+        router.refresh();
+      },
+      onError: (err) => {
+        if (!isTransient(err.code) && err.code !== "in_progress") restoreKey.current = null;
+      },
+    });
   };
 
   return (
@@ -70,11 +85,7 @@ export function HistoryPanel({ playlistId, currentVersion, versions, runs, tz }:
         <h2 id="versions-title" className="label-text mb-2">
           Versions
         </h2>
-        {message ? (
-          <p role={message.tone === "bad" ? "alert" : "status"} className={message.tone === "bad" ? "mb-2 text-sm text-bad" : "mb-2 text-sm text-good"}>
-            {message.text}
-          </p>
-        ) : null}
+        <OpStatus op={restoreOp} className="mb-2" working={restoring ? `Restoring version ${restoring}…` : undefined} done={restoring && restoreOp.data ? `Version ${restoring} restored as version ${restoreOp.data.version}.` : undefined} />
         <ol className="panel divide-y divide-border p-0">
           {versions.map((v) => (
             <li key={v.version} className="flex items-start gap-3 px-3 py-3 sm:px-4">
@@ -91,7 +102,7 @@ export function HistoryPanel({ playlistId, currentVersion, versions, runs, tz }:
                 {v.note ? <p className="mt-1 text-xs text-fg-subtle">{v.note}</p> : null}
               </div>
               {v.version !== currentVersion ? (
-                <Button size="sm" variant="ghost" busy={busy === v.version} disabled={busy !== null} onClick={() => restore(v.version)}>
+                <Button size="sm" variant="ghost" busy={restoreOp.busy && restoring === v.version} disabled={restoreOp.busy && restoring !== v.version} onClick={() => restore(v.version)}>
                   Restore
                 </Button>
               ) : null}

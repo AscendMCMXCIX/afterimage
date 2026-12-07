@@ -185,3 +185,17 @@ describe("refresh runs marked seen", () => {
     expect(runs.find((r) => r.playlistId === two.id)!.seenAt).toBeNull();
   });
 });
+
+describe("sync refuses to overwrite edits made on the music service", () => {
+  it("answers with the conflict code (so the page can offer Review or Overwrite), and overwrites only when asked", async () => {
+    const { exportPlaylistAction } = await import("@/server/actions/playlists");
+    const { seedDemoUser, exportedPlaylist, as } = await import("./helpers");
+    const account = await seedDemoUser();
+    const p = await exportedPlaylist(account);
+    const [r] = await db().select().from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.id, p.providerPlaylistId!));
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: r!.trackIds.slice(1), snapshot: r!.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r!.id));
+    const refused = await as(account.jar, () => exportPlaylistAction({ id: p.id, target: "linked" }));
+    expect(refused.ok ? null : refused.code).toBe("conflict");
+    expect((await as(account.jar, () => exportPlaylistAction({ id: p.id, target: "linked", overwrite: true }))).ok).toBe(true);
+  });
+});

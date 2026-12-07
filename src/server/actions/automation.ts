@@ -2,7 +2,7 @@
 
 import "server-only";
 import { z } from "zod";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { automationSchema, uuid } from "@/lib/validation";
 import { nextRun } from "@/lib/schedule";
@@ -115,7 +115,7 @@ export async function markRunsSeenAction(input: unknown): Promise<ActionResult<n
     await db()
       .update(schema.refreshRuns)
       .set({ seenAt: new Date() })
-      .where(and(eq(schema.refreshRuns.userId, user.id), eq(schema.refreshRuns.playlistId, playlistId), isNull(schema.refreshRuns.seenAt)));
+      .where(and(eq(schema.refreshRuns.userId, user.id), eq(schema.refreshRuns.playlistId, playlistId), isNull(schema.refreshRuns.seenAt), ne(schema.refreshRuns.status, "running")));
     return null;
   });
 }

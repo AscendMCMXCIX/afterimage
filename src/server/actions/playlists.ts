@@ -113,7 +113,7 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
       if (data.target === "linked" && playlist.providerPlaylistId) {
         const remote = await readRemote(library, playlist);
         if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
-        if (remote.externalChange && !data.overwrite) throw new LimitError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
+        if (remote.externalChange && !data.overwrite) throw new ConflictError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
         const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
         await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
         const fresh = await library.getPlaylist(playlist.providerPlaylistId);
@@ -298,14 +298,18 @@ export async function applyProposalAction(input: unknown): Promise<ActionResult<
 export async function restoreVersionAction(input: unknown): Promise<ActionResult<{ version: number }>> {
   return run("action.restore", async () => {
     const user = await member();
-    const data = z.object({ id: uuid, version: z.number().int().min(1) }).parse(input);
-    const playlist = await getOwnedPlaylist(user.id, data.id);
-    const items = await getVersionItems(playlist.id, data.version);
-    if (!items) throw new NotFoundError("Version");
-    const allowance = await allowanceFor(user);
-    const version = await addVersion(db(), playlist, items, { reason: "restored", note: `Restored version ${data.version}.`, keep: allowance.limits.versionsKept });
-    revalidatePath(`/playlists/${playlist.id}`);
-    return { version };
+    const data = z.object({ idempotencyKey, id: uuid, version: z.number().int().min(1) }).parse(input);
+    // One press restores once: a lost answer retried must not add a second restored version.
+    const out = await once(user.id, data.idempotencyKey, "restore", async () => {
+      const playlist = await getOwnedPlaylist(user.id, data.id);
+      const items = await getVersionItems(playlist.id, data.version);
+      if (!items) throw new NotFoundError("Version");
+      const allowance = await allowanceFor(user);
+      const version = await addVersion(db(), playlist, items, { reason: "restored", note: `Restored version ${data.version}.`, keep: allowance.limits.versionsKept });
+      return { version };
+    });
+    revalidatePath(`/playlists/${data.id}`);
+    return out;
   });
 }
 

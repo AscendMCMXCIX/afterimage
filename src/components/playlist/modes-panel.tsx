@@ -6,6 +6,9 @@ import type { PlaylistItem } from "@/lib/playlist-types";
 import { trackKey } from "@/engine/track-text";
 import { applyProposalAction, proposeChangeAction, type Proposal } from "@/server/actions/playlists";
 import { Button } from "@/components/ui/button";
+import { OpStatus } from "@/components/ui/op-status";
+import { useOperation } from "@/components/ui/use-operation";
+import { newIdempotencyKey } from "@/lib/call-action";
 import { Range } from "@/components/ui/field";
 import { Artwork, Badge, Notice } from "@/components/ui/misc";
 import { formatTrackTime, plural } from "@/lib/format";
@@ -29,37 +32,66 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
   const router = useRouter();
   const [mode, setMode] = React.useState<Mode>("smart");
   const [rotation, setRotation] = React.useState(15);
-  const [busy, setBusy] = React.useState(false);
-  const [applying, setApplying] = React.useState<"this" | "new" | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
   const [proposal, setProposal] = React.useState<Proposal | null>(null);
   const [applied, setApplied] = React.useState<string | null>(null);
+  // The playlist changed after the preview was made: the preview is gone and has to be made again.
+  const [stale, setStale] = React.useState(false);
+  const [applying, setApplying] = React.useState<"this" | "new" | null>(null);
+  // Preview reads Spotify and may rebuild the list: it can take a while, so say so early.
+  const proposeOp = useOperation<Proposal>({ write: false, slowAfterMs: 8000 });
+  const applyOp = useOperation<{ id: string; version: number }>({ slowAfterMs: 8000 });
+  const intent = React.useRef<{ key: string; proposal: Proposal; target: "this" | "new" } | null>(null);
+  const scrollToProposal = React.useRef(false);
 
-  const propose = async () => {
-    setBusy(true);
-    setError(null);
+  React.useEffect(() => {
+    if (!proposal || !scrollToProposal.current) return;
+    scrollToProposal.current = false;
+    document.getElementById("proposal")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [proposal]);
+
+  const propose = () => {
+    if (applyOp.busy || proposeOp.busy) return;
     setApplied(null);
-    const res = await proposeChangeAction({ id: playlistId, mode, rotationPercent: rotation });
-    setBusy(false);
-    if (!res.ok) return setError(res.error);
-    setProposal(res.data);
-    requestAnimationFrame(() => document.getElementById("proposal")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    setStale(false);
+    applyOp.reset();
+    void proposeOp.run(() => proposeChangeAction({ id: playlistId, mode, rotationPercent: rotation }), {
+      onSuccess: (data) => {
+        scrollToProposal.current = true;
+        setProposal(data);
+      },
+    });
   };
 
-  const apply = async (target: "this" | "new") => {
-    if (!proposal) return;
+  const apply = (target: "this" | "new") => {
+    if (!proposal || proposeOp.busy || applyOp.busy) return;
+    // One key per press of one choice on one preview; "Try again" after a lost answer reuses it.
+    if (intent.current?.proposal !== proposal || intent.current.target !== target) intent.current = { key: newIdempotencyKey(), proposal, target };
+    const { key } = intent.current;
     setApplying(target);
-    setError(null);
-    const res = await applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation });
-    setApplying(null);
-    if (!res.ok) return setError(res.error);
-    setProposal(null);
-    if (target === "new") {
-      router.push(`/playlists/${res.data.id}?saved=1`);
-      return;
-    }
-    setApplied(linked ? `Applied as version ${res.data.version}. Use “Sync to Spotify” to update the playlist there.` : `Applied as version ${res.data.version}.`);
-    router.refresh();
+    setApplied(null);
+    void applyOp.run(() => applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation, idempotencyKey: key }), {
+      onSuccess: (data) => {
+        intent.current = null;
+        if (target === "new") {
+          // The preview stays on screen, with the button working, until the new playlist opens.
+          router.push(`/playlists/${data.id}?saved=1`);
+          return;
+        }
+        setProposal(null);
+        setApplied(linked ? `Applied as version ${data.version}. Use “Sync to Spotify” to update the playlist there.` : `Applied as version ${data.version}.`);
+        router.refresh();
+      },
+      onError: (err) => {
+        if (!err.retryable) intent.current = null;
+        if (err.code === "conflict") {
+          // Applying the same preview again would fail the same way: drop it and ask for a new one.
+          setProposal(null);
+          setStale(true);
+          applyOp.reset();
+          router.refresh();
+        }
+      },
+    });
   };
 
   const preferNew = origin === "imported";
@@ -81,15 +113,16 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
 
       <div className="panel flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="sm:w-80">{mode === "smart" ? <Range id="rotation" label="Share of tracks to swap" min={5} max={60} step={5} value={rotation} onChange={setRotation} display={`${rotation}%`} /> : <p className="text-sm text-fg-subtle">{mode === "preserve" ? "No tracks are added or removed." : "Expect most tracks to change; at most a quarter stay unless locked."}</p>}</div>
-        <Button variant="primary" onClick={propose} busy={busy} data-testid="propose">
+        <Button variant="primary" onClick={propose} busy={proposeOp.busy} disabled={applyOp.busy} data-testid="propose">
           Preview changes
         </Button>
       </div>
 
-      {error ? (
-        <p role="alert" className="text-sm text-bad">
-          {error}
-        </p>
+      <OpStatus op={proposeOp} working="Working out the changes…" slow="Still working out the changes. This can take up to a minute…" allowCancel />
+      {stale ? (
+        <Notice tone="warn" title="The playlist changed since this preview">
+          It was changed in another tab or by an automatic refresh, so nothing was applied. Preview again to start from the latest version.
+        </Notice>
       ) : null}
       {applied ? <Notice tone="good">{applied}</Notice> : null}
 
@@ -105,14 +138,15 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant={preferNew ? "primary" : "secondary"} busy={applying === "new"} disabled={applying !== null} onClick={() => apply("new")}>
+              <Button variant={preferNew ? "primary" : "secondary"} busy={applyOp.busy && applying === "new"} disabled={proposeOp.busy || (applyOp.busy && applying !== "new")} onClick={() => apply("new")}>
                 Save as new playlist
               </Button>
-              <Button variant={preferNew ? "secondary" : "primary"} busy={applying === "this"} disabled={applying !== null} onClick={() => apply("this")} data-testid="apply-this">
+              <Button variant={preferNew ? "secondary" : "primary"} busy={applyOp.busy && applying === "this"} disabled={proposeOp.busy || (applyOp.busy && applying !== "this")} onClick={() => apply("this")} data-testid="apply-this">
                 Apply to this playlist
               </Button>
             </div>
           </div>
+          <OpStatus op={applyOp} working={applying === "new" ? "Saving as a new playlist…" : "Applying to this playlist…"} allowCancel />
           {proposal.notes.length ? (
             <ul className="list-disc space-y-1 pl-5 text-sm text-fg-subtle">
               {proposal.notes.map((n) => (
