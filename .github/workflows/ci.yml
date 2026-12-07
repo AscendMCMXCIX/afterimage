@@ -1,5 +1,8 @@
-# CI: verify, database tests and build on pull requests and pushes to main. Small on purpose:
-# no schedules, one job each, cancel superseded runs. The browser suite runs only on demand.
+# CI: verify, database tests, build and the browser suite on pull requests; verify, database tests
+# and build on pushes to main. Small on purpose: no schedules, cancel superseded runs. The browser
+# suite runs in two jobs: Chromium (phone, tablet, desktop) and WebKit (Safari's engine at three
+# iPhone sizes), because iOS is the main platform and Chromium at an iPhone's size is no evidence
+# of how Safari behaves. The repository is public, so standard runners cost nothing.
 name: CI
 
 on:
@@ -87,10 +90,18 @@ jobs:
           APP_URL: http://127.0.0.1:3000
 
   e2e:
-    name: End-to-end (on demand)
-    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    name: End-to-end (${{ matrix.engine }})
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.e2e)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            projects: --project=phone --project=tablet --project=desktop
+          - engine: webkit
+            projects: --project=iphone-webkit --project=iphone-se-webkit --project=iphone-max-webkit
     services:
       postgres:
         image: postgres:17
@@ -116,13 +127,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - run: pnpm db:migrate
       - run: pnpm build
-      - run: pnpm test:e2e
+      - run: pnpm exec playwright test ${{ matrix.projects }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.engine }}
           path: playwright-report/
           retention-days: 7
