@@ -23,42 +23,50 @@ export interface PipelineContext {
 
 export async function resolveReferences(ctx: PipelineContext, request: GenerationRequest): Promise<ResolvedReferences & { warnings: string[] }> {
   const out: ResolvedReferences & { warnings: string[] } = { tracks: [], artists: [], contextTracks: [], texts: [], warnings: [] };
-  for (const ref of request.references.slice(0, 12)) {
+  type Part = { tracks?: Track[]; artists?: ResolvedReferences["artists"]; contextTracks?: Track[]; texts?: string[]; warnings?: string[] };
+  // References are read in parallel and merged in the order they were given.
+  const readOne = async (ref: GenerationRequest["references"][number]): Promise<Part> => {
     try {
       if (ref.kind === "track" && ref.id) {
         const t = await ctx.source.getTrack(ref.id);
-        if (t) out.tracks.push(t);
-        else out.warnings.push(`"${ref.label}" is no longer available and was skipped.`);
+        return t ? { tracks: [t] } : { warnings: [`"${ref.label}" is no longer available and was skipped.`] };
       } else if (ref.kind === "artist" && ref.id) {
         const a = await ctx.source.getArtist(ref.id);
-        if (a) out.artists.push({ id: a.id, name: a.name, genres: a.genres });
+        return a ? { artists: [{ id: a.id, name: a.name, genres: a.genres }] } : {};
       } else if (ref.kind === "album" && ref.id) {
         const tracks = await ctx.source.getAlbumTracks(ref.id);
         const usable = tracks.filter((t) => !looksLikeFiller(t.title, t.durationMs));
         // Representative tracks, not the whole album: they inform the direction and the album's artist becomes an anchor.
-        out.contextTracks.push(...usable.slice(0, 6));
         const lead = usable[0]?.artists[0];
-        if (lead) {
-          const a = await ctx.source.getArtist(lead.id);
-          if (a && !out.artists.some((x) => x.id === a.id)) out.artists.push({ id: a.id, name: a.name, genres: a.genres });
-        }
+        const a = lead ? await ctx.source.getArtist(lead.id) : null;
+        return { contextTracks: usable.slice(0, 6), artists: a ? [{ id: a.id, name: a.name, genres: a.genres }] : [] };
       } else if (ref.kind === "playlist" && ref.id) {
-        if (!ctx.playlistTracks) {
-          out.warnings.push(`Connect Spotify to use the playlist "${ref.label}" as a reference.`);
-          continue;
-        }
+        if (!ctx.playlistTracks) return { warnings: [`Connect Spotify to use the playlist "${ref.label}" as a reference.`] };
         const tracks = await ctx.playlistTracks(ref.id);
-        out.contextTracks.push(...tracks.slice(0, 60));
+        return { contextTracks: tracks.slice(0, 60) };
       } else if (ref.kind === "genre" || ref.kind === "mood" || ref.kind === "text") {
-        if (ref.label.trim()) out.texts.push(ref.label.trim().slice(0, 300));
+        return ref.label.trim() ? { texts: [ref.label.trim().slice(0, 300)] } : {};
       }
+      return {};
     } catch (err) {
       if (err instanceof Error && "kind" in err && (err as { kind: string }).kind === "rate_limited") throw err;
-      out.warnings.push(`"${ref.label}" couldn't be read and was skipped.`);
+      return { warnings: [`"${ref.label}" couldn't be read and was skipped.`] };
     }
+  };
+  const parts = await Promise.all(request.references.slice(0, 12).map(readOne));
+  for (const part of parts) {
+    out.tracks.push(...(part.tracks ?? []));
+    for (const a of part.artists ?? []) if (!out.artists.some((x) => x.id === a.id)) out.artists.push(a);
+    out.contextTracks.push(...(part.contextTracks ?? []));
+    out.texts.push(...(part.texts ?? []));
+    out.warnings.push(...(part.warnings ?? []));
   }
-  if (out.contextTracks.length) out.contextTracks = await ctx.source.enrichGenres(out.contextTracks);
-  if (out.tracks.length) out.tracks = await ctx.source.enrichGenres(out.tracks);
+  const [contextTracks, tracks] = await Promise.all([
+    out.contextTracks.length ? ctx.source.enrichGenres(out.contextTracks) : out.contextTracks,
+    out.tracks.length ? ctx.source.enrichGenres(out.tracks) : out.tracks,
+  ]);
+  out.contextTracks = contextTracks;
+  out.tracks = tracks;
   return out;
 }
 

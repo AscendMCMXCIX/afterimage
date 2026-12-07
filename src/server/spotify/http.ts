@@ -12,6 +12,35 @@ import { log } from "../log";
 export const API_BASE = "https://api.spotify.com/v1";
 const MAX_INLINE_WAIT_S = 5;
 
+/*
+  At most MAX_CONCURRENT calls to Spotify at once per server instance. Callers (playlist
+  generation above all) start lookups in parallel so that a hundred-odd single-item reads don't run
+  one after another; this cap keeps the burst gentle on Spotify's rolling rate limit. A 429's
+  inline wait holds its slot, which slows the rest down too.
+*/
+export const MAX_CONCURRENT = 5;
+let active = 0;
+const waiting: (() => void)[] = [];
+
+async function acquire(): Promise<void> {
+  if (active < MAX_CONCURRENT) {
+    active++;
+    return;
+  }
+  await new Promise<void>((resolve) => waiting.push(resolve));
+}
+
+function release(): void {
+  const next = waiting.shift();
+  if (next) next();
+  else active--;
+}
+
+/** For tests: calls in flight and queued. */
+export function spotifyQueueState() {
+  return { active, waiting: waiting.length };
+}
+
 export interface CallOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
@@ -35,6 +64,15 @@ function countUsage(operation: string, kind: "call" | "error" | "rate") {
 }
 
 export async function spotifyFetch<T>(path: string, opts: CallOptions): Promise<T> {
+  await acquire();
+  try {
+    return await call<T>(path, opts);
+  } finally {
+    release();
+  }
+}
+
+async function call<T>(path: string, opts: CallOptions): Promise<T> {
   let token = opts.token;
   let refreshed = false;
   for (let attempt = 0; attempt < 3; attempt++) {

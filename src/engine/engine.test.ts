@@ -248,3 +248,47 @@ describe("genre-only requests", () => {
     expect(b.draft.summary.limitations).not.toContain("extra");
   });
 });
+
+/** The demo catalogue behind network-like latency: each call waits a pseudo-random few milliseconds. */
+function slowCatalog(pattern: number) {
+  const inner = new DemoCatalog();
+  let n = 0;
+  let inFlight = 0;
+  const stats = { calls: 0, peak: 0 };
+  const wrap =
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      stats.calls++;
+      inFlight++;
+      stats.peak = Math.max(stats.peak, inFlight);
+      await new Promise((r) => setTimeout(r, ((++n * 7919 + pattern * 104729) % 9) + 1));
+      inFlight--;
+      return fn(...args);
+    };
+  const source = {
+    id: "demo" as const,
+    search: wrap(inner.search.bind(inner)),
+    getTrack: wrap(inner.getTrack.bind(inner)),
+    getArtist: wrap(inner.getArtist.bind(inner)),
+    getArtistAlbums: wrap(inner.getArtistAlbums.bind(inner)),
+    getAlbumTracks: wrap(inner.getAlbumTracks.bind(inner)),
+    artistsForGenre: wrap(inner.artistsForGenre.bind(inner)),
+    enrichGenres: inner.enrichGenres.bind(inner),
+  };
+  return { source, stats };
+}
+
+describe("gathering under network latency", () => {
+  it("looks up in parallel, and the same seed gives the same playlist whatever order responses arrive in", async () => {
+    const request = () => req("Latency", [artistRef("dubstep", 0), artistRef("house", 1), trackRef("trance", 0), { kind: "genre", label: "melodic bass" }]);
+    const a = slowCatalog(1);
+    const b = slowCatalog(2);
+    const first = await generatePlaylist({ source: a.source }, request());
+    const second = await generatePlaylist({ source: b.source }, request());
+    expect(second.draft.items.map((i) => i.track.id)).toEqual(first.draft.items.map((i) => i.track.id));
+    expect(first.draft.items.length).toBeGreaterThan(5);
+    // Sequential lookups would never overlap; parallel ones do.
+    expect(a.stats.peak).toBeGreaterThan(2);
+    expect(a.stats.calls).toBeGreaterThan(10);
+  });
+});

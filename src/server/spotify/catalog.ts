@@ -13,6 +13,8 @@ import { mapAlbum, mapArtist, mapTrack, type SpAlbum, type SpArtist, type SpTrac
   Results are cached in memory briefly to avoid repeated calls.
 */
 const H = 60 * 60 * 1000;
+/** getUserToken refreshes a minute before expiry, so a token read is good for well over this. */
+const TOKEN_REUSE_MS = 30 * 1000;
 const artistCache = new TtlCache<ArtistInfo>();
 const albumListCache = new TtlCache<AlbumInfo[]>();
 const albumTracksCache = new TtlCache<Track[]>();
@@ -21,10 +23,32 @@ const searchCache = new TtlCache<SearchResults>(500);
 
 export class SpotifyCatalog implements CatalogSource {
   readonly id = "spotify" as const;
+  /** One token read per catalogue (one request), shared by its parallel calls, refreshed after a 401. */
+  private cachedToken: { value: Promise<string>; at: number } | null = null;
+
   constructor(private readonly token: () => Promise<string>, private readonly onUnauthorized?: () => Promise<string>) {}
 
+  private currentToken(): Promise<string> {
+    if (!this.cachedToken || Date.now() - this.cachedToken.at > TOKEN_REUSE_MS) {
+      const value = this.token();
+      const entry = { value, at: Date.now() };
+      this.cachedToken = entry;
+      value.catch(() => {
+        if (this.cachedToken === entry) this.cachedToken = null;
+      });
+    }
+    return this.cachedToken.value;
+  }
+
+  private readonly refreshToken = async (): Promise<string> => {
+    if (!this.onUnauthorized) throw new Error("no token refresh");
+    const value = this.onUnauthorized();
+    this.cachedToken = { value, at: Date.now() };
+    return value;
+  };
+
   private async get<T>(path: string, operation: string): Promise<T> {
-    return spotifyFetch<T>(path, { token: await this.token(), operation, onUnauthorized: this.onUnauthorized });
+    return spotifyFetch<T>(path, { token: await this.currentToken(), operation, onUnauthorized: this.onUnauthorized ? this.refreshToken : undefined });
   }
 
   async search(query: string, types: ("track" | "artist" | "album")[], opts: { limit?: number; offset?: number } = {}): Promise<SearchResults> {
@@ -97,22 +121,18 @@ export class SpotifyCatalog implements CatalogSource {
   }
 
   async enrichGenres(tracks: Track[]): Promise<Track[]> {
-    const out: Track[] = [];
-    const lookups = new Map<string, ArtistInfo | null>();
+    // The first 25 distinct primary artists without genres, looked up in parallel (cached).
+    const ids: string[] = [];
     for (const t of tracks) {
-      if (t.genres.length) {
-        out.push(t);
-        continue;
-      }
       const aid = t.artists[0]?.id;
-      if (!aid) {
-        out.push(t);
-        continue;
-      }
-      if (!lookups.has(aid) && lookups.size < 25) lookups.set(aid, await this.getArtist(aid).catch(() => null));
-      const genres = lookups.get(aid)?.genres ?? [];
-      out.push(genres.length ? { ...t, genres, genreSource: "artist" } : t);
+      if (!t.genres.length && aid && !ids.includes(aid) && ids.length < 25) ids.push(aid);
     }
-    return out;
+    const found = await Promise.all(ids.map((id) => this.getArtist(id).catch(() => null)));
+    const lookups = new Map(ids.map((id, i) => [id, found[i]] as const));
+    return tracks.map((t) => {
+      if (t.genres.length) return t;
+      const genres = lookups.get(t.artists[0]?.id ?? "")?.genres ?? [];
+      return genres.length ? { ...t, genres, genreSource: "artist" as const } : t;
+    });
   }
 }
