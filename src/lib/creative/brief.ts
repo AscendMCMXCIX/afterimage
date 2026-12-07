@@ -29,6 +29,8 @@ export interface BriefInput {
   targetDurationMs: number;
   references: Reference[];
   advanced?: AdvancedControls;
+  /** Refresh only: the person's own words about the playlist, typed for this request. */
+  notes?: string;
   /** Refresh only: how many new tracks are wanted. */
   replaceCount?: number;
   /**
@@ -94,7 +96,7 @@ export function buildBrief(input: BriefInput): Brief {
   const withheld: Withheld[] = [];
   const lines: string[] = [];
 
-  const words = input.references.filter((r) => r.kind === "text").map((r) => cleanLine(r.label, 300)).filter(Boolean);
+  const words = [...input.references.filter((r) => r.kind === "text").map((r) => r.label), ...(input.notes ? [input.notes] : [])].map((w) => cleanLine(w, 300)).filter(Boolean);
   const genres = [
     ...input.references.filter((r) => r.kind === "genre").map((r) => r.label),
     ...(a.genres ?? []),
@@ -164,7 +166,14 @@ export function buildBrief(input: BriefInput): Brief {
   }
 
   const askedTracks = tracksToAsk(input);
-  const name = cleanLine(input.name, 100);
+  // A name made from a Spotify pick ("… and beyond", "Inspired by …") would carry it into the request.
+  const spotifyLabels = input.references.filter((r) => r.kind !== "text" && r.kind !== "genre" && r.kind !== "mood" && !fromOpenData(r, demo)).map((r) => cleanLine(r.label, 100).toLowerCase()).filter((l) => l.length >= 2);
+  const spotifyExcluded = (a.excludedArtists ?? []).filter((x) => !(MBID.test(x.id) || (demo && x.id.startsWith("dart_")))).map((x) => cleanLine(x.name, 100).toLowerCase()).filter((l) => l.length >= 2);
+  let name = cleanLine(input.name, 100);
+  if (name && [...spotifyLabels, ...spotifyExcluded].some((l) => name.toLowerCase().includes(l))) {
+    withheld.push({ label: `Playlist name: ${name}`, reason: "It contains something picked from Spotify, so it stays out of the request." });
+    name = "";
+  }
   const intro =
     input.mode === "create"
       ? `Suggest a playlist of about ${minutes(input.targetDurationMs)} (${askedTracks} tracks)${name ? ` called '${name}'` : ""}. Order the tracks so the playlist flows well.`

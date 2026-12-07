@@ -2,14 +2,16 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import type { PlaylistItem } from "@/lib/playlist-types";
+import type { AdvancedControls, PlaylistItem, Reference } from "@/lib/playlist-types";
 import { trackKey } from "@/engine/track-text";
-import { applyProposalAction, proposeChangeAction, type Proposal } from "@/server/actions/playlists";
+import { applyProposalAction, proposeChangeAction, proposeFromChatGptAction, type Proposal } from "@/server/actions/playlists";
+import { buildBrief } from "@/lib/creative/brief";
+import { HandoffSteps } from "@/components/chatgpt/handoff-steps";
 import { Button } from "@/components/ui/button";
 import { OpStatus } from "@/components/ui/op-status";
 import { useOperation } from "@/components/ui/use-operation";
 import { useIntentKey } from "@/components/ui/use-intent-key";
-import { Range } from "@/components/ui/field";
+import { Label, Range, Textarea } from "@/components/ui/field";
 import { Artwork, Badge, Notice } from "@/components/ui/misc";
 import { formatTrackTime, plural } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -20,7 +22,21 @@ import { cn } from "@/lib/cn";
   original and saves the result as a new playlist.
 */
 
-type Mode = Proposal["mode"];
+type Mode = Proposal["mode"] | "chatgpt";
+
+/** What the ChatGPT refresh may put in its request (src/lib/creative/brief.ts filters it again). */
+export interface ChatGptRefreshInput {
+  /** Empty for an imported playlist: its name came from Spotify. */
+  name: string;
+  targetDurationMs: number;
+  references: Reference[];
+  advanced?: AdvancedControls;
+  /** Tracks that are neither locked nor pinned. */
+  swappable: number;
+  demo: boolean;
+}
+
+const CHATGPT_MODE = { id: "chatgpt" as const, title: "Refresh with ChatGPT", body: "Ask ChatGPT in your own account for new tracks, paste its answer, and review the swap before anything changes." };
 
 const MODES: { id: Mode; title: string; body: string }[] = [
   { id: "preserve", title: "Preserve and optimise", body: "Keeps every track and improves the order for smoother transitions and a better energy arc. Pinned tracks stay in place." },
@@ -28,7 +44,7 @@ const MODES: { id: Mode; title: string; body: string }[] = [
   { id: "rebuild", title: "Full rebuild", body: "Builds a substantially new selection with the same identity and length. Locked tracks stay." },
 ];
 
-export function ModesPanel({ playlistId, origin, linked }: { playlistId: string; origin: "generated" | "imported"; linked: boolean }) {
+export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId: string; origin: "generated" | "imported"; linked: boolean; chatgpt?: ChatGptRefreshInput }) {
   const router = useRouter();
   const [mode, setMode] = React.useState<Mode>("smart");
   const [rotation, setRotation] = React.useState(15);
@@ -42,6 +58,12 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
   const applyOp = useOperation<{ id: string; version: number }>({ slowAfterMs: 8000 });
   const intent = useIntentKey();
   const scrollToProposal = React.useRef(false);
+  const [notes, setNotes] = React.useState("");
+  const modes = chatgpt ? [...MODES, CHATGPT_MODE] : MODES;
+  const brief = React.useMemo(
+    () => (chatgpt ? buildBrief({ mode: "refresh", name: chatgpt.name, targetDurationMs: chatgpt.targetDurationMs, references: chatgpt.references, advanced: chatgpt.advanced, notes, replaceCount: Math.max(1, Math.round((chatgpt.swappable * rotation) / 100)), demo: chatgpt.demo }) : null),
+    [chatgpt, notes, rotation],
+  );
 
   React.useEffect(() => {
     if (!proposal || !scrollToProposal.current) return;
@@ -56,6 +78,24 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
     applyOp.reset();
     void proposeOp.run(() => proposeChangeAction({ id: playlistId, mode, rotationPercent: rotation }), {
       onSuccess: (data) => {
+        scrollToProposal.current = true;
+        setProposal(data);
+      },
+    });
+  };
+
+  const proposeFromAnswer = (answer: string) => {
+    if (applyOp.busy || proposeOp.busy) return;
+    setApplied(null);
+    setStale(false);
+    applyOp.reset();
+    void proposeOp.run(() => proposeFromChatGptAction({ id: playlistId, answer, rotationPercent: rotation }), {
+      onSuccess: (data) => {
+        try {
+          sessionStorage.removeItem(chatAnswerKey(playlistId));
+        } catch {
+          // ignore
+        }
         scrollToProposal.current = true;
         setProposal(data);
       },
@@ -97,9 +137,9 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
 
   return (
     <div className="flex flex-col gap-5">
-      <fieldset className="grid gap-3 md:grid-cols-3">
+      <fieldset className={cn("grid gap-3", chatgpt ? "sm:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}>
         <legend className="sr-only">Mode</legend>
-        {MODES.map((m) => (
+        {modes.map((m) => (
           <label key={m.id} className={cn("panel flex cursor-pointer flex-col gap-1.5 p-4 transition-colors", mode === m.id ? "border-accent" : "hover:border-border-strong")}>
             <span className="flex items-center gap-2">
               <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="accent-[var(--color-accent-fill)]" />
@@ -110,14 +150,38 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
         ))}
       </fieldset>
 
-      <div className="panel flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="sm:w-80">{mode === "smart" ? <Range id="rotation" label="Share of tracks to swap" min={5} max={60} step={5} value={rotation} onChange={setRotation} display={`${rotation}%`} /> : <p className="text-sm text-fg-subtle">{mode === "preserve" ? "No tracks are added or removed." : "Expect most tracks to change; at most a quarter stay unless locked."}</p>}</div>
-        <Button variant="primary" onClick={propose} busy={proposeOp.busy} disabled={applyOp.busy} data-testid="propose">
-          Preview changes
-        </Button>
-      </div>
+      {mode === "chatgpt" && chatgpt && brief ? (
+        <div className="panel flex flex-col gap-4 p-4" data-testid="chatgpt-refresh">
+          <div className="sm:w-80">
+            <Range id="rotation" label="Share of tracks to swap" min={5} max={60} step={5} value={rotation} onChange={setRotation} display={`${rotation}%`} />
+          </div>
+          <div>
+            <Label htmlFor="chatgpt-notes" hint="Optional">
+              In your words
+            </Label>
+            <Textarea id="chatgpt-notes" value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 300))} rows={2} maxLength={300} placeholder={origin === "imported" ? "What this playlist is for, its style or mood" : "Anything to change this time"} />
+            {origin === "imported" ? <p className="mt-1 text-xs text-fg-subtle">This playlist came from Spotify, so its name and tracks stay out of the request. Describe it here instead.</p> : null}
+          </div>
+          <HandoffSteps
+            brief={brief}
+            storageKey={chatAnswerKey(playlistId)}
+            busy={proposeOp.busy}
+            disabledReason={chatgpt.swappable === 0 ? "Every track is locked or pinned, so there is nothing to swap." : null}
+            submitLabel={proposeOp.busy ? "Matching tracks…" : "Preview changes"}
+            onSubmit={proposeFromAnswer}
+            status={<OpStatus op={proposeOp} working="Finding ChatGPT's tracks on the music service…" slow="Still matching. This can take up to a minute…" allowCancel />}
+          />
+        </div>
+      ) : (
+        <div className="panel flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="sm:w-80">{mode === "smart" ? <Range id="rotation" label="Share of tracks to swap" min={5} max={60} step={5} value={rotation} onChange={setRotation} display={`${rotation}%`} /> : <p className="text-sm text-fg-subtle">{mode === "preserve" ? "No tracks are added or removed." : "Expect most tracks to change; at most a quarter stay unless locked."}</p>}</div>
+          <Button variant="primary" onClick={propose} busy={proposeOp.busy} disabled={applyOp.busy} data-testid="propose">
+            Preview changes
+          </Button>
+        </div>
+      )}
 
-      <OpStatus op={proposeOp} working="Working out the changes…" slow="Still working out the changes. This can take up to a minute…" allowCancel />
+      {mode === "chatgpt" ? null : <OpStatus op={proposeOp} working="Working out the changes…" slow="Still working out the changes. This can take up to a minute…" allowCancel />}
       {stale ? (
         <Notice tone="warn" title="The playlist changed since this preview">
           It was changed in another tab or by an automatic refresh, so nothing was applied. Preview again to start from the latest version.
@@ -178,6 +242,8 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
     </div>
   );
 }
+
+const chatAnswerKey = (playlistId: string) => `afterimage:refresh-chatgpt:${playlistId}`;
 
 function ProposedList({ items, added }: { items: PlaylistItem[]; added: Set<string> }) {
   return (

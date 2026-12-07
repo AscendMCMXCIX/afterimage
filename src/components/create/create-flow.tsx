@@ -6,7 +6,9 @@ import type { AdvancedControls, ArtistRef, PlaylistDraft, ProviderId, Reference 
 import { parseText } from "@/engine/intent";
 import { useRouter } from "next/navigation";
 import type { SearchHit } from "@/server/actions/create";
-import { generateWithProgress } from "@/lib/api-client";
+import { generateWithProgress, getResult } from "@/lib/api-client";
+import { buildBrief } from "@/lib/creative/brief";
+import { HandoffSteps } from "@/components/chatgpt/handoff-steps";
 import { STAGE_LABELS, STAGE_ORDER, type GenerationStage } from "@/lib/generation-stages";
 import { useOperation } from "@/components/ui/use-operation";
 import { OpStatus } from "@/components/ui/op-status";
@@ -36,6 +38,9 @@ interface StoredForm {
   text: string;
   adv: AdvancedControls;
 }
+
+const CHATGPT_OPEN_KEY = "afterimage:create:chatgpt-open";
+const CHATGPT_ANSWER_KEY = "afterimage:create:chatgpt-answer";
 
 const MOODS = ["calm", "focus", "energetic", "party", "dark", "melancholic", "bright", "uplifting", "nocturnal", "driving", "dreamy", "aggressive", "romantic", "atmospheric", "groovy", "nostalgic"];
 const MOOD_LABEL: Record<string, string> = { nocturnal: "late night" };
@@ -147,21 +152,63 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   // A genre outside the known list still counts: it is used as a search term (the note below says so).
   const canGenerate = hasCatalogRef || hasWords || refs.some((r) => r.kind === "genre") || text.trim().length >= 3;
 
-  const generate = async () => {
-    setError(null);
-    if (!canGenerate) return setError("Add at least one artist, track, genre, mood or a few words describing the playlist.");
+  // The request as the engine (and the ChatGPT handoff) receives it.
+  const request = React.useMemo(() => {
     const references: Reference[] = [...refs];
     if (text.trim()) references.push({ kind: "text", label: text.trim().slice(0, 300) });
-    const finalName = name.trim() || suggestName(references);
+    return { name: name.trim() || suggestName(references), targetDurationMs: durationMs, references, advanced: adv };
+  }, [refs, text, name, durationMs, adv]);
+
+  const openDraft = (d: PlaylistDraft) => {
+    setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
+    setDraftKey((k) => k + 1);
+    setRestored(false);
+    requestAnimationFrame(() => document.getElementById("draft-top")?.scrollIntoView({ block: "start" }));
+    // The day's remaining generations shown on this page are now one fewer.
+    router.refresh();
+  };
+
+  const generate = async () => {
+    if (chatOp.busy) return;
+    setError(null);
+    if (!canGenerate) return setError("Add at least one artist, track, genre, mood or a few words describing the playlist.");
     setStage(null);
-    await op.run((signal) => generateWithProgress<PlaylistDraft>({ name: finalName, targetDurationMs: durationMs, references, advanced: adv }, setStage, { signal, timeoutMs: 120_000 }), {
+    await op.run((signal) => generateWithProgress<PlaylistDraft>(request, setStage, { signal, timeoutMs: 120_000 }), { onSuccess: openDraft });
+  };
+
+  // The manual ChatGPT handoff (docs/CHATGPT.md): the person copies the request, pastes the answer.
+  const [showChatGpt, setShowChatGpt] = React.useState(false);
+  React.useEffect(() => {
+    try {
+      // Reopened after Safari reloads the tab on the way back from the ChatGPT app.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (sessionStorage.getItem(CHATGPT_OPEN_KEY) === "1") setShowChatGpt(true);
+    } catch {
+      // ignore
+    }
+  }, []);
+  const toggleChatGpt = () =>
+    setShowChatGpt((v) => {
+      try {
+        if (v) sessionStorage.removeItem(CHATGPT_OPEN_KEY);
+        else sessionStorage.setItem(CHATGPT_OPEN_KEY, "1");
+      } catch {
+        // ignore
+      }
+      return !v;
+    });
+  const chatOp = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 15_000, timeoutMs: 95_000 });
+  const brief = React.useMemo(() => buildBrief({ mode: "create", ...request, demo: provider === "demo" }), [request, provider]);
+  const importAnswer = (answer: string) => {
+    if (chatOp.busy || busy) return;
+    void chatOp.run((signal) => getResult<PlaylistDraft>("/api/chatgpt/answer", { signal, timeoutMs: 90_000, body: { request, answer } }), {
       onSuccess: (d) => {
-        setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
-        setDraftKey((k) => k + 1);
-        setRestored(false);
-        requestAnimationFrame(() => document.getElementById("draft-top")?.scrollIntoView({ block: "start" }));
-        // The day's remaining generations shown on this page are now one fewer.
-        router.refresh();
+        try {
+          sessionStorage.removeItem(CHATGPT_ANSWER_KEY);
+        } catch {
+          // ignore
+        }
+        openDraft(d);
       },
     });
   };
@@ -337,6 +384,28 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
           {provider === "demo" ? "Demo mode uses a fictional catalogue." : "Nothing is saved to Spotify until you choose to."}
           {signedIn ? null : " AFTERIMAGE is for people aged 16 and over."}
         </p>
+        <section className="panel p-0" aria-labelledby="chatgpt-toggle">
+          <button id="chatgpt-toggle" type="button" aria-expanded={showChatGpt} aria-controls="chatgpt-handoff" onClick={toggleChatGpt} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left" data-testid="chatgpt-toggle">
+            <span>
+              <span className="block text-md font-semibold text-fg">Use ChatGPT instead</span>
+              <span className="block text-sm text-fg-subtle">Ask ChatGPT in your own account, then paste its answer here</span>
+            </span>
+            <ChevronDown size={18} aria-hidden className={cn("shrink-0 text-fg-subtle transition-transform", showChatGpt && "rotate-180")} />
+          </button>
+          {showChatGpt ? (
+            <div id="chatgpt-handoff" className="border-t border-border px-4 py-4">
+              <HandoffSteps
+                brief={brief}
+                storageKey={CHATGPT_ANSWER_KEY}
+                busy={chatOp.busy}
+                disabledReason={canGenerate ? null : "Add a genre, a mood, an artist or a few words first."}
+                submitLabel={chatOp.busy ? "Matching tracks…" : "Build playlist from answer"}
+                onSubmit={importAnswer}
+                status={<OpStatus op={chatOp} working="Finding ChatGPT's tracks on the music service…" slow="Still matching. Long playlists take up to a minute…" allowCancel />}
+              />
+            </div>
+          ) : null}
+        </section>
       </aside>
     </form>
   );
