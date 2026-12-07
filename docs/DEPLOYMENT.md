@@ -1,12 +1,12 @@
 # Deployment
 
-Nothing is deployed yet. This is the plan for a **private** deployment on free tiers, for the owner to carry out (each step that needs an account is in docs/OWNER_ACTIONS.md). Public launch needs the owner's explicit approval and the launch blockers in docs/COMPLIANCE.md resolved first.
+Nothing is deployed yet. This is the plan for a **private** deployment on free tiers (each step that needs the owner's accounts is in docs/OWNER_ACTIONS.md). Public launch needs the owner's explicit approval and the launch blockers in docs/COMPLIANCE.md resolved first.
 
 ## Target
 
 | Part | Service | Plan | Notes |
 |---|---|---|---|
-| App | Vercel | Hobby (free) | Hobby is for non-commercial use: fine for a private preview, not for selling Pro. |
+| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview, not for selling Pro. Functions run in Sydney (`vercel.json`). |
 | Database | Supabase Postgres | Free | Use the pooled (Supavisor, transaction mode) connection string; the app disables prepared statements for it. Free projects pause after a week without activity. |
 | Scheduler | Supabase `pg_cron` + `pg_net` | included | Calls the tick every 5 minutes. Fallback: a Cloudflare Workers cron trigger (free). |
 | Domain | `*.vercel.app` | free | A custom domain is optional and costs money: not without approval. |
@@ -25,43 +25,43 @@ Demo mode is refused on every deployment.
 
 ## First deployment
 
-1. **Spotify app** (developer.spotify.com): create the app, accept Spotify's terms yourself, add the redirect URI `https://<your-app>.vercel.app/api/auth/callback/spotify` (HTTPS is required for non-loopback addresses), and add up to 5 users under "User management" (Development Mode).
-2. **Supabase:** create a project in the region closest to the users (for example Sydney). Copy the pooled connection string.
-3. **Migrate:** from your computer, `DATABASE_URL="<pooled or direct url>" pnpm db:migrate`. Migration 0001 turns on RLS and removes the Data API roles' access.
-4. **Vercel:** import the private GitHub repository. Framework: Next.js. Set the environment variables from docs/ENVIRONMENT.md for Production (generate the secrets locally, for example `openssl rand -base64 32`, and paste them only into Vercel's settings):
-   `APP_URL`, `DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `OWNER_SPOTIFY_USER_IDS`, `CRON_SECRET`. Leave `PREVIEW_MODE` unset (private by default).
-5. **Deploy**, then open `/api/health`: it must answer `ok: true` with `missingSettings: []`. It lists only the names of missing settings, never values.
-6. **Invite yourself:** `DATABASE_URL=… pnpm preview:invite --label "Owner"` prints a one-time code; redeem it at `/preview`, then sign in with Spotify. Your account becomes owner because its Spotify id is in `OWNER_SPOTIFY_USER_IDS`.
-7. **Scheduler** (below), then check Owner → Jobs after the next 5-minute mark.
+Written so the owner can do their part from an iPhone, in Safari, with nothing installed. Every step that needs the owner is also in docs/OWNER_ACTIONS.md.
 
-## Scheduler (Supabase pg_cron + pg_net)
+What happens on each production build (`pnpm vercel-build`, `scripts/deploy-setup.ts`), so nobody runs anything by hand:
+- pending migrations are applied, under an advisory lock, through Supabase's session pooler (the build switches port 6543 to 5432 itself);
+- the scheduler is set up or brought up to date: `pg_cron` and `pg_net`, the cron secret in Supabase Vault, and the `afterimage-tick` job calling `/api/cron/tick` every 5 minutes;
+- a failed migration stops the deployment, and the previous one keeps serving. A failed scheduler step only warns; the owner dashboard then shows that the scheduler is quiet.
 
-In the Supabase dashboard, enable the `pg_cron` and `pg_net` extensions, store the cron secret in Vault, and schedule the call. Run this in the SQL editor, replacing the two placeholders (the secret goes into Vault, the database's secrets manager, never into the repository):
+Preview deployments skip both steps and must not be given the production `DATABASE_URL`.
 
-```sql
-select vault.create_secret('<CRON_SECRET>', 'afterimage_cron_secret');
+### The owner's steps
 
-select cron.schedule(
-  'afterimage-tick',
-  '*/5 * * * *',
-  $$
-  select net.http_post(
-    url := 'https://<your-app>.vercel.app/api/cron/tick',
-    headers := jsonb_build_object(
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'afterimage_cron_secret'),
-      'Content-Type', 'application/json'
-    ),
-    timeout_milliseconds := 60000
-  );
-  $$
-);
+1. **GitHub:** make the repository private (owner action 1).
+2. **Supabase** (supabase.com, sign in with GitHub, Free plan, no card). Either:
+   - **Recommended:** Account → Access Tokens → Generate new token, named "afterimage-setup". A development session asks for it through its secure credential form, then creates the project itself in Sydney (`ap-southeast-2`) with a generated database password that nobody sees, and writes `DATABASE_URL` straight into Vercel. Revoke the token once the deployment works.
+   - **By hand:** New project, region Sydney, "Generate a password". Then Connect → "Transaction pooler" connection string, with the password in place of `[YOUR-PASSWORD]`, becomes `DATABASE_URL` in Vercel (step 4).
+3. **Vercel** (vercel.com, sign up with GitHub, Hobby plan). When asked, install the Vercel GitHub app for **only** the `afterimage` repository. Then Account Settings → Tokens → Create, scope your Hobby team, expiry 30 days. A development session asks for it through its secure form. With it, the session creates the project (Next.js, root directory unchanged) and sets the generated secrets (`SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`) and `APP_URL` as *sensitive* Production variables, which nobody can read back afterwards.
+4. **Spotify** (developer.spotify.com/dashboard, the app you already have, Settings → Edit):
+   - Redirect URIs: add `https://<your-app>.vercel.app/api/auth/callback/spotify`, exactly (the session gives you the address). Keep the loopback one if it is there.
+   - "APIs used": Web API ticked.
+   - User Management: your own Spotify account (name and the email it uses), and later each tester's.
+   - Then in Vercel → the project → Settings → Environment Variables, add for **Production**, each marked *Sensitive*:
+     `SPOTIFY_CLIENT_ID` (Basic Information → Client ID), `SPOTIFY_CLIENT_SECRET` ("View client secret"; copy it straight across and paste it nowhere else), and `OWNER_SPOTIFY_USER_IDS` (your Spotify username: spotify.com/account → Edit profile → Username, or the part after `/user/` in your profile link).
+5. **Deploy:** production follows `main`. Merge the pull request once CI is green (or ask the session to, which needs your yes), or the session starts a production deployment of the branch through the token. Open `https://<your-app>.vercel.app/api/health`: `ok: true` and `missingSettings: []`.
+6. **Sign in** on the iPhone: open the address, tap "Sign in with Spotify" on the preview page, tick the 16+ box, Continue. Your account is the owner because its Spotify id is in `OWNER_SPOTIFY_USER_IDS`. Owner → Overview should show the scheduler calling within 5 minutes.
+7. **Invite testers:** Owner → Invites → create a code per person, send it privately, and add their Spotify account under User Management (Development Mode allows 5 people, you included).
+8. **Add to Home Screen** (Safari → Share → Add to Home Screen) if you want it as an app icon.
+
+### Without the tokens
+
+Everything above also works by hand. Generate each secret on any computer and paste it only into Vercel's settings:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"  # SESSION_SECRET, CRON_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     # TOKEN_ENCRYPTION_KEY
 ```
 
-Check it: `select * from cron.job_run_details order by start_time desc limit 5;` and `select status_code, created from net._http_response order by created desc limit 5;` (200 expected; 401 means the secret doesn't match).
-
-**Fallback (Cloudflare Workers, free):** a Worker with a `*/5 * * * *` cron trigger that `fetch`es the same URL with the same header, the secret stored as a Worker secret (`wrangler secret put CRON_SECRET`).
-
-Rotating `CRON_SECRET`: update Vault (`select vault.update_secret(...)`) and Vercel together, then redeploy.
+The tokens exist so that the owner, on a phone, never has to handle these values.
 
 ## Health and monitoring
 

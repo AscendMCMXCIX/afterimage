@@ -6,19 +6,20 @@ A persistent checklist of what only the owner can do: account access, credential
 
 - [ ] **1. Make the GitHub repository private.** It is currently **public** (github.com/AscendMCMXCIX/afterimage). The development environment cannot change repository settings (the request is refused), so: GitHub → the repository → Settings → General → Danger Zone → Change visibility → Private. Nothing secret has been committed (every push is scanned), but the code and docs are readable until this is done.
 
-## To run the private preview
+## To run the private preview (all doable from an iPhone, in Safari)
 
-- [ ] **2. Create the Spotify app** at developer.spotify.com/dashboard. You accept Spotify's Developer Terms yourself; nobody can do this for you.
-  - Redirect URIs: `http://127.0.0.1:3000/api/auth/callback/spotify` (local) and, once deployed, `https://<your-app>.vercel.app/api/auth/callback/spotify`.
-  - APIs: Web API.
-  - Under "User management", add each tester's Spotify account (Development Mode allows 5, including yours).
-- [ ] **3. Keep the Client Secret out of chat, files and commits.** Put it only in `.env.local` on your computer (git-ignored) and in Vercel's environment settings. If a development session needs it to verify the integration, it will ask through the environment's secure credential form, never in the conversation.
-- [ ] **4. Find your Spotify user id** (Spotify → Profile → ⋯ → Copy link to profile: the part after `/user/`) for `OWNER_SPOTIFY_USER_IDS`.
-- [ ] **5. Create a Supabase project** (Free plan, no card). Copy the pooled connection string. Run the migrations (docs/DEPLOYMENT.md, step 3).
-- [ ] **6. Create the Vercel project** (Hobby, free) from the private repository and set the environment variables (docs/ENVIRONMENT.md). Generate secrets locally with `openssl rand -base64 32`.
-- [ ] **7. Set up the scheduler** (docs/DEPLOYMENT.md, "Scheduler"): pg_cron + pg_net, with the cron secret in Supabase Vault.
-- [ ] **8. Create invite codes** for yourself and testers (`pnpm preview:invite --label "Name"`) and send them privately.
+The detailed steps are in docs/DEPLOYMENT.md, "First deployment". Migrations, the scheduler and the generated secrets are handled by the build and the development session; these are the parts that need you.
 
+- [ ] **2. Use the Spotify app you already have** (developer.spotify.com/dashboard). Settings → Edit:
+  - Redirect URIs: add `https://<your-app>.vercel.app/api/auth/callback/spotify` (the address comes once the Vercel project exists). Keep `http://127.0.0.1:3000/api/auth/callback/spotify` if it's there.
+  - APIs used: Web API.
+  - User Management: your own Spotify account, then each tester (Development Mode allows 5 people, you included).
+- [ ] **3. Keep the Client Secret out of chat, files and commits.** It goes only into Vercel → the project → Settings → Environment Variables, as `SPOTIFY_CLIENT_SECRET`, marked Sensitive, for Production. A development session never needs to see it.
+- [ ] **4. Your Spotify username** (spotify.com/account → Edit profile → Username) goes into Vercel as `OWNER_SPOTIFY_USER_IDS`, beside `SPOTIFY_CLIENT_ID`.
+- [ ] **5. Supabase** (Free plan, no card): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself, Sydney region). Revoke the token after the deployment works.
+- [ ] **6. Vercel** (Hobby, free): sign up with GitHub, install the Vercel GitHub app for only the `afterimage` repository, and create a 30-day token for the session's secure form. Revoke it after the deployment works.
+- [ ] **7. Deploy:** merge the pull request once CI is green (or tell the session it may), then check `/api/health`.
+- [ ] **8. Sign in** from the preview page ("Sign in with Spotify"), then invite testers from Owner → Invites and send each code privately.
 ## Verify the Spotify integration
 
 The real integration is written but unverified. With the app configured, check (or let a development session check, after adding the needed network access and credentials through the environment settings):

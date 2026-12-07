@@ -27,7 +27,12 @@ Status words used here:
 | Owner dashboard: overview, users, Pro, jobs, errors, security, usage and costs, settings, invites | Works (demo) | Phone layout checked. |
 | Account: preferences, data export, disconnect, sign out everywhere, delete | Works (demo) | |
 | Legal drafts (Terms, Privacy, Cookies, Acceptable Use, Subscription, Attribution, Data) | Drafts | Not reviewed by a lawyer; placeholders are marked. |
-| Retention and housekeeping | Works (demo) | Inactive-account deletion is not automated yet. |
+| Retention and housekeeping, inactive-account deletion (12 months unused, then 30 days' notice) | Works (demo) | Never owners, active Pro or accounts whose automation ran in the last 30 days; at most 25 per run; owner switch; audited. |
+| Owner notices: dead jobs, paused automations, error spikes, inactive deletions, a quiet scheduler | Works (demo) | Shown in the owner dashboard with a badge in the navigation. No email or push (no paid or extra service). |
+| Age eligibility (16+) | Works (demo) | Confirmed at sign-in; older accounts confirm once at `/confirm-age`. Owner can delete an account reported as under 16. |
+| Atomic daily allowances; one copy per imported playlist | Works (demo) | Reserved under a per-user lock and given back on failure; a unique index keeps parallel imports to one copy. |
+| Reconnect reminder before Spotify's 6-month authorisation runs out | Works (demo) | Three weeks ahead. |
+| Production build step: migrations and scheduler set-up | Written, unverified | Runs only on Vercel production (`scripts/deploy-setup.ts`). |
 
 ## Verification
 
@@ -77,16 +82,10 @@ Status words used here:
 3. Trademark: the EUIPO "AFTERIMAGE" mark (class 9) needs an attorney's assessment.
 4. Hosting: Vercel Hobby is non-commercial.
 5. Tax and payments before Pro is sold.
-6. Retention: inactive-account deletion is not automated. Disconnecting keeps the display name and Spotify id. Whether storing Spotify metadata in version history fits Spotify's rules needs checking.
+6. Retention: disconnecting keeps the display name and Spotify id. Whether storing Spotify metadata in version history fits Spotify's rules needs checking.
 7. Spotify attribution has not been reviewed against Spotify's current Design Guidelines.
 
 ## Tracked, not yet done
 
-- Automatic deletion of inactive accounts.
-- Notifying the owner of dead jobs and error spikes.
-- Moving `formatCount` and `formatBytes` from `src/lib/costs.ts` into `src/lib/format.ts`.
-- Daily allowances (generations, replacements, imports) are check-then-record. A burst of parallel requests can exceed one by a few, bounded by the rate limits.
-- Two concurrent imports of the same Spotify playlist can create two copies (no unique index yet).
-- When a plan's automation count is lowered, the automations that keep running are the earliest created, not the most recently enabled. A choice for the user, or an "enabled at" column, would match expectations better.
-- Real-device Safari checks.
-- Pressing Escape in the "Add tracks" search first clears the field (the browser's own behaviour for search inputs), and only a second press closes the panel.
+- Real-device Safari checks (the owner's iPhone, once deployed).
+- Owner notices appear in the dashboard only; an email or push channel would need another service.

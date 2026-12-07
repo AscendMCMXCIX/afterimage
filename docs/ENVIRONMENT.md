@@ -8,7 +8,7 @@ All configuration is read on the server by `src/server/env.ts` and validated onc
 | Variable | Required | Purpose | Format and notes |
 |---|---|---|---|
 | `APP_URL` | Yes | The public origin. Used for redirects, cookie security (`__Host-` cookies and HSTS when it is `https`), the Origin check on route handlers, and the default Spotify redirect URI. | Local: `http://127.0.0.1:3000` (Spotify rejects `localhost`). Production: `https://…`, no trailing slash. |
-| `DATABASE_URL` | Yes | Postgres connection. | Use the provider's pooled (transaction-mode) URL on serverless hosts; prepared statements are off for that reason (`src/server/db/index.ts`). |
+| `DATABASE_URL` | Yes | Postgres connection. | Use the provider's pooled (transaction-mode) URL on serverless hosts; prepared statements are off for that reason (`src/server/db/index.ts`). Production only: the build migrates through the same URL (Supabase's port 6543 becomes the session pooler's 5432). Never give a preview deployment the production URL. |
 | `SESSION_SECRET` | Production | Signs the preview pass and the OAuth state cookie. | At least 32 random characters. A fixed development fallback exists only off-deployment; a deployment refuses to start without it. |
 | `TOKEN_ENCRYPTION_KEY` | Production | AES-256-GCM key for Spotify access and refresh tokens at rest. | 32 bytes, base64. Losing it means every user must reconnect Spotify. |
 | `TOKEN_ENCRYPTION_KEY_PREVIOUS` | Only while rotating | Lets tokens written with the old key be read. They are re-encrypted with the current key on next use. | See SECURITY.md → Key rotation. |
@@ -16,7 +16,7 @@ All configuration is read on the server by `src/server/env.ts` and validated onc
 | `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret. | Secret: set only in `.env.local` or the host's settings. |
 | `SPOTIFY_REDIRECT_URI` | No | Overrides the callback URL. | Must match the dashboard entry exactly. Default `APP_URL/api/auth/callback/spotify`. |
 | `OWNER_SPOTIFY_USER_IDS` | Production | Spotify user ids that get the owner role at sign-in. | Comma-separated. The only way to become owner; there is no registration or promotion endpoint. |
-| `CRON_SECRET` | Production | Authorises the external scheduler's calls to `/api/cron/tick`. | At least 32 random characters, sent as `Authorization: Bearer …`. Shorter values are refused. |
+| `CRON_SECRET` | Production | Authorises the external scheduler's calls to `/api/cron/tick`. | At least 32 random characters, sent as `Authorization: Bearer …`. Shorter values are refused. Each production build copies it into Supabase Vault for `pg_cron` (`scripts/deploy-setup.ts`), so change it only in Vercel. |
 | `PREVIEW_MODE` | No | `private`: invite-only access, `noindex` on every page. `open`: no gate. | Defaults to private on a deployment and open locally. Opening it is a launch decision for the owner. |
 | `AFTERIMAGE_DEMO_MODE` | No | `1` turns on the local demo (fictional catalogue, simulated library, one-click demo sign-in). | Refused whenever `VERCEL_ENV` is set or `APP_URL` is not loopback, whatever the value. |
 | `VERCEL_ENV` | Set by Vercel | Marks a deployment (`production`, `preview`). | Don't set it yourself. On any deployment the development fallbacks for `SESSION_SECRET` and `TOKEN_ENCRYPTION_KEY` are refused, and the preview gate answers 503 until `SESSION_SECRET` is set. |
