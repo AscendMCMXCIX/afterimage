@@ -128,6 +128,14 @@ AFTERIMAGE is free with no tiers or ads (owner's decision). If that ever changes
 - [ ] **36. GetSongBPM** (getsongbpm.com/api): a free API key gives verified tempo and key for some songs. It requires a visible backlink. The terms are unverified, and v2 is not wired to it yet; tempo and key stay "unknown" until a verified source exists. Not needed for v2 to work.
 - [ ] **37. Support MetaBrainz** (metabrainz.org/supporters) if AFTERIMAGE relies on their data. Optional for non-commercial use.
 
+## Responsiveness and reliability (added 7 December 2026)
+
+Nothing here needs a credential or money. Details in docs/RESPONSIVENESS.md.
+
+- [ ] **38. Approve the merge of pull request #1** once CI is green. It includes migration 0007 (two new tables, nothing existing changes), applied by the build. Rollback is redeploying the previous version from Vercel.
+- [ ] **39. Check that Fluid compute is on** (Vercel → the project → Settings → Functions → Fluid Compute; it is the default for projects created since 2025). Playlist generation now uses the platform's default time limit, which with Fluid compute is 300 seconds on Hobby and without it only 10. Leave it on; it costs nothing on Hobby.
+- [ ] **40. After the deployment, open Owner → Diagnostics** once you've used the app a little: requests should be counted there. It is owner-only and shows anonymous counts.
+
 ## Approvals needed before any spending
 
 None requested yet. Item 26 (AI request reading) is usage-billed and stays off unless you add a key. Anything in docs/COSTS.md's "launch stack" (Vercel Pro, Supabase Pro, a domain) needs your explicit approval first.

@@ -2,8 +2,8 @@
 
 Why AFTERIMAGE sometimes looks stuck, what causes it, and the measurements taken before any fix.
 The full per-component defect list (68 findings, each checked in the code) is in
-`RESPONSIVENESS_DEFECTS.md`. The fixes and after-measurements are in `docs/RESPONSIVENESS.md` once
-the work lands.
+`RESPONSIVENESS_DEFECTS.md`. The fixes, the after-measurements and what is still open are in
+`docs/RESPONSIVENESS.md`.
 
 ## Root causes
 

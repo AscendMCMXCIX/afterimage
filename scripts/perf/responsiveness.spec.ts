@@ -97,7 +97,7 @@ test("opening a playlist from the list: time to first visible response and to co
   // Cold: the press lands before the link's prefetch has come back (every request for the page,
   // the prefetch included, takes 1.5 s, as on a server that has to start up). What matters is
   // whether a loading screen with the playlist's name appears, and when.
-  const cold: { loadingScreenMs: number | null; contentMs: number }[] = [];
+  const cold: { firstChangeMs: number; loadingScreenMs: number | null; contentMs: number }[] = [];
   for (let i = 0; i < 3; i++) {
     const handler = async (route: Route) => {
       if (route.request().headers()["rsc"] === "1") await new Promise((r) => setTimeout(r, 1500));
@@ -107,21 +107,30 @@ test("opening a playlist from the list: time to first visible response and to co
     await page.route("**/*", handler);
     await page.goto("/playlists");
     await expect(page.getByTestId("playlist-list")).toBeVisible();
-    const t0 = Date.now();
+    await armFirstChange(page);
+    const t0 = await page.evaluate(() => performance.now());
+    const w0 = Date.now();
     await page.locator(`a[href="/playlists/${id}"]`).first().click();
-    const loading = await page
+    // Watched side by side: a version with no loading screen must not be charged for waiting on one.
+    const content = (async () => {
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("track-row").first()).toBeVisible({ timeout: 30_000 });
+      return Date.now() - w0;
+    })();
+    const loading = page
       .getByTestId("route-loading")
       .getByText(name)
       .first()
-      .waitFor({ timeout: 10_000 })
-      .then(() => Date.now() - t0)
+      .waitFor({ timeout: 30_000 })
+      .then(() => Date.now() - w0)
       .catch(() => null);
-    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("track-row").first()).toBeVisible({ timeout: 30_000 });
-    cold.push({ loadingScreenMs: loading, contentMs: Date.now() - t0 });
+    const loadingMs = await Promise.race([loading, content.then(() => null)]);
+    const contentMs = await content;
+    const f = await page.evaluate(() => (window as unknown as { __first?: number }).__first ?? NaN);
+    cold.push({ firstChangeMs: Math.round(f - t0), loadingScreenMs: loadingMs, contentMs });
     await page.unroute("**/*", handler);
   }
-  out.coldPrefetchInFlight1500ms = { loadingScreenWithNameMs: cold.map((c) => c.loadingScreenMs), contentMs: median(cold.map((c) => c.contentMs)) } as never;
+  out.coldPrefetchInFlight1500ms = { firstChangeMs: median(cold.map((c) => c.firstChangeMs)), loadingScreenWithNameMs: cold.map((c) => c.loadingScreenMs), contentMs: median(cold.map((c) => c.contentMs)) } as never;
   results.openPlaylist = out;
 });
 

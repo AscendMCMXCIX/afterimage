@@ -26,6 +26,10 @@ Every suite runs against the **demo provider**: a fictional catalogue and a simu
 
 Safari: the phone project renders an iPhone-sized touch screen in Chromium, because WebKit isn't installed in the development environment. Check on a real iPhone before launch.
 
+## Adverse conditions and measurements
+
+`e2e/adverse.spec.ts` creates real failures in the browser by intercepting requests (slow and never-answering pages, lost connections, server errors, an expired session, Spotify's rate limit, double presses, reloads) and checks what a person sees. `scripts/perf/responsiveness.spec.ts` measures the interface against a production build (`PERF_LABEL=after PERF_RESULTS=docs/research/perf/responsiveness-after.json pnpm exec playwright test -c scripts/perf/playwright.perf.config.ts`); results and their method are in docs/RESPONSIVENESS.md.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `main`: `pnpm verify`, the database tests against a Postgres service, the production build, and `pnpm audit --prod`. The end-to-end suite runs locally and on demand (`workflow_dispatch`) to keep Actions usage small. No scheduled workflows.
