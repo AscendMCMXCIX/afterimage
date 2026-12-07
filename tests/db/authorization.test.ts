@@ -85,7 +85,7 @@ describe("user B cannot touch user A's playlist", () => {
     const before = await snapshot();
     expect((await as(b.jar, () => playlistActions.removeFeedbackAction({ id: feedbackId }))).ok).toBe(true);
     expect((await as(b.jar, () => accountActions.dismissFeedbackForPlaylist({ playlistId: playlist.id }))).ok).toBe(true);
-    expect((await as(b.jar, () => automationActions.markRunsSeenAction())).ok).toBe(true);
+    expect((await as(b.jar, () => automationActions.markRunsSeenAction({ playlistId: playlist.id }))).ok).toBe(true);
     expect(await snapshot()).toBe(before);
     const [run] = await db().select().from(schema.refreshRuns).where(eq(schema.refreshRuns.userId, a.user.id));
     expect(run!.seenAt).toBeNull();
@@ -124,7 +124,7 @@ describe("signed-out callers", () => {
       saveDraftAction: () => playlistActions.saveDraftAction({ name: "x", description: "", targetDurationMs: 600_000, items, identity: p.identity }),
       importPlaylistAction: () => playlistActions.importPlaylistAction({ providerPlaylistId: p.providerPlaylistId }),
       removeFeedbackAction: () => playlistActions.removeFeedbackAction({ id: feedbackId }),
-      markRunsSeenAction: () => automationActions.markRunsSeenAction(),
+      markRunsSeenAction: () => automationActions.markRunsSeenAction({ playlistId: p.id }),
       updatePreferencesAction: () => accountActions.updatePreferencesAction({ explicit: "avoid", defaultDurationMin: 60, defaultRotationPercent: 20 }),
       disconnectProviderAction: () => accountActions.disconnectProviderAction(),
       deleteAccountAction: () => accountActions.deleteAccountAction({ confirm: "DELETE" }),

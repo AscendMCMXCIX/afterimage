@@ -51,8 +51,8 @@ export function HistoryPanel({ playlistId, currentVersion, versions, runs, tz }:
   const [message, setMessage] = React.useState<{ tone: "good" | "bad"; text: string } | null>(null);
 
   React.useEffect(() => {
-    if (runs.length) void markRunsSeenAction();
-  }, [runs.length]);
+    if (runs.length) void markRunsSeenAction({ playlistId }).catch(() => undefined);
+  }, [runs.length, playlistId]);
 
   const restore = async (version: number) => {
     setBusy(version);

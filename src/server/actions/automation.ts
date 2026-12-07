@@ -107,10 +107,15 @@ export async function refreshNowAction(input: unknown): Promise<ActionResult<{ q
   });
 }
 
-export async function markRunsSeenAction(): Promise<ActionResult<null>> {
+/** Marks one playlist's refresh runs as seen (its history was opened); other playlists' stay unseen. */
+export async function markRunsSeenAction(input: unknown): Promise<ActionResult<null>> {
   return run("action.runs.seen", async () => {
     const user = await requireUser();
-    await db().update(schema.refreshRuns).set({ seenAt: new Date() }).where(and(eq(schema.refreshRuns.userId, user.id), isNull(schema.refreshRuns.seenAt)));
+    const { playlistId } = z.object({ playlistId: uuid }).parse(input);
+    await db()
+      .update(schema.refreshRuns)
+      .set({ seenAt: new Date() })
+      .where(and(eq(schema.refreshRuns.userId, user.id), eq(schema.refreshRuns.playlistId, playlistId), isNull(schema.refreshRuns.seenAt)));
     return null;
   });
 }

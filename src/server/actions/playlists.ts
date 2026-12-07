@@ -19,6 +19,7 @@ import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, release
 import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
+import { once } from "../idempotency";
 import { getFeatureFlags } from "../settings";
 import { nextCurationState, recordNotForMeV2, refreshV2, reorderV2 } from "../curation/engine";
 import { curationStateSchema } from "@/lib/curation-state";
@@ -29,7 +30,11 @@ async function member() {
   return user;
 }
 
+/** One press of a write button: a retry of the same press sends the same key (src/server/idempotency.ts). */
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional();
+
 const saveInput = z.object({
+  idempotencyKey,
   name: z.string().trim().min(1).max(100),
   description: z.string().max(300),
   targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000),
@@ -43,15 +48,19 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ id
   return run("action.saveDraft", async () => {
     const user = await member();
     const data = saveInput.parse(input);
-    const allowance = await allowanceFor(user);
-    if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
-    const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
+    const out = await once(user.id, data.idempotencyKey, "saveDraft", async () => {
+      const allowance = await allowanceFor(user);
+      if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
+      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name, description: data.description, origin: "generated", targetDurationMs: data.targetDurationMs, items: data.items as PlaylistItem[], identity: data.identity as IdentityProfile, request: data.request ?? null, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
+      return { id: p.id };
+    });
     revalidatePath("/playlists");
-    return { id: p.id };
+    return out;
   });
 }
 
 const updateInput = z.object({
+  idempotencyKey,
   id: uuid,
   expectedVersion: z.number().int().min(1),
   name: z.string().trim().min(1).max(100),
@@ -66,12 +75,16 @@ export async function updatePlaylistAction(input: unknown): Promise<ActionResult
   return run("action.update", async () => {
     const user = await member();
     const data = updateInput.parse(input);
-    const playlist = await getOwnedPlaylist(user.id, data.id);
-    if (playlist.currentVersion !== data.expectedVersion) throw new ConflictError();
-    const allowance = await allowanceFor(user);
-    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
-    revalidatePath(`/playlists/${playlist.id}`);
-    return { version };
+    // A repeat of the same press gets the first answer back instead of a version conflict.
+    const out = await once(user.id, data.idempotencyKey, "update", async () => {
+      const playlist = await getOwnedPlaylist(user.id, data.id);
+      if (playlist.currentVersion !== data.expectedVersion) throw new ConflictError();
+      const allowance = await allowanceFor(user);
+      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
+      return { version };
+    });
+    revalidatePath(`/playlists/${data.id}`);
+    return out;
   });
 }
 
@@ -88,31 +101,34 @@ export interface ExportResult {
 export async function exportPlaylistAction(input: unknown): Promise<ActionResult<ExportResult>> {
   return run("action.export", async () => {
     const user = await member();
-    const data = z.object({ id: uuid, target: z.enum(["new", "linked"]), overwrite: z.boolean().default(false), isPublic: z.boolean().default(false) }).parse(input);
-    const playlist = await getOwnedPlaylist(user.id, data.id);
-    const items = await currentItems(playlist);
-    if (items.length === 0) throw new z.ZodError([]);
-    const provider = activeProvider();
-    if (items.some((i) => i.track.provider !== provider)) throw new LimitError("Some tracks come from a different music service and can't be saved there.");
-    const library = await libraryFor(user.id);
-    if (data.target === "linked" && playlist.providerPlaylistId) {
-      const remote = await readRemote(library, playlist);
-      if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
-      if (remote.externalChange && !data.overwrite) throw new LimitError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
-      const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
-      await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
-      const fresh = await library.getPlaylist(playlist.providerPlaylistId);
-      await markSynced(db(), playlist.id, fresh?.snapshotId ?? res.snapshotId);
+    const data = z.object({ idempotencyKey, id: uuid, target: z.enum(["new", "linked"]), overwrite: z.boolean().default(false), isPublic: z.boolean().default(false) }).parse(input);
+    // Never create the same Spotify playlist twice for one press, even if the answer was lost.
+    return once(user.id, data.idempotencyKey, "export", async () => {
+      const playlist = await getOwnedPlaylist(user.id, data.id);
+      const items = await currentItems(playlist);
+      if (items.length === 0) throw new z.ZodError([]);
+      const provider = activeProvider();
+      if (items.some((i) => i.track.provider !== provider)) throw new LimitError("Some tracks come from a different music service and can't be saved there.");
+      const library = await libraryFor(user.id);
+      if (data.target === "linked" && playlist.providerPlaylistId) {
+        const remote = await readRemote(library, playlist);
+        if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
+        if (remote.externalChange && !data.overwrite) throw new LimitError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
+        const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
+        await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
+        const fresh = await library.getPlaylist(playlist.providerPlaylistId);
+        await markSynced(db(), playlist.id, fresh?.snapshotId ?? res.snapshotId);
+        await recordUsage({ userId: user.id }, "export");
+        revalidatePath(`/playlists/${playlist.id}`);
+        return { providerPlaylistId: playlist.providerPlaylistId, externalUrl: fresh?.externalUrl ?? null };
+      }
+      const created = await library.createPlaylist({ name: playlist.name, description: playlist.description, isPublic: data.isPublic });
+      const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
+      await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
       await recordUsage({ userId: user.id }, "export");
       revalidatePath(`/playlists/${playlist.id}`);
-      return { providerPlaylistId: playlist.providerPlaylistId, externalUrl: fresh?.externalUrl ?? null };
-    }
-    const created = await library.createPlaylist({ name: playlist.name, description: playlist.description, isPublic: data.isPublic });
-    const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
-    await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
-    await recordUsage({ userId: user.id }, "export");
-    revalidatePath(`/playlists/${playlist.id}`);
-    return { providerPlaylistId: created.id, externalUrl: created.externalUrl };
+      return { providerPlaylistId: created.id, externalUrl: created.externalUrl };
+    });
   });
 }
 
@@ -120,7 +136,7 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
 export async function importPlaylistAction(input: unknown): Promise<ActionResult<{ id: string; existing: boolean }>> {
   return run("action.import", async () => {
     const user = await member();
-    const { providerPlaylistId } = z.object({ providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
+    const { providerPlaylistId } = z.object({ idempotencyKey, providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
     const allowance = await allowanceFor(user);
     const library = await libraryFor(user.id);
     const findExisting = async () =>
@@ -256,23 +272,26 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
 export async function applyProposalAction(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
   return run("action.apply", async () => {
     const user = await member();
-    const data = z.object({ id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional() }).parse(input);
-    const playlist = await getOwnedPlaylist(user.id, data.id);
-    // v2: the stored intent stays the server's; only the map for tracks in this list is taken from the proposal.
-    const stored = playlist.request?.curation;
-    const request = stored && data.curation && playlist.request ? { ...playlist.request, curation: nextCurationState(stored, data.items as PlaylistItem[], data.curation) } : playlist.request;
-    const allowance = await allowanceFor(user);
-    const reason = data.mode === "preserve" ? "optimised" : data.mode === "smart" ? "refreshed" : "rebuilt";
-    if (data.target === "new") {
-      if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
-      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
-      revalidatePath("/playlists");
-      return { id: p.id, version: 1 };
-    }
-    if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
-    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(request !== playlist.request ? { patch: { request } } : {}) });
-    revalidatePath(`/playlists/${playlist.id}`);
-    return { id: playlist.id, version };
+    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional() }).parse(input);
+    // One press applies once: a lost answer retried must not add a second version or playlist.
+    return once(user.id, data.idempotencyKey, "apply", async () => {
+      const playlist = await getOwnedPlaylist(user.id, data.id);
+      // v2: the stored intent stays the server's; only the map for tracks in this list is taken from the proposal.
+      const stored = playlist.request?.curation;
+      const request = stored && data.curation && playlist.request ? { ...playlist.request, curation: nextCurationState(stored, data.items as PlaylistItem[], data.curation) } : playlist.request;
+      const allowance = await allowanceFor(user);
+      const reason = data.mode === "preserve" ? "optimised" : data.mode === "smart" ? "refreshed" : "rebuilt";
+      if (data.target === "new") {
+        if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
+        const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
+        revalidatePath("/playlists");
+        return { id: p.id, version: 1 };
+      }
+      if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
+      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(request !== playlist.request ? { patch: { request } } : {}) });
+      revalidatePath(`/playlists/${playlist.id}`);
+      return { id: playlist.id, version };
+    });
   });
 }
 

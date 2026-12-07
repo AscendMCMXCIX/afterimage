@@ -128,3 +128,60 @@ describe("browser failure reports", () => {
     expect((await post({ kind: "render_error", route: "/", code: "x".repeat(200) })).status).toBe(400);
   });
 });
+
+describe("one press, one write (actions with idempotency keys)", () => {
+  it("Save sent twice with the same key creates one playlist and answers the same id", async () => {
+    const { saveDraftAction } = await import("@/server/actions/playlists");
+    const { seedDemoUser, makeDraft, as, rowCount } = await import("./helpers");
+    const account = await seedDemoUser();
+    const d = await makeDraft();
+    const input = { idempotencyKey: KEY, name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity };
+    const [a, b] = await Promise.all([as(account.jar, () => saveDraftAction(input)), as(account.jar, () => saveDraftAction(input))]);
+    expect(a.ok && b.ok).toBe(true);
+    if (a.ok && b.ok) expect(a.data.id).toBe(b.data.id);
+    expect(await rowCount(schema.playlists)).toBe(1);
+  });
+
+  it("Sync to a new Spotify playlist, retried with the same key, creates one remote playlist", async () => {
+    const { exportPlaylistAction } = await import("@/server/actions/playlists");
+    const { seedDemoUser, savePlaylist, as, rowCount } = await import("./helpers");
+    const account = await seedDemoUser();
+    const p = await savePlaylist(account.user.id);
+    const remoteBefore = await rowCount(schema.demoRemotePlaylists);
+    const first = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: KEY, id: p.id, target: "new" }));
+    const again = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: KEY, id: p.id, target: "new" }));
+    expect(first.ok && again.ok).toBe(true);
+    if (first.ok && again.ok) expect(again.data.providerPlaylistId).toBe(first.data.providerPlaylistId);
+    expect(await rowCount(schema.demoRemotePlaylists)).toBe(remoteBefore + 1);
+  });
+
+  it("a saved edit retried with the same key gets its first answer, not a version conflict", async () => {
+    const { updatePlaylistAction } = await import("@/server/actions/playlists");
+    const { seedDemoUser, savePlaylist, as, versionItems } = await import("./helpers");
+    const account = await seedDemoUser();
+    const p = await savePlaylist(account.user.id);
+    const items = await versionItems(p.id, 1);
+    const input = { idempotencyKey: KEY, id: p.id, expectedVersion: 1, name: "Renamed", description: "", targetDurationMs: p.targetDurationMs, items: items.slice(1), reason: "edited" };
+    const first = await as(account.jar, () => updatePlaylistAction(input));
+    const again = await as(account.jar, () => updatePlaylistAction(input));
+    expect(first).toEqual({ ok: true, data: { version: 2 } });
+    expect(again).toEqual({ ok: true, data: { version: 2 } });
+    // A different press on the same stale version is still a conflict.
+    const other = await as(account.jar, () => updatePlaylistAction({ ...input, idempotencyKey: "1b2e8f4c-1d2e-4f5a-9b8c-7d6e5f4a3b2c" }));
+    expect(other.ok ? null : other.code).toBe("conflict");
+  });
+});
+
+describe("refresh runs marked seen", () => {
+  it("opening one playlist's history marks only that playlist's runs", async () => {
+    const { markRunsSeenAction } = await import("@/server/actions/automation");
+    const { seedDemoUser, savePlaylist, as } = await import("./helpers");
+    const account = await seedDemoUser();
+    const [one, two] = [await savePlaylist(account.user.id), await savePlaylist(account.user.id)];
+    for (const p of [one, two]) await db().insert(schema.refreshRuns).values({ playlistId: p.id, userId: account.user.id, trigger: "schedule", status: "succeeded", finishedAt: new Date() });
+    expect((await as(account.jar, () => markRunsSeenAction({ playlistId: one.id }))).ok).toBe(true);
+    const runs = await db().select().from(schema.refreshRuns);
+    expect(runs.find((r) => r.playlistId === one.id)!.seenAt).not.toBeNull();
+    expect(runs.find((r) => r.playlistId === two.id)!.seenAt).toBeNull();
+  });
+});
