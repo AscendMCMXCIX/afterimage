@@ -50,6 +50,8 @@ export interface Reference {
   label: string;
   /** Secondary line for display (artist names, owner). */
   sublabel?: string;
+  /** Where the id comes from: the music service (default) or MusicBrainz (curation v2 artist picker). */
+  source?: "musicbrainz";
   imageUrl?: string | null;
 }
 
@@ -79,6 +81,8 @@ export interface GenerationRequest {
   advanced?: AdvancedControls;
   /** Seed for reproducible results; set by the server. */
   seed?: number;
+  /** Curation v2 state (src/lib/curation-state.ts); absent for playlists made by the v1 engine. */
+  curation?: import("./curation-state").CurationState;
 }
 
 /** The musical identity a managed playlist keeps across refreshes (prevents genre drift). */

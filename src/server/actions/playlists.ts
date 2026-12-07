@@ -19,6 +19,9 @@ import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, release
 import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
+import { getFeatureFlags } from "../settings";
+import { nextCurationState, refreshV2, reorderV2 } from "../curation/engine";
+import { curationStateSchema } from "@/lib/curation-state";
 
 async function member() {
   const user = await requireUser();
@@ -168,6 +171,8 @@ export interface Proposal {
   removedItems: PlaylistItem[];
   notes: string[];
   externalChange: boolean;
+  /** v2 only: the track-to-recording map and rotation memory after this proposal, saved on apply. */
+  curation?: { recordings: Record<string, string>; recentlyRemoved: string[] };
 }
 
 /**
@@ -195,22 +200,37 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       }
     }
     const seed = hashString(`${playlist.id}:${Date.now()}`);
-    const identity = playlist.identity ?? buildIdentity(items, null);
+    const flags = await getFeatureFlags();
+    const state = flags.curationV2 ? playlist.request?.curation : undefined;
+    // v2 builds nothing from Spotify genres; the v1 identity is only computed for v1 playlists.
+    const identity = () => playlist.identity ?? buildIdentity(items, null);
     let proposed: PlaylistItem[];
-    if (data.mode === "preserve") {
+    let curation: Proposal["curation"];
+    if (data.mode === "preserve" && state) {
+      const out = await reorderV2({ items, state });
+      proposed = out.items;
+      notes.push(...out.notes);
+    } else if (data.mode === "preserve") {
       proposed = sequence(items, { seed });
       notes.push("Track selection unchanged; only the order was optimised. Pinned tracks stay where they are.");
     } else {
       const allowance = await allowanceFor(user);
       proposed = await withAllowance(allowance, { userId: user.id }, "generate", async () => {
         const catalog = await catalogFor(user.id);
+        if (state) {
+          // v2: refresh rotates a share; rebuild rotates everything that is not locked or pinned.
+          const out = await refreshV2({ source: catalog, userId: user.id, flags }, { items, state, targetDurationMs: playlist.targetDurationMs, rotationPercent: data.mode === "smart" ? data.rotationPercent : 100 });
+          notes.push(...out.notes);
+          curation = { recordings: out.state.recordings, recentlyRemoved: out.state.recentlyRemoved };
+          return out.items;
+        }
         const feedback = await userFeedback(user.id);
         if (data.mode === "smart") {
-          const out = await refreshPlaylist({ source: catalog, feedback, maxCalls: 40 }, { items, identity, targetDurationMs: playlist.targetDurationMs, rotationPercent: data.rotationPercent, memory: await rotationMemory(playlist.id), seed });
+          const out = await refreshPlaylist({ source: catalog, feedback, maxCalls: 40 }, { items, identity: identity(), targetDurationMs: playlist.targetDurationMs, rotationPercent: data.rotationPercent, memory: await rotationMemory(playlist.id), seed });
           notes.push(...out.notes);
           return out.items;
         }
-        const out = await rebuildPlaylist({ source: catalog, feedback, maxCalls: 60 }, { items, identity, targetDurationMs: playlist.targetDurationMs, seed });
+        const out = await rebuildPlaylist({ source: catalog, feedback, maxCalls: 60 }, { items, identity: identity(), targetDurationMs: playlist.targetDurationMs, seed });
         notes.push("A new selection in the same direction. Locked tracks are kept.", ...out.summary.notes);
         return out.items;
       });
@@ -226,6 +246,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       removedItems: items.filter((i) => removedKeys.has(trackKey(i.track))),
       notes,
       externalChange,
+      ...(curation ? { curation } : {}),
     };
   });
 }
@@ -234,18 +255,21 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
 export async function applyProposalAction(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
   return run("action.apply", async () => {
     const user = await member();
-    const data = z.object({ id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional() }).parse(input);
+    const data = z.object({ id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional() }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.id);
+    // v2: the stored intent stays the server's; only the map for tracks in this list is taken from the proposal.
+    const stored = playlist.request?.curation;
+    const request = stored && data.curation && playlist.request ? { ...playlist.request, curation: nextCurationState(stored, data.items as PlaylistItem[], data.curation) } : playlist.request;
     const allowance = await allowanceFor(user);
     const reason = data.mode === "preserve" ? "optimised" : data.mode === "smart" ? "refreshed" : "rebuilt";
     if (data.target === "new") {
       if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
-      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request: playlist.request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
+      const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
       revalidatePath("/playlists");
       return { id: p.id, version: 1 };
     }
     if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
-    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept });
+    const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(request !== playlist.request ? { patch: { request } } : {}) });
     revalidatePath(`/playlists/${playlist.id}`);
     return { id: playlist.id, version };
   });

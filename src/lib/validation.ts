@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IMAGE_ORIGINS } from "./preview-policy";
+import { curationStateSchema } from "./curation-state";
 
 /*
   Validation for everything the browser sends to server actions. Sizes are capped, URLs are limited
@@ -68,6 +69,7 @@ export const referenceSchema = z.object({
   label: text(300).pipe(z.string().min(1)),
   sublabel: text(300).optional(),
   imageUrl: imageUrl.optional(),
+  source: z.literal("musicbrainz").optional(),
 });
 
 export const advancedSchema = z
@@ -92,6 +94,7 @@ export const generationRequestSchema = z.object({
   targetDurationMs: z.number().int().min(10 * 60_000).max(10 * 60 * 60_000),
   references: z.array(referenceSchema).max(12),
   advanced: advancedSchema,
+  curation: curationStateSchema.optional(),
 });
 
 export const identitySchema = z.object({

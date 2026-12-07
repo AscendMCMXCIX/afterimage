@@ -355,3 +355,40 @@ export const ownerNotifications = pgTable(
   },
   (t) => [uniqueIndex("owner_notifications_open").on(t.dedupeKey).where(sql`${t.readAt} is null`), index("owner_notifications_last").on(t.lastAt)],
 );
+
+/**
+ * Curation v2: cached metadata from open music databases (MusicBrainz, ListenBrainz). Independent
+ * data only, with its source and licence; never Spotify data. Expired rows are purged by the tick.
+ */
+export const metadataCache = pgTable(
+  "metadata_cache",
+  {
+    key: text("key").primaryKey(),
+    value: jsonb("value").notNull(),
+    source: text("source").notNull(),
+    licence: text("licence").notNull(),
+    fetchedAt: ts("fetched_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at").notNull(),
+  },
+  (t) => [index("metadata_cache_expires").on(t.expiresAt)],
+);
+
+/** Curation v2: AI request-reading spend per UTC day, in millionths of a US dollar. Counts only. */
+export const aiUsageDaily = pgTable("ai_usage_daily", {
+  day: date("day").primaryKey(),
+  usdMicros: integer("usd_micros").notNull().default(0),
+  calls: integer("calls").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * Curation v2: a member's optional preferences (src/curation/preferences/profile.ts), from what
+ * they set and the feedback they give in AFTERIMAGE. Never from Spotify listening activity.
+ */
+export const userPreferences = pgTable("user_preferences", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  profile: jsonb("profile").notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});

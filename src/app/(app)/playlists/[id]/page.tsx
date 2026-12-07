@@ -115,7 +115,7 @@ export default async function PlaylistPage({ params, searchParams }: { params: P
       </nav>
 
       {tab === "tracks" ? (
-        <Editor key={playlist.currentVersion} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.allowance.limits.maxDurationMinutes} signedIn />
+        <Editor key={playlist.currentVersion} mode="saved" playlistId={playlist.id} version={playlist.currentVersion} linked={linked} name={playlist.name} description={playlist.description} targetDurationMs={playlist.targetDurationMs} items={items} identity={identity} provider={playlist.provider ?? ctx.provider ?? "demo"} maxDurationMinutes={ctx.allowance.limits.maxDurationMinutes} curation={playlist.request?.curation} signedIn />
       ) : null}
       {tab === "refresh" ? <ModesPanel playlistId={playlist.id} origin={playlist.origin} linked={linked} /> : null}
       {tab === "automation" ? (

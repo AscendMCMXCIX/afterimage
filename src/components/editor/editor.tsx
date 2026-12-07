@@ -1,5 +1,6 @@
 "use client";
 
+import type { CurationState } from "@/lib/curation-state";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -96,6 +97,8 @@ interface Base {
   provider: ProviderId;
   maxDurationMinutes: number;
   signedIn: boolean;
+  /** Curation v2 state of a saved playlist (drafts carry it in request.curation). */
+  curation?: CurationState;
 }
 
 export type EditorProps = Base &
@@ -258,6 +261,7 @@ export function Editor(props: EditorProps) {
           index,
           identity: props.identity,
           targetDurationMs,
+          curation: props.curation ?? (props.mode === "draft" ? props.request?.curation : undefined),
         }).then((res) => {
           if (req !== replaceSeq.current) return;
           if (res.ok)
@@ -390,6 +394,7 @@ export function Editor(props: EditorProps) {
         index: next.length - 1,
         identity: props.identity,
         targetDurationMs,
+        curation: props.curation ?? (props.mode === "draft" ? props.request?.curation : undefined),
       });
       if (!res.ok) {
         setStatus({ tone: "bad", text: res.error });

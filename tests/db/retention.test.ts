@@ -9,7 +9,7 @@ const dayString = (days: number) => ago(days).toISOString().slice(0, 10);
 
 describe("purgeExpiredRecords", () => {
   let result: Record<string, number>;
-  let kept: Record<"security" | "errors" | "audit" | "jobs" | "usage" | "api" | "history" | "historyAll" | "users" | "playlists", string[]>;
+  let kept: Record<"security" | "errors" | "audit" | "jobs" | "usage" | "api" | "history" | "historyAll" | "users" | "playlists" | "metadata", string[]>;
 
   beforeAll(async () => {
     await truncateAll();
@@ -54,6 +54,12 @@ describe("purgeExpiredRecords", () => {
       { playlistId: playlist.id, trackKey: "keep", event: "removed", at: ago(r.trackHistory - 1) },
     ]);
 
+    await db().insert(schema.metadataCache).values([
+      { key: "rec:old", value: {}, source: "test", licence: "CC0", fetchedAt: ago(90), expiresAt: ago(31) },
+      { key: "rec:stale", value: {}, source: "test", licence: "CC0", fetchedAt: ago(40), expiresAt: ago(5) },
+      { key: "rec:fresh", value: {}, source: "test", licence: "CC0", fetchedAt: ago(1), expiresAt: ago(-5) },
+    ]);
+
     result = await purgeExpiredRecords();
     kept = {
       security: (await db().select().from(schema.securityEvents)).map((x) => x.kind),
@@ -66,12 +72,17 @@ describe("purgeExpiredRecords", () => {
       historyAll: (await db().select().from(schema.trackHistory)).map((x) => x.trackKey),
       users: (await db().select().from(schema.users)).map((x) => x.id),
       playlists: (await db().select().from(schema.playlists)).map((x) => x.id),
+      metadata: (await db().select().from(schema.metadataCache)).map((x) => x.key).sort(),
     };
     expect(kept.historyAll.length).toBe(baseHistory + 1);
   });
 
   it("reports what it removed", () => {
-    expect(result).toEqual({ securityEvents: 1, appErrors: 1, auditLog: 1, failedJobs: 2, succeededJobs: 1, usageEvents: 1, apiUsage: 1, trackHistory: 1 });
+    expect(result).toEqual({ securityEvents: 1, appErrors: 1, auditLog: 1, failedJobs: 2, succeededJobs: 1, usageEvents: 1, apiUsage: 1, trackHistory: 1, metadataCache: 1 });
+  });
+
+  it("keeps expired metadata for 30 days as a stale fallback, then removes it", () => {
+    expect(kept.metadata).toEqual(["rec:fresh", "rec:stale"]);
   });
 
   it("keeps everything inside its retention period", () => {

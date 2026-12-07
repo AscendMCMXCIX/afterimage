@@ -9,7 +9,8 @@ import type { RecordingMetadata } from "./types";
 import type { MetadataProvider } from "./types";
 
 export interface MetadataCache {
-  getMany(keys: string[]): Promise<Map<string, unknown>>;
+  /** Fresh entries only, unless allowStale: then expired ones still held are returned too. */
+  getMany(keys: string[], opts?: { allowStale?: boolean }): Promise<Map<string, unknown>>;
   setMany(entries: { key: string; value: unknown; source: string; licence: string; ttlMs: number }[]): Promise<void>;
 }
 
@@ -17,11 +18,11 @@ export function memoryCache(now: () => number = Date.now): MetadataCache & { siz
   const m = new Map<string, { value: unknown; expires: number }>();
   return {
     size: () => m.size,
-    async getMany(keys) {
+    async getMany(keys, opts) {
       const out = new Map<string, unknown>();
       for (const k of keys) {
         const e = m.get(k);
-        if (e && e.expires > now()) out.set(k, e.value);
+        if (e && (opts?.allowStale || e.expires > now())) out.set(k, e.value);
       }
       return out;
     },
@@ -34,12 +35,22 @@ export function memoryCache(now: () => number = Date.now): MetadataCache & { siz
 const DAY = 24 * 60 * 60 * 1000;
 export const TTL = { recording: 30 * DAY, candidates: 2 * DAY, artistSearch: 7 * DAY };
 
-/** Wraps a provider with the cache. A provider failure falls back to whatever the cache holds. */
+/**
+ * Wraps a provider with the cache. A provider failure falls back to whatever the cache still holds,
+ * expired entries included (the database keeps them for 30 days past expiry for this).
+ */
 export function cachedProvider(inner: MetadataProvider, cache: MetadataCache): MetadataProvider {
   const candidates = async <T>(key: string, fetcher: () => Promise<T>): Promise<T> => {
     const hit = (await cache.getMany([key])).get(key);
     if (hit !== undefined) return hit as T;
-    const value = await fetcher();
+    let value: T;
+    try {
+      value = await fetcher();
+    } catch (err) {
+      const stale = (await cache.getMany([key], { allowStale: true })).get(key);
+      if (stale !== undefined) return stale as T;
+      throw err;
+    }
     await cache.setMany([{ key, value, source: inner.source, licence: "CC0-1.0", ttlMs: TTL.candidates }]);
     return value;
   };
@@ -63,7 +74,12 @@ export function cachedProvider(inner: MetadataProvider, cache: MetadataCache): M
           await cache.setMany([...fresh.values()].map((v) => ({ key: `rec:${v.recording.mbid}`, value: v, source: v.source, licence: `${v.licence}; tags ${v.tagLicence}`, ttlMs: TTL.recording })));
           for (const [k, v] of fresh) out.set(k, v);
         } catch (err) {
-          // Serve what the cache has; fail only when it has nothing.
+          // Serve what the cache has, expired entries included; fail only when it has nothing.
+          const stale = await cache.getMany(missing.map((m) => `rec:${m}`), { allowStale: true });
+          for (const m of missing) {
+            const v = stale.get(`rec:${m}`) as RecordingMetadata | undefined;
+            if (v) out.set(m, v);
+          }
           if (!out.size) throw err;
         }
       }

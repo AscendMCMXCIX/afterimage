@@ -1,5 +1,6 @@
 import { requirePageOwner } from "@/server/auth/guards";
-import { getFeatureFlags, getUsageLimitSettings, LIMIT_RANGES } from "@/server/settings";
+import { AI_BUDGET_MAX_USD, getFeatureFlags, getUsageLimitSettings, LIMIT_RANGES } from "@/server/settings";
+import { anthropicConfigured } from "@/server/env";
 import { resetUsageLimitsAction } from "@/server/actions/admin";
 import { DEFAULT_LIMITS } from "@/lib/limits";
 import { formatDateTime } from "@/lib/format";
@@ -24,7 +25,7 @@ export default async function AdminSettingsPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-4">
           <Panel title="Features">
-            <FlagsForm initial={flags} />
+            <FlagsForm initial={flags} aiKeyConfigured={anthropicConfigured()} aiBudgetMax={AI_BUDGET_MAX_USD} />
           </Panel>
           <Panel title="Inactive accounts" description={`Unused for ${formatCount(INACTIVE_DAYS)} days: scheduled; deleted ${formatCount(NOTICE_DAYS)} days later unless used again.`}>
             <p className="text-sm text-fg-muted">

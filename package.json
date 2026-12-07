@@ -25,7 +25,8 @@
     "preview:invite": "tsx scripts/create-invite.ts",
     "eval:engine": "tsx scripts/eval-engine.ts",
     "secrets:scan": "node scripts/secret-scan.mjs",
-    "eval:quality": "tsx scripts/eval/run.ts"
+    "eval:quality": "tsx scripts/eval/run.ts",
+    "eval:compare": "tsx scripts/eval/compare.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

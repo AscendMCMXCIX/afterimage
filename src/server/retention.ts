@@ -1,6 +1,7 @@
 import "server-only";
 import { and, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "./db";
+import { purgeExpiredMetadata } from "./curation/cache";
 
 /*
   Retention periods, enforced by the scheduler's hourly housekeeping (src/server/jobs/tick.ts).
@@ -24,7 +25,7 @@ const olderThan = (days: number) => sql`now() - make_interval(days => ${days})`;
 export async function purgeExpiredRecords(): Promise<Record<string, number>> {
   const d = db();
   const r = RETENTION_DAYS;
-  const [security, errors, audit, failedJobs, okJobs, usage, api, history] = await Promise.all([
+  const [security, errors, audit, failedJobs, okJobs, usage, api, history, metadata] = await Promise.all([
     d.delete(schema.securityEvents).where(lt(schema.securityEvents.createdAt, olderThan(r.securityEvents))).returning({ id: schema.securityEvents.id }),
     d.delete(schema.appErrors).where(lt(schema.appErrors.createdAt, olderThan(r.appErrors))).returning({ id: schema.appErrors.id }),
     d.delete(schema.auditLog).where(lt(schema.auditLog.createdAt, olderThan(r.auditLog))).returning({ id: schema.auditLog.id }),
@@ -33,6 +34,8 @@ export async function purgeExpiredRecords(): Promise<Record<string, number>> {
     d.delete(schema.usageEvents).where(lt(schema.usageEvents.createdAt, olderThan(r.usageEvents))).returning({ id: schema.usageEvents.id }),
     d.delete(schema.apiUsage).where(lt(schema.apiUsage.day, sql`(current_date - ${r.apiUsage}::int)`)).returning({ day: schema.apiUsage.day }),
     d.delete(schema.trackHistory).where(lt(schema.trackHistory.at, olderThan(r.trackHistory))).returning({ id: schema.trackHistory.id }),
+    // Open music metadata past its cache lifetime (docs/CURATION_ENGINE.md).
+    purgeExpiredMetadata(),
   ]);
-  return { securityEvents: security.length, appErrors: errors.length, auditLog: audit.length, failedJobs: failedJobs.length, succeededJobs: okJobs.length, usageEvents: usage.length, apiUsage: api.length, trackHistory: history.length };
+  return { securityEvents: security.length, appErrors: errors.length, auditLog: audit.length, failedJobs: failedJobs.length, succeededJobs: okJobs.length, usageEvents: usage.length, apiUsage: api.length, trackHistory: history.length, metadataCache: metadata };
 }

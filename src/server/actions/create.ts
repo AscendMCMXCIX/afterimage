@@ -17,6 +17,8 @@ import { userFeedback } from "../playlists";
 import { guestKey } from "../guest";
 import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
+import { curationStateSchema } from "@/lib/curation-state";
+import { generateV2, replacementsV2 } from "../curation/engine";
 import type { Track } from "@/lib/playlist-types";
 
 /** Who is asking: a signed-in user, or a guest admitted by the preview (verified first, before any other work). */
@@ -94,8 +96,11 @@ export async function generateAction(input: unknown): Promise<ActionResult<Playl
     const request = generationRequestSchema.parse(input);
     const allowance = await allowanceFor(who.user);
     if (request.targetDurationMs > allowance.limits.maxDurationMinutes * 60_000) throw new LimitError(`Playlists can be up to ${Math.round(allowance.limits.maxDurationMinutes / 60)} hours long.`);
+    const flags = await getFeatureFlags();
     const draft = await withAllowance(allowance, who.subject, "generate", async () => {
       const source = await catalogFor(who.user?.id ?? null);
+      // Curation engine v2 (docs/CURATION_ENGINE.md): independent data chooses, Spotify only matches.
+      if (flags.curationV2) return generateV2({ source, userId: who.user?.id ?? null, flags }, request);
       let playlistTracks: ((id: string) => Promise<Track[]>) | undefined;
       if (who.user && request.references.some((r) => r.kind === "playlist")) {
         const lib = await libraryFor(who.user.id).catch(() => null);
@@ -109,7 +114,7 @@ export async function generateAction(input: unknown): Promise<ActionResult<Playl
   });
 }
 
-const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000) });
+const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000), curation: curationStateSchema.optional() });
 
 export interface Suggestion {
   item: PlaylistItem;
@@ -122,8 +127,10 @@ export async function suggestReplacementsAction(input: unknown): Promise<ActionR
     const parsed = replaceInput.parse(input);
     if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
     const allowance = await allowanceFor(who.user);
+    const flags = await getFeatureFlags();
     const suggestions = await withAllowance(allowance, who.subject, "replace", async () => {
       const source = await catalogFor(who.user?.id ?? null);
+      if (flags.curationV2 && parsed.curation) return replacementsV2({ source, userId: who.user?.id ?? null, flags }, { items: parsed.items as PlaylistItem[], index: parsed.index, state: parsed.curation, targetDurationMs: parsed.targetDurationMs });
       const feedback = who.user ? await userFeedback(who.user.id) : undefined;
       return replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });
     });

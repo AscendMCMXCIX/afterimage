@@ -50,7 +50,7 @@ export function ModesPanel({ playlistId, origin, linked }: { playlistId: string;
     if (!proposal) return;
     setApplying(target);
     setError(null);
-    const res = await applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target });
+    const res = await applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation });
     setApplying(null);
     if (!res.ok) return setError(res.error);
     setProposal(null);

@@ -15,6 +15,7 @@ import { managedLimitProblem, scheduleProblem, withinManagedLimit } from "../aut
 import { errorMessage, log } from "../log";
 import { getFeatureFlags } from "../settings";
 import { settleOwnerRole } from "../auth/session";
+import { refreshV2 } from "../curation/engine";
 
 /*
   One playlist refresh (scheduled or "refresh now"). The steps follow docs/AUTOMATION.md:
@@ -103,6 +104,10 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       return { status: "succeeded", message: "Resumed" };
     }
 
+    // Curation v2 (docs/CURATION_ENGINE.md) runs only for playlists it made, and only while switched on.
+    const flags = await getFeatureFlags();
+    const v2State = flags.curationV2 ? playlist.request?.curation : undefined;
+
     // 2–3. External changes.
     let base = playlist;
     let items = await currentItems(playlist);
@@ -122,19 +127,27 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       }
       const adopted = adoptRemote(items, remote.remoteTracks);
       const catalog = await catalogFor(user.id);
-      const enriched = await catalog.enrichGenres(adopted.map((i) => i.track));
+      // v2 never reads Spotify genres: tracks added elsewhere are kept as they are, unjudged.
+      const enriched = v2State ? adopted.map((i) => i.track) : await catalog.enrichGenres(adopted.map((i) => i.track));
       items = adopted.map((i, k) => ({ ...i, track: enriched[k] ?? i.track }));
       const v = await addVersion(db(), base, items, { reason: "external", author: "automation", note: "Edits made outside AFTERIMAGE were kept as the new starting point.", keep: allowance.limits.versionsKept, patch: { providerSnapshotId: remote.snapshotId } });
       base = { ...base, currentVersion: v, providerSnapshotId: remote.snapshotId };
     }
 
     // 4. Rotation.
-    const identity = base.identity ?? buildIdentity(items, null);
+    // v2 builds no identity from Spotify genres; v1 keeps its own behaviour.
+    const identity = base.identity ?? (v2State ? null : buildIdentity(items, null));
     const catalog = await catalogFor(user.id);
     const memory = await rotationMemory(playlist.id);
     const feedback = await userFeedback(user.id);
     const seed = hashString(`${playlist.id}:${runId}`);
-    const out = await refreshPlaylist({ source: catalog, feedback, maxCalls: 40 }, { items, identity, targetDurationMs: base.targetDurationMs, rotationPercent: rotation, memory, seed });
+    let request = base.request;
+    const out = v2State && base.request
+      ? await refreshV2({ source: catalog, userId: user.id, flags }, { items, state: v2State, targetDurationMs: base.targetDurationMs, rotationPercent: rotation }).then((r) => {
+          request = { ...base.request!, curation: r.state };
+          return r;
+        })
+      : await refreshPlaylist({ source: catalog, feedback, maxCalls: 40 }, { items, identity: identity ?? buildIdentity(items, null), targetDurationMs: base.targetDurationMs, rotationPercent: rotation, memory, seed });
     const diff = diffPlaylists(items, out.items);
     if (diff.added.length === 0 && diff.removed.length === 0) {
       await finish("succeeded", out.notes.join(" ") || "No suitable changes were found this time; the playlist was left as it was.", { fromVersion: base.currentVersion, toVersion: base.currentVersion, externalChangeDetected });
@@ -143,7 +156,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     }
 
     // 5. Save, then write.
-    const version = await addVersion(db(), base, out.items, { reason: "refreshed", author: "automation", note: out.notes.join(" "), keep: allowance.limits.versionsKept, patch: identity === base.identity ? {} : { identity } });
+    const version = await addVersion(db(), base, out.items, { reason: "refreshed", author: "automation", note: out.notes.join(" "), keep: allowance.limits.versionsKept, patch: { ...(identity === base.identity || !identity ? {} : { identity }), ...(request === base.request ? {} : { request }) } });
     await db().update(schema.refreshRuns).set({ fromVersion: base.currentVersion, toVersion: version, added: diff.added.length, removed: diff.removed.length, externalChangeDetected }).where(eq(schema.refreshRuns.id, runId));
     if (base.providerPlaylistId) {
       // Last check right before writing: if the playlist changed again in the meantime, don't overwrite it.

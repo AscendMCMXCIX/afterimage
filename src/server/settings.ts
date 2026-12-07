@@ -25,9 +25,18 @@ export interface FeatureFlags {
   inactiveDeletion: boolean;
   /** Shown to everyone when set. */
   maintenanceMessage: string | null;
+  /** Curation engine v2 (docs/CURATION_ENGINE.md). Off: the v1 engine runs. */
+  curationV2: boolean;
+  /** Optional AI reading of request text (v2 only; also needs ANTHROPIC_API_KEY). */
+  aiInterpreter: boolean;
+  /** Most the AI reading may cost in a UTC day, in US dollars. */
+  aiDailyBudgetUsd: number;
 }
 
-export const DEFAULT_FEATURE_FLAGS: FeatureFlags = { guestMode: true, newAccounts: true, automation: true, inactiveDeletion: true, maintenanceMessage: null };
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = { guestMode: true, newAccounts: true, automation: true, inactiveDeletion: true, maintenanceMessage: null, curationV2: false, aiInterpreter: false, aiDailyBudgetUsd: 0.5 };
+
+/** The highest daily AI budget the dashboard accepts, in US dollars. */
+export const AI_BUDGET_MAX_USD = 20;
 
 export const featureFlagsSchema = z.object({
   guestMode: z.boolean(),
@@ -40,6 +49,9 @@ export const featureFlagsSchema = z.object({
     .transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, " ").trim())
     .nullable()
     .transform((s) => (s ? s : null)),
+  curationV2: z.boolean().default(false),
+  aiInterpreter: z.boolean().default(false),
+  aiDailyBudgetUsd: z.number().min(0, "The AI budget can't be negative.").max(AI_BUDGET_MAX_USD, `Keep the AI budget at or under US$${AI_BUDGET_MAX_USD} a day.`).default(0.5),
 });
 
 const FLAGS_KEY = "feature_flags";
@@ -47,9 +59,10 @@ const LIMITS_KEY = "usage_limits";
 
 function readFlags(value: unknown): FeatureFlags {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  const bool = (k: keyof FeatureFlags) => (typeof v[k] === "boolean" ? (v[k] as boolean) : (DEFAULT_FEATURE_FLAGS[k] as boolean));
+  const bool = (k: "guestMode" | "newAccounts" | "automation" | "inactiveDeletion" | "curationV2" | "aiInterpreter") => (typeof v[k] === "boolean" ? (v[k] as boolean) : (DEFAULT_FEATURE_FLAGS[k] as boolean));
   const msg = typeof v.maintenanceMessage === "string" && v.maintenanceMessage.trim() ? v.maintenanceMessage.trim().slice(0, 280) : null;
-  return { guestMode: bool("guestMode"), newAccounts: bool("newAccounts"), automation: bool("automation"), inactiveDeletion: bool("inactiveDeletion"), maintenanceMessage: msg };
+  const budget = typeof v.aiDailyBudgetUsd === "number" && Number.isFinite(v.aiDailyBudgetUsd) ? Math.min(AI_BUDGET_MAX_USD, Math.max(0, v.aiDailyBudgetUsd)) : DEFAULT_FEATURE_FLAGS.aiDailyBudgetUsd;
+  return { guestMode: bool("guestMode"), newAccounts: bool("newAccounts"), automation: bool("automation"), inactiveDeletion: bool("inactiveDeletion"), maintenanceMessage: msg, curationV2: bool("curationV2"), aiInterpreter: bool("aiInterpreter"), aiDailyBudgetUsd: budget };
 }
 
 async function readSetting(key: string): Promise<{ value: unknown; updatedAt: Date; updatedBy: string | null } | null> {

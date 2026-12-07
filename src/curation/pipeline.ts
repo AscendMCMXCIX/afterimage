@@ -99,6 +99,8 @@ export function shouldAskAi(parsed: ReturnType<typeof parseText>, text: string):
 
 export interface RankedPool {
   kept: Scored[];
+  /** Every candidate with its score, before the hard constraints (refresh checks current tracks against them). */
+  scored: Scored[];
   rejected: Rejection[];
   limitations: string[];
 }
@@ -149,7 +151,7 @@ export async function rankPool(deps: CurationDeps, intent: IntentProfile, target
 
   const scored = scoreAll(candidates, intent, { thisYear: now.getUTCFullYear() });
   const { kept, rejected } = applyConstraints(scored, intent);
-  return { kept, rejected, limitations };
+  return { kept, scored, rejected, limitations };
 }
 
 export async function curate(deps: CurationDeps, req: CurationRequest): Promise<CurationResult> {

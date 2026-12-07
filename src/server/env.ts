@@ -21,6 +21,10 @@ const schema = z.object({
   PREVIEW_MODE: z.enum(["private", "open"]).optional(),
   AFTERIMAGE_DEMO_MODE: z.enum(["0", "1"]).optional(),
   VERCEL_ENV: z.string().optional(),
+  /** Optional: the AI reading of request text (docs/CURATION_ENGINE.md). Unset keeps it off. */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  /** Optional model override for the AI reading; defaults to src/curation/intent/ai.ts. */
+  AFTERIMAGE_AI_MODEL: z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -73,6 +77,10 @@ export function isDemoMode(): boolean {
   if (e.AFTERIMAGE_DEMO_MODE !== "1") return false;
   if (e.VERCEL_ENV || appUrlIsPublic()) return false;
   return true;
+}
+
+export function anthropicConfigured(): boolean {
+  return !!env().ANTHROPIC_API_KEY;
 }
 
 export function spotifyConfigured(): boolean {
