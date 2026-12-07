@@ -1,18 +1,20 @@
 "use client";
 
 /*
-  The playlist being opened: what the list already knows about it (its name and size), so the
-  loading screen can show them at once, and where it was opened from, so the shell can show that
-  loading screen immediately, even while Next.js is still waiting for the page (a link pressed
-  before its prefetch has come back shows nothing at all until the page arrives).
-  In memory only, for one navigation; nothing is stored.
+  The page being opened by a press of a navigation or playlist link: where it goes, what the
+  pressed link already knew (a playlist's name and size), and where it was pressed, so the shell
+  can show that page's loading screen at once (OpeningBoundary). In memory only, for one
+  navigation; nothing is stored.
 */
 
 export interface Opening {
-  id: string;
-  name: string;
-  summary: string;
-  /** The page it was pressed on, and when; set by setOpening. */
+  /** Where the press goes. */
+  href: string;
+  /** For a playlist: what the list already knew about it. */
+  id?: string;
+  name?: string;
+  summary?: string;
+  /** The page it was pressed on, and when; set by setPending. */
   from?: string;
   at?: number;
   /** The navigation has left `from` (or was given up on). */
@@ -24,12 +26,18 @@ let current: Opening | null = null;
 const listeners = new Set<Listener>();
 const emit = () => listeners.forEach((l) => l());
 
-export function setOpening(o: Opening): void {
+/** A link to `href` was pressed (a plain click, not a new tab). */
+export function setPending(o: Opening): void {
   current = { ...o, from: typeof window === "undefined" ? undefined : window.location.pathname, at: Date.now(), settled: false };
   emit();
 }
 
-/** The navigation arrived somewhere else, or failed: stop showing the immediate loading screen. */
+/** A playlist link was pressed: its loading screen can show the name and size at once. */
+export function setOpening(o: { id: string; name: string; summary?: string }): void {
+  setPending({ href: `/playlists/${o.id}`, ...o });
+}
+
+/** The navigation arrived somewhere, or was given up on: stop showing the immediate loading screen. */
 export function settleOpening(): void {
   if (!current || current.settled) return;
   current = { ...current, settled: true };
@@ -43,3 +51,13 @@ export function subscribeOpening(l: Listener): () => void {
 
 export const getOpening = (): Opening | null => current;
 export const getServerOpening = (): Opening | null => null;
+
+/** The path part of an in-app href. */
+export function pathOf(href: string): string {
+  return href.split(/[?#]/)[0] || "/";
+}
+
+/** A plain left click without modifier keys: the page itself navigates. */
+export function isPlainClick(e: { defaultPrevented: boolean; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}

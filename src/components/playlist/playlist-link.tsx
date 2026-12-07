@@ -2,29 +2,36 @@
 
 import * as React from "react";
 import Link, { useLinkStatus } from "next/link";
-import { setOpening } from "./opening";
+import { isPlainClick, setOpening } from "./opening";
 import { Spinner } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 /*
-  A row in the playlist list. Pressing it gives feedback at once (pressed style, then a small
-  "Opening" spinner if the page isn't ready yet) and hands the name and size to the loading screen.
-  Next.js ignores a second click on the same link while it's on its way.
+  Every link that opens a playlist. Pressing it gives feedback at once: the playlist's loading
+  screen with its name (OpeningBoundary, src/components/playlist/opening-boundary.tsx), and for a
+  row in a list a pressed style and a small "Opening" spinner. Next.js ignores a second click on the
+  same link while it's on its way.
+
+  The playlist route deliberately has no loading.tsx: once a Suspense fallback has been shown,
+  React holds the real content back until at least 300 ms after it appeared, which made a
+  playlist that arrived in 90 ms show its tracks at about 400 ms. The loading screen shown here is
+  ordinary state, so the page appears the moment it arrives.
+
+  `variant="row"` (default) is a full-width list row; `variant="plain"` takes only `className`.
 */
 
-export function PlaylistLink({ id, name, summary, className, children }: { id: string; name: string; summary: string; className?: string; children: React.ReactNode }) {
+export function PlaylistLink({ id, name, summary = "", tab, variant = "row", className, children }: { id: string; name: string; summary?: string; tab?: "automation" | "history" | "refresh"; variant?: "row" | "plain"; className?: string; children: React.ReactNode }) {
   return (
     <Link
-      href={`/playlists/${id}`}
+      href={tab ? `/playlists/${id}?tab=${tab}` : `/playlists/${id}`}
       onClick={(e) => {
         // A new tab or window opens on its own; this page stays as it is.
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        setOpening({ id, name, summary });
+        if (isPlainClick(e)) setOpening({ id, name, summary });
       }}
-      className={cn("group relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-2 active:bg-surface-3 sm:gap-4 sm:px-4", className)}
+      className={variant === "row" ? cn("group relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-2 active:bg-surface-3 sm:gap-4 sm:px-4", className) : className}
     >
       {children}
-      <PendingHint />
+      {variant === "row" ? <PendingHint /> : null}
     </Link>
   );
 }

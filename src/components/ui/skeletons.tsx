@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 
 /*
-  Placeholders shown while a page's data arrives (each route's loading.tsx). They match the
+  Placeholders shown while a page's data arrives (src/components/shell/page-loading.tsx). They match the
   layout of the real page, so nothing jumps when it lands, and say in words what is loading
   (screen readers hear it once, politely). Under reduced motion the shimmer stops.
 */

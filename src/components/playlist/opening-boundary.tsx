@@ -2,24 +2,26 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { getOpening, getServerOpening, settleOpening, subscribeOpening } from "./opening";
-import { PlaylistLoading } from "./playlist-loading";
+import { getOpening, getServerOpening, pathOf, settleOpening, subscribeOpening } from "./opening";
+import { PageLoading } from "@/components/shell/page-loading";
 import { toast } from "@/components/ui/toaster";
 import { getConnectivity } from "@/lib/connectivity";
 
 /*
-  Shows the playlist's loading screen the moment a playlist is pressed, in place of the page it was
-  pressed on (kept mounted, only hidden), until the navigation leaves that page. Next.js shows its
-  own loading screen (loading.tsx) only once it knows the route; a press that lands before the
-  link's prefetch has come back would otherwise leave the old page on screen with no response
-  until the whole new page arrives. If nothing has arrived after `giveUpMs`, the old page comes
-  back with a message saying why, so it never looks stuck.
+  Shows the target page's loading screen the moment a navigation or playlist link is pressed, in
+  place of the page it was pressed on (kept mounted, only hidden), until the navigation leaves that
+  page. Without it a press shows nothing until the whole new page has arrived (and with
+  loading.tsx, a press before the link's prefetch is back still showed nothing, while a fast page
+  was held back 300 ms by React's Suspense throttle: src/components/shell/page-loading.tsx). If
+  nothing has arrived after `giveUpMs`, the old page comes back with a message saying why, so it
+  never looks stuck.
 */
 
 export function OpeningBoundary({ children, giveUpMs = 20_000 }: { children: React.ReactNode; giveUpMs?: number }) {
   const opening = React.useSyncExternalStore(subscribeOpening, getOpening, getServerOpening);
   const here = usePathname();
-  const waiting = !!opening && !opening.settled && opening.from === here && !here.startsWith(`/playlists/${opening.id}`);
+  const target = opening ? pathOf(opening.href) : null;
+  const waiting = !!opening && !opening.settled && opening.from === here && target !== here;
 
   // The navigation arrived (or went somewhere else): done.
   React.useEffect(() => {
@@ -32,14 +34,15 @@ export function OpeningBoundary({ children, giveUpMs = 20_000 }: { children: Rea
     const left = Math.max(0, giveUpMs - (Date.now() - (opening.at ?? Date.now())));
     const t = setTimeout(() => {
       settleOpening();
-      toast(getConnectivity() === "offline" ? "You're offline, so the playlist couldn't open. Try again once you're back online." : `“${opening.name}” is taking too long to open. Check your connection, then try again.`, "bad");
+      const what = opening.name ? `“${opening.name}”` : "This page";
+      toast(getConnectivity() === "offline" ? `You're offline, so ${opening.name ? "the playlist" : "the page"} couldn't open. Try again once you're back online.` : `${what} is taking too long to open. Check your connection, then try again.`, "bad");
     }, left);
     return () => clearTimeout(t);
   }, [waiting, opening, giveUpMs]);
 
   return (
     <>
-      {waiting ? <PlaylistLoading known={opening} /> : null}
+      {waiting && target ? <PageLoading path={target} known={opening.name ? { name: opening.name, summary: opening.summary } : undefined} /> : null}
       <div hidden={waiting}>
         {children}
       </div>

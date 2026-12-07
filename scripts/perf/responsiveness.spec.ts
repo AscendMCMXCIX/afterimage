@@ -196,6 +196,33 @@ test("search while another request is in flight: does it wait behind it?", async
   results.searchBehindSlowAction = { searchAloneMs: median(quiet), whileGeneratingHeld4s: busy };
 });
 
+test("opening a main page from the navigation: first visible response and content", async ({ page }) => {
+  await createSavedPlaylist(page, { genres: ["melodic bass"], minutes: 30 });
+  const nav = () => page.getByRole("navigation", { name: "Primary" }).filter({ visible: true });
+  const out: Record<string, { firstChangeMs: number; contentMs: number }> = {};
+  for (const delay of [0, 1500]) {
+    const first: number[] = [];
+    const content: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      await page.goto("/create");
+      await expect(page.getByRole("heading", { name: "Create a playlist" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const undo = await delayNavigations(page, delay);
+      await armFirstChange(page);
+      const t0 = await page.evaluate(() => performance.now());
+      await nav().getByRole("link", { name: "Playlists" }).click();
+      await expect(page.getByTestId("playlist-list")).toBeVisible({ timeout: 30_000 });
+      const t1 = await page.evaluate(() => performance.now());
+      const f = await page.evaluate(() => (window as unknown as { __first?: number }).__first ?? NaN);
+      first.push(Math.round(f - t0));
+      content.push(Math.round(t1 - t0));
+      await undo();
+    }
+    out[`serverDelay${delay}ms`] = { firstChangeMs: median(first), contentMs: median(content) };
+  }
+  results.openListFromNav = out;
+});
+
 test("server render time of the main pages (warm, median of 5)", async ({ page }) => {
   const id = await createSavedPlaylist(page, { genres: ["melodic bass"], minutes: 30 });
   const routes = ["/", "/playlists", `/playlists/${id}`, `/playlists/${id}?tab=history`, "/create", "/import", "/settings"];

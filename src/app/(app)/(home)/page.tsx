@@ -98,9 +98,9 @@ export default async function HomePage() {
                 <ul className="mt-2 flex flex-col gap-2">
                   {upcoming.map((u) => (
                     <li key={u.playlistId} className="text-sm">
-                      <Link href={`/playlists/${u.playlistId}?tab=automation`} className="block truncate text-fg hover:underline">
+                      <PlaylistLink id={u.playlistId} name={u.name} tab="automation" variant="plain" className="block truncate text-fg hover:underline active:opacity-70">
                         {u.name}
-                      </Link>
+                      </PlaylistLink>
                       <span className="text-xs text-fg-subtle">{u.nextRunAt ? formatDateTime(u.nextRunAt, tz) : ""}</span>
                     </li>
                   ))}
@@ -117,10 +117,10 @@ export default async function HomePage() {
                 <ul className="mt-2 flex flex-col gap-2.5">
                   {runs.map((r) => (
                     <li key={r.id} className="text-sm">
-                      <Link href={`/playlists/${r.playlistId}?tab=history`} className="flex items-center gap-2 text-fg hover:underline">
+                      <PlaylistLink id={r.playlistId} name={r.name} tab="history" variant="plain" className="flex items-center gap-2 text-fg hover:underline active:opacity-70">
                         <span className="truncate">{r.name}</span>
                         {r.status === "failed" ? <Badge tone="bad">Failed</Badge> : r.status === "skipped" ? <Badge tone="warn">Skipped</Badge> : null}
-                      </Link>
+                      </PlaylistLink>
                       <span className="text-xs text-fg-subtle">
                         {relativeTime(r.startedAt)}
                         {r.status === "succeeded" ? ` · ${r.added} added, ${r.removed} removed` : ""}

@@ -7,9 +7,9 @@ import { uuid } from "@/lib/validation";
 
 /**
  * The signed-in member and their playlist, or the not-found page. Run by the playlist's layout,
- * which sits above its loading screen, so a playlist that isn't theirs is refused with a real 404
- * before anything streams; the page calls it again and gets the same answer from this request's
- * cache (one query).
+ * above any loading screen, so a playlist that isn't theirs is refused with a real 404 before
+ * anything streams; the page calls it again and gets the same answer from this request's cache
+ * (one query).
  */
 export const ownedPlaylistForPage = cache(async (id: string) => {
   const user = await requirePageUser(`/playlists/${id}`);

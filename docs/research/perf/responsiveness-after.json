@@ -1,23 +1,24 @@
 {
-  "at": "2026-12-07T11:47:02.451Z",
+  "at": "2026-12-07T12:11:18.669Z",
   "label": "after",
   "results": {
     "openPlaylist": {
       "serverDelay0ms": {
-        "firstChangeMs": 49,
-        "contentMs": 405
+        "firstChangeMs": 39,
+        "contentMs": 168
       },
       "serverDelay1500ms": {
-        "firstChangeMs": 49,
-        "contentMs": 1900
+        "firstChangeMs": 45,
+        "contentMs": 1883
       },
       "coldPrefetchInFlight1500ms": {
+        "firstChangeMs": 50,
         "loadingScreenWithNameMs": [
-          50,
-          59,
-          62
+          57,
+          89,
+          65
         ],
-        "contentMs": 1908
+        "contentMs": 1889
       }
     },
     "failedSave": {
@@ -25,33 +26,43 @@
       "errorMessageShown": true
     },
     "searchBehindSlowAction": {
-      "searchAloneMs": 840,
+      "searchAloneMs": 835,
       "whileGeneratingHeld4s": [
         {
           "first": "results",
-          "ms": 801
+          "ms": 800
         },
         {
           "first": "results",
-          "ms": 798
+          "ms": 800
         }
       ]
     },
     "serverRenderMs": {
-      "/": 20,
-      "/playlists": 19,
+      "/": 17,
+      "/playlists": 13,
       "/playlists/:id": 22,
-      "/playlists/:id?tab=history": 22,
-      "/create": 24,
-      "/import": 18,
-      "/settings": 21
+      "/playlists/:id?tab=history": 17,
+      "/create": 15,
+      "/import": 13,
+      "/settings": 15
     },
     "firstVisitScriptKB": {
-      "/": 498,
-      "/playlists": 498,
-      "/playlists/:id": 656,
-      "/create": 645,
-      "/settings": 525
+      "/": 497,
+      "/playlists": 497,
+      "/playlists/:id": 659,
+      "/create": 648,
+      "/settings": 528
+    },
+    "openListFromNav": {
+      "serverDelay0ms": {
+        "firstChangeMs": 43,
+        "contentMs": 93
+      },
+      "serverDelay1500ms": {
+        "firstChangeMs": 43,
+        "contentMs": 1870
+      }
     }
   }
 }

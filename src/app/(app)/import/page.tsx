@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PlaylistLink } from "@/components/playlist/playlist-link";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { requirePageUser } from "@/server/auth/guards";
 import { db, schema } from "@/server/db";
@@ -116,9 +117,9 @@ function Row({ p, existing }: { p: PlaylistInfo; existing: string | null }) {
         <p className="truncate text-xs text-fg-subtle">{plural(p.trackCount, "track")}</p>
       </div>
       {existing ? (
-        <Link href={`/playlists/${existing}`} className={buttonClass("ghost", "sm")}>
+        <PlaylistLink id={existing} name={p.name} summary={plural(p.trackCount, "track")} variant="plain" className={buttonClass("ghost", "sm")}>
           Open
-        </Link>
+        </PlaylistLink>
       ) : (
         <ImportButton providerPlaylistId={p.id} name={p.name} disabled={p.trackCount === 0} />
       )}
