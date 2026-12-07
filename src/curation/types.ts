@@ -35,6 +35,8 @@ export interface ArtistCredit {
   /** MusicBrainz artist id (or a demo id). */
   mbid: string;
   name: string;
+  /** MusicBrainz's note that tells two artists with the same name apart. Display only. */
+  disambiguation?: string;
 }
 
 /** A recording chosen from independent data. Identity is the MusicBrainz recording id. */
