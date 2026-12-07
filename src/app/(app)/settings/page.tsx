@@ -11,6 +11,7 @@ import { buttonClass } from "@/components/ui/button";
 import { PreferencesForm } from "@/components/settings/preferences-form";
 import { FeedbackList } from "@/components/settings/feedback-list";
 import { DangerZone } from "@/components/settings/danger-zone";
+import { SignOutForm } from "@/components/settings/sign-out-form";
 import { MusicProfileForm } from "@/components/settings/music-profile-form";
 import { getFeatureFlags } from "@/server/settings";
 import { CONTEXT_LABELS, loadPreferences } from "@/server/curation/engine";
@@ -61,9 +62,7 @@ export default async function SettingsPage() {
                 {ctx.connection?.status === "active" ? "Reconnect or switch account" : "Reconnect Spotify"}
               </a>
             ) : null}
-            <form action="/api/auth/signout" method="post">
-              <button className={buttonClass("ghost", "sm")}>Sign out</button>
-            </form>
+            <SignOutForm />
           </div>
           <p className="mt-3 text-xs text-fg-subtle">AFTERIMAGE can read your own and collaborative playlists and create or change playlists. It never reads your listening history.</p>
         </section>

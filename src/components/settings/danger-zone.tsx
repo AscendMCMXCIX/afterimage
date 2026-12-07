@@ -7,6 +7,7 @@ import { Input, Label } from "@/components/ui/field";
 import { Dialog } from "@/components/ui/overlay";
 import { OpStatus } from "@/components/ui/op-status";
 import { useOperation } from "@/components/ui/use-operation";
+import { clearLocalWork } from "@/lib/local-work";
 
 type Which = "signout" | "disconnect" | "delete" | null;
 
@@ -32,6 +33,8 @@ export function DangerZone({ isOwner, providerName }: { isOwner: boolean; provid
     if (!which) return;
     void op.run(() => (which === "signout" ? signOutEverywhereAction() : which === "disconnect" ? disconnectProviderAction() : deleteAccountAction({ confirm })), {
       onSuccess: () => {
+        // Signed out, disconnected (its playlists are gone) or deleted: this tab's unsaved work goes too.
+        clearLocalWork();
         setLeaving("done");
         window.location.assign(which === "disconnect" ? "/settings" : "/");
       },

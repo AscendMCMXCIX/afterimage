@@ -95,7 +95,8 @@ export async function once<T>(userId: string, key: string | undefined, operation
       .where(where(userId, key))
       .limit(1);
     if (!row) return once(userId, key, operation, fn, opts); // the first attempt failed and released it
-    if (row.operation !== operation || row.requestHash !== hash) throw new ConflictError("This was already sent with different details. Reload the page, then try again.");
+    // A key stored before request fingerprints were kept (request_hash null) is matched on its operation.
+    if (row.operation !== operation || (row.requestHash !== null && row.requestHash !== hash)) throw new ConflictError("This was already sent with different details. Reload the page, then try again.");
     if (row.result) return replay<T>(row.result);
     // A first attempt that never finished (its function was stopped) is abandoned after a while,
     // so the key can't block the same intent forever.

@@ -5,6 +5,8 @@ import { opSummary, recordOp } from "@/server/metrics";
 import { run } from "@/server/actions/result";
 import { POST as clientEvents } from "@/app/api/client-events/route";
 import { createUser, truncateAll } from "./helpers";
+import { ConflictError } from "@/server/playlists";
+import { ProviderError } from "@/providers/types";
 import { eq } from "drizzle-orm";
 
 /*
@@ -70,6 +72,30 @@ describe("once (idempotent writes)", () => {
     expect(await once(b.id, KEY, "save", async () => "b")).toBe("b");
   });
 
+  it("a key sent again with different details is refused, not answered with the first result", async () => {
+    const u = await createUser();
+    let runs = 0;
+    const work = async () => ({ id: `p${++runs}` });
+    expect(await once(u.id, KEY, "save", work, { request: { name: "A", items: [1, 2] } })).toEqual({ id: "p1" });
+    // The same request (keys in another order) is a retry: the first answer.
+    expect(await once(u.id, KEY, "save", work, { request: { items: [1, 2], name: "A" } })).toEqual({ id: "p1" });
+    await expect(once(u.id, KEY, "save", work, { request: { name: "A", items: [1, 2, 3] } })).rejects.toBeInstanceOf(ConflictError);
+    await expect(once(u.id, KEY, "export", work, { request: { name: "A", items: [1, 2] } })).rejects.toBeInstanceOf(ConflictError);
+    expect(runs).toBe(1);
+  });
+
+  it("a Spotify write whose outcome is unknown is kept: a retry says so instead of doing it again", async () => {
+    const u = await createUser();
+    let runs = 0;
+    const work = async () => {
+      runs++;
+      throw new ProviderError("Spotify didn't answer in time, so this may or may not have gone through.", "uncertain");
+    };
+    await expect(once(u.id, KEY, "export", work)).rejects.toMatchObject({ kind: "uncertain" });
+    await expect(once(u.id, KEY, "export", work)).rejects.toMatchObject({ kind: "uncertain" });
+    expect(runs).toBe(1);
+  });
+
   it("without a valid key, just runs", async () => {
     const u = await createUser();
     expect(await once(u.id, "x", "save", async () => 1)).toBe(1);
@@ -114,7 +140,7 @@ describe("operation metrics", () => {
 });
 
 describe("browser failure reports", () => {
-  const post = (body: unknown) => clientEvents(new Request("http://127.0.0.1:3000/api/client-events", { method: "POST", body: JSON.stringify(body) }));
+  const post = (body: unknown, origin = "http://127.0.0.1:3000") => clientEvents(new Request("http://127.0.0.1:3000/api/client-events", { method: "POST", body: JSON.stringify(body), headers: { Origin: origin } }));
 
   it("accepts a fixed kind and route template, and counts it", async () => {
     expect((await post({ kind: "render_error", route: "/playlists/:id" })).status).toBe(204);
@@ -122,10 +148,19 @@ describe("browser failure reports", () => {
     expect((await opSummary(1)).find((r) => r.operation === "client.render_error:/playlists/:id")?.count).toBe(1);
   });
 
-  it("refuses anything else: other kinds, raw paths with spaces or long text", async () => {
+  it("refuses anything else: other sites, other kinds, unknown codes, long text", async () => {
+    expect((await post({ kind: "render_error", route: "/" }, "https://elsewhere.example")).status).toBe(403);
     expect((await post({ kind: "keystrokes", route: "/" })).status).toBe(400);
-    expect((await post({ kind: "render_error", route: "/search?q=my secret" })).status).toBe(400);
-    expect((await post({ kind: "render_error", route: "/", code: "x".repeat(200) })).status).toBe(400);
+    expect((await post({ kind: "render_error", route: "/", code: "made_up" })).status).toBe(400);
+    expect((await post({ kind: "render_error", route: "x".repeat(300) })).status).toBe(400);
+  });
+
+  it("counts a route that isn't one of the app's pages as 'other', never as the text sent", async () => {
+    expect((await post({ kind: "action_timeout", route: "/search?q=my secret", code: "timeout" })).status).toBe(204);
+    await settle();
+    const ops = (await opSummary(1)).map((r) => r.operation);
+    expect(ops).toContain("client.action_timeout:other");
+    expect(ops.some((o) => o.includes("secret"))).toBe(false);
   });
 });
 

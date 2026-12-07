@@ -29,7 +29,10 @@ export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeou
   });
   try {
     const res = await Promise.race([
-      fn().then(
+      // Through a promise, so a function that throws before returning one is handled the same way.
+      Promise.resolve()
+        .then(fn)
+        .then(
         (r) => {
           reportReachable();
           // A malformed answer (e.g. an HTML error page parsed as a result) is a failure, not a success.

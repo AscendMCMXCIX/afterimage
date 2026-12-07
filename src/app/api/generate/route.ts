@@ -11,8 +11,11 @@ import type { GenerationStage } from "@/lib/generation-stages";
   Each stage line is sent when that step really starts on the server. As a route handler it also
   stays out of the browser's one-at-a-time queue for server actions, so searching and other
   requests keep working while a playlist is being made.
+
+  No maxDuration: the route gets the platform's default time limit, as the server action had
+  (with Vercel's fluid compute, 300 seconds on Hobby). The browser stops waiting after two minutes
+  (src/components/create/create-flow.tsx) and says so; a stream cut short ends in "took too long".
 */
-export const maxDuration = 60;
 
 export async function POST(request: Request) {
   if (!(await assertSameOrigin(request))) return Response.json({ ok: false, error: "Forbidden", code: "forbidden" }, { status: 403 });

@@ -45,7 +45,9 @@ export default function CookiesPage() {
         <P>
           All four are first-party, <code className="font-mono text-xs">HttpOnly</code> (page scripts cannot read them), <code className="font-mono text-xs">Secure</code> (sent only over HTTPS) and <code className="font-mono text-xs">SameSite=Lax</code>. The <code className="font-mono text-xs">__Host-</code> prefix means the browser accepts them only from our own domain over HTTPS. When AFTERIMAGE runs on a developer&rsquo;s own computer over plain HTTP, the same cookies are named without the prefix.
         </P>
-        <P>AFTERIMAGE does not use local storage, session storage or similar browser storage, and does not load third-party scripts, analytics, pixels or fonts from other sites.</P>
+        <P>
+          AFTERIMAGE keeps work in progress in your browser tab&rsquo;s session storage, so a reload or a dropped connection doesn&rsquo;t lose it: a playlist you haven&rsquo;t saved yet, what you entered on the Create page, and unsaved edits to a saved playlist. It stays on your device, is never sent to us or anyone else for analytics, and is removed when you close the tab, save, or sign out on this device. Like the cookies above, it is strictly necessary for the feature you are using. AFTERIMAGE does not use local storage, and does not load third-party scripts, analytics, pixels or fonts from other sites.
+        </P>
       </Section>
 
       <Section id="why-no-banner" title="Why there is no cookie banner">

@@ -173,7 +173,17 @@ const isRouteInput = (name: string) => name === "params" || name === "searchPara
 
 describe("page access checks", () => {
   const adminPages = pageFiles(path.join(APP_DIR, "admin"));
-  const memberPages = ["playlists/page.tsx", "playlists/[id]/page.tsx", "import/page.tsx", "settings/page.tsx"].map((p) => path.join(APP_DIR, p));
+  const memberPages = ["playlists/(list)/page.tsx", "playlists/[id]/page.tsx", "playlists/[id]/layout.tsx", "import/page.tsx", "settings/page.tsx"].map((p) => path.join(APP_DIR, p));
+  // Helpers a member page may call first instead, each checked below to start with requirePageUser().
+  const MEMBER_HELPERS: Record<string, string> = { ownedPlaylistForPage: "playlists/[id]/owned.ts" };
+
+  for (const [helper, file] of Object.entries(MEMBER_HELPERS)) {
+    it(`${helper} (${file}) calls requirePageUser() first`, () => {
+      const sf = parse(path.join(APP_DIR, file));
+      expect(sf.getText()).toContain(`export const ${helper} = cache(async`);
+      expect(firstAwait(sf)).toBe("requirePageUser");
+    });
+  }
 
   it("finds the admin pages", () => {
     expect(adminPages.length).toBeGreaterThanOrEqual(9);
@@ -191,7 +201,7 @@ describe("page access checks", () => {
     it(`${path.relative(APP_DIR, file)} calls requirePageUser() first`, () => {
       const fn = defaultExport(parse(file));
       expect(fn?.body, "default export function").toBeDefined();
-      expect(firstAwait(fn!.body!, isRouteInput)).toBe("requirePageUser");
+      expect(["requirePageUser", ...Object.keys(MEMBER_HELPERS)]).toContain(firstAwait(fn!.body!, isRouteInput));
     });
   }
 });

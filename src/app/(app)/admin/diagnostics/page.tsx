@@ -61,7 +61,7 @@ export default async function AdminDiagnosticsPage({ searchParams }: { searchPar
               </ul>
             ) : (
               <p className="mt-3 text-sm text-fg-subtle" role="status">
-                No logged error has that reference. Errors are kept for 30 days.
+                No error in AFTERIMAGE&rsquo;s own log has that reference (they are kept for 30 days). A reference from a page that failed to load is Next.js&rsquo;s error digest: search for it in the hosting provider&rsquo;s runtime logs (Vercel, the project&rsquo;s Logs).
               </p>
             )
           ) : null}

@@ -18,7 +18,7 @@ export function ErrorView({ error, retry, title = "This page couldn't load", hom
   const offline = React.useSyncExternalStore(subscribeConnectivity, getConnectivity, getServerConnectivity) === "offline";
   const [retrying, startRetry] = React.useTransition();
   React.useEffect(() => {
-    reportClientEvent("render_error", { ref: digest || undefined });
+    reportClientEvent("render_error");
   }, [digest]);
   const Icon = offline ? WifiOff : AlertCircle;
   return (

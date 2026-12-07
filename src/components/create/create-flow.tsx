@@ -65,7 +65,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const [error, setError] = React.useState<string | null>(null);
   const [stage, setStage] = React.useState<GenerationStage | null>(null);
   // Generating only makes a draft (nothing is saved), so a timeout is reported as "try again", not "check first".
-  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 95_000 });
+  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 125_000 });
   const busy = op.busy;
   const router = useRouter();
   const [formLoaded, setFormLoaded] = React.useState(false);
@@ -154,7 +154,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
     if (text.trim()) references.push({ kind: "text", label: text.trim().slice(0, 300) });
     const finalName = name.trim() || suggestName(references);
     setStage(null);
-    await op.run((signal) => generateWithProgress<PlaylistDraft>({ name: finalName, targetDurationMs: durationMs, references, advanced: adv }, setStage, { signal, timeoutMs: 90_000 }), {
+    await op.run((signal) => generateWithProgress<PlaylistDraft>({ name: finalName, targetDurationMs: durationMs, references, advanced: adv }, setStage, { signal, timeoutMs: 120_000 }), {
       onSuccess: (d) => {
         setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
         setDraftKey((k) => k + 1);

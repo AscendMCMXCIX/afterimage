@@ -2,20 +2,26 @@ import { z } from "zod";
 import { enforceRateLimit, RateLimitError } from "@/server/rate-limit";
 import { clientIpKey } from "@/server/audit";
 import { recordOp } from "@/server/metrics";
+import { assertSameOrigin } from "@/server/auth/origin";
+import { CLIENT_EVENT_CODES, CLIENT_EVENT_KINDS, CLIENT_EVENT_ROUTES } from "@/lib/client-events";
 
 /*
   Anonymous reports from the browser (src/lib/client-events.ts): a fixed kind, a route template
   with ids removed, and a short code. Counted in op_metrics as "client.<kind>:<route>" so the
   owner's Diagnostics page shows where people hit failures. Nothing identifying is accepted or
-  stored; anything else in the body is ignored. Rate-limited per (hashed) address.
+  stored; anything else in the body is ignored. Only this site's pages may report (same origin),
+  only known kinds and codes are accepted, and a route that isn't one of the app's pages is counted
+  as "other". Rate-limited per (hashed) address.
 */
+const ROUTES = new Set<string>(CLIENT_EVENT_ROUTES);
 const body = z.object({
-  kind: z.enum(["render_error", "action_timeout", "action_network", "navigation_error"]),
-  route: z.string().regex(/^\/[a-z0-9/:_-]{0,79}$/i),
-  code: z.string().regex(/^[a-z0-9_]{1,40}$/i).optional(),
+  kind: z.enum(CLIENT_EVENT_KINDS),
+  route: z.string().max(200),
+  code: z.enum(CLIENT_EVENT_CODES).optional(),
 });
 
 export async function POST(request: Request) {
+  if (!(await assertSameOrigin(request))) return new Response(null, { status: 403 });
   try {
     await enforceRateLimit({ bucket: "client-events", max: 30, windowSeconds: 600 }, await clientIpKey());
   } catch (err) {
@@ -31,6 +37,7 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   if (!parsed.success) return new Response(null, { status: 400 });
-  recordOp(`client.${parsed.data.kind}:${parsed.data.route}`, parsed.data.code ?? "error", 0);
+  const route = ROUTES.has(parsed.data.route) ? parsed.data.route : "other";
+  recordOp(`client.${parsed.data.kind}:${route}`, parsed.data.code ?? "error", 0);
   return new Response(null, { status: 204 });
 }

@@ -21,6 +21,14 @@ describe("callAction", () => {
     expect(res).toMatchObject({ ok: false, code: "network" });
   });
 
+  it("handles a function that throws before it returns a promise", async () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    const res = await callAction((): Promise<{ ok: true; data: number }> => {
+      throw new TypeError("Failed to fetch");
+    });
+    expect(res).toMatchObject({ ok: false, code: "network" });
+  });
+
   it("says offline when the device has no connection", async () => {
     vi.stubGlobal("navigator", { onLine: false });
     const res = await callAction(async () => {

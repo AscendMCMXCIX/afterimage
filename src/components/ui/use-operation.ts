@@ -114,6 +114,10 @@ export function useOperation<T = unknown>(opts: OperationOptions = {}): Operatio
               startTransition(async () => {
                 try {
                   await after(res.data);
+                } catch (err) {
+                  // The operation itself succeeded; a mistake in what follows mustn't turn it into a
+                  // failure (or a broken page) and invite a second write.
+                  console.error("after a successful operation", err);
                 } finally {
                   resolve();
                 }
