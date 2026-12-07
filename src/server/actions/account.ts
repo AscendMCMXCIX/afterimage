@@ -19,7 +19,7 @@ import { run, type ActionResult } from "./result";
 
 const prefsSchema = z.object({
   explicit: z.enum(["allow", "avoid"]),
-  discovery: z.number().int().min(0).max(100),
+  discovery: z.number().int().min(0).max(100).optional(),
   defaultDurationMin: z.number().int().min(10).max(600),
   defaultRotationPercent: z.number().int().min(5).max(60),
 });

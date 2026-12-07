@@ -85,7 +85,7 @@ export function generate(input: GenerateInput): GenerateOutput {
 
 export const STANDARD_LIMITATIONS = [
   "Energy and mood are estimated from genres and track titles. AFTERIMAGE does not analyse audio.",
-  "Spotify does not share listening familiarity for this purpose, so AFTERIMAGE cannot tell which songs you already know unless you connect your library.",
+  "AFTERIMAGE does not use your listening history, so it cannot tell which songs you already know.",
 ];
 
 export function summarise(items: PlaylistItem[], targetDurationMs: number, notes: string[] = []): GenerationSummary {

@@ -1,0 +1,433 @@
+"use client";
+
+import * as React from "react";
+import { ChevronDown, X } from "lucide-react";
+import type { AdvancedControls, ArtistRef, PlaylistDraft, ProviderId, Reference } from "@/lib/playlist-types";
+import { parseText } from "@/engine/intent";
+import { generateAction, type SearchHit } from "@/server/actions/create";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Segmented, Select, Switch, Textarea, Range } from "@/components/ui/field";
+import { Artwork, Notice } from "@/components/ui/misc";
+import { CatalogSearch } from "@/components/editor/catalog-search";
+import { DRAFT_STORAGE_KEY, Editor, type StoredDraft } from "@/components/editor/editor";
+import { durationOptions } from "@/components/editor/durations";
+import { cn } from "@/lib/cn";
+
+/*
+  Create: name, length and references (artists, tracks, albums, the user's own playlists, genres,
+  moods or a description), with optional advanced controls. The "direction" panel shows what the
+  engine will understand from the words given, before anything is generated, so a vague request
+  can be sharpened up front. Generation returns a draft that opens straight in the editor.
+*/
+
+const MOODS = ["calm", "focus", "energetic", "party", "dark", "melancholic", "bright", "uplifting", "nocturnal", "driving", "dreamy", "aggressive", "romantic", "atmospheric", "groovy", "nostalgic"];
+const MOOD_LABEL: Record<string, string> = { nocturnal: "late night" };
+
+const KIND_LABEL: Record<Reference["kind"], string> = { track: "Track", artist: "Artist", album: "Album", playlist: "Playlist", genre: "Genre", mood: "Mood", text: "Description" };
+
+interface Props {
+  signedIn: boolean;
+  provider: ProviderId;
+  maxDurationMinutes: number;
+  genreLabels: string[];
+  generationsLeft: number | null;
+}
+
+export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels, generationsLeft }: Props) {
+  const [name, setName] = React.useState("");
+  const [durationMs, setDurationMs] = React.useState(Math.min(60, maxDurationMinutes) * 60_000);
+  const [refs, setRefs] = React.useState<Reference[]>([]);
+  const [text, setText] = React.useState("");
+  const [genreInput, setGenreInput] = React.useState("");
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
+  const [adv, setAdv] = React.useState<AdvancedControls>({ energy: null, vocals: "any", maxPerArtist: 3, explicit: "allow", yearFrom: null, yearTo: null, excludedArtists: [], includeReferenceTracks: true });
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [draft, setDraft] = React.useState<StoredDraft | null>(null);
+  const [draftKey, setDraftKey] = React.useState(0);
+  const [restored, setRestored] = React.useState(false);
+
+  // Bring back a draft kept in this tab (after a reload or the sign-in round trip).
+  React.useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredDraft;
+        if (Array.isArray(parsed.items) && parsed.items.length && parsed.identity) {
+          // sessionStorage exists only in the browser, so the draft is restored once after hydration.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setDraft(parsed);
+          setRestored(true);
+        }
+      }
+    } catch {
+      // Unreadable: start fresh.
+    }
+  }, []);
+
+  const pickedIds = new Set(refs.map((r) => `${r.kind}:${r.id ?? r.label}`));
+  const addRef = (r: Reference) => {
+    const key = `${r.kind}:${r.id ?? r.label}`;
+    if (pickedIds.has(key)) return;
+    if (refs.length >= 12) return setError("Up to 12 references. Remove one to add another.");
+    setError(null);
+    setRefs((xs) => [...xs, r]);
+  };
+  const removeRef = (k: number) => setRefs((xs) => xs.filter((_, i) => i !== k));
+  const pickHit = (hit: SearchHit) => addRef({ kind: hit.kind, id: hit.id, label: hit.label, sublabel: hit.sublabel, imageUrl: hit.imageUrl });
+
+  const addGenre = () => {
+    const g = genreInput.trim();
+    if (g.length < 2) return;
+    addRef({ kind: "genre", label: g.slice(0, 60) });
+    setGenreInput("");
+  };
+  const toggleMood = (m: string) => {
+    const at = refs.findIndex((r) => r.kind === "mood" && r.label === m);
+    if (at >= 0) removeRef(at);
+    else addRef({ kind: "mood", label: m });
+  };
+
+  // What the engine will read from the words (genres, moods, era), shown before generating.
+  const signals = React.useMemo(() => parseText([text, ...refs.filter((r) => r.kind === "genre" || r.kind === "mood").map((r) => r.label)].join(", ")), [text, refs]);
+  const hasCatalogRef = refs.some((r) => r.kind === "artist" || r.kind === "track" || r.kind === "album" || r.kind === "playlist");
+  const hasWords = signals.genres.length > 0 || signals.moods.length > 0;
+  const unknownGenres = refs.filter((r) => r.kind === "genre" && parseText(r.label).genres.length === 0).map((r) => r.label);
+  const canGenerate = hasCatalogRef || hasWords || text.trim().length >= 3;
+
+  const generate = async () => {
+    setError(null);
+    if (!canGenerate) return setError("Add at least one artist, track, genre, mood or a few words describing the playlist.");
+    setBusy(true);
+    const references: Reference[] = [...refs];
+    if (text.trim()) references.push({ kind: "text", label: text.trim().slice(0, 300) });
+    const finalName = name.trim() || suggestName(references);
+    const res = await generateAction({ name: finalName, targetDurationMs: durationMs, references, advanced: adv });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    const d: PlaylistDraft = res.data;
+    setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
+    setDraftKey((k) => k + 1);
+    setRestored(false);
+    requestAnimationFrame(() => document.getElementById("draft-top")?.scrollIntoView({ block: "start" }));
+  };
+
+  const discard = () => {
+    try {
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setDraft(null);
+    setRestored(false);
+  };
+
+  if (draft) {
+    return (
+      <div id="draft-top" className="flex flex-col gap-4 scroll-mt-24">
+        {restored ? (
+          <Notice tone="info">
+            {signedIn ? "Your draft is back. Save it to keep it in your library." : "This is the draft you were working on in this tab."}
+          </Notice>
+        ) : null}
+        {!signedIn ? (
+          <Notice tone="info" title="You're creating as a guest">
+            Export the track list, or sign in with Spotify to save the playlist to your account and keep it fresh with automatic refreshes.
+          </Notice>
+        ) : null}
+        <Editor key={draftKey} mode="draft" name={draft.name} description={draft.description} targetDurationMs={draft.targetDurationMs} items={draft.items} identity={draft.identity} request={draft.request} notes={draft.notes} limitations={draft.limitations} provider={provider} maxDurationMinutes={maxDurationMinutes} signedIn={signedIn} onDiscard={discard} />
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void generate();
+      }}
+    >
+      <div className="flex min-w-0 flex-col gap-5">
+        <section className="panel grid gap-4 p-4 sm:grid-cols-[1fr_12rem] sm:p-5" aria-labelledby="basics">
+          <h2 id="basics" className="sr-only">
+            Basics
+          </h2>
+          <div>
+            <Label htmlFor="name" hint="Optional">
+              Name
+            </Label>
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="Named for you if left empty" autoComplete="off" />
+          </div>
+          <div>
+            <Label htmlFor="duration">Length</Label>
+            <Select id="duration" value={String(durationMs)} onChange={(e) => setDurationMs(Number(e.target.value))}>
+              {durationOptions(maxDurationMinutes).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </section>
+
+        <section className="panel flex flex-col gap-4 p-4 sm:p-5" aria-labelledby="refs">
+          <div>
+            <h2 id="refs" className="text-md font-semibold text-fg">
+              References
+            </h2>
+            <p className="mt-0.5 text-sm text-fg-subtle">Artists, tracks or albums to build around{signedIn ? ", or one of your playlists" : ""}. Mix as many as you like, up to 12.</p>
+          </div>
+          <CatalogSearch id="ref-search" types={signedIn ? ["artist", "track", "album", "playlist"] : ["artist", "track", "album"]} label="Search for artists, tracks or albums" placeholder="Search artists, tracks, albums" onPick={pickHit} isPicked={(h) => pickedIds.has(`${h.kind}:${h.id}`)} />
+
+          {refs.length > 0 ? (
+            <ul className="flex flex-wrap gap-2" aria-label="Chosen references">
+              {refs.map((r, k) => (
+                <li key={`${r.kind}:${r.id ?? r.label}`} className="flex h-9 max-w-full items-center gap-2 rounded-md border border-border-strong bg-surface-2 pl-1.5 pr-1 text-sm">
+                  {r.kind === "artist" || r.kind === "track" || r.kind === "album" || r.kind === "playlist" ? <Artwork src={r.imageUrl} alt="" size={24} className={r.kind === "artist" ? "rounded-full" : undefined} /> : <span className="pl-1 text-2xs uppercase tracking-label text-fg-subtle">{KIND_LABEL[r.kind]}</span>}
+                  <span className="truncate text-fg">{MOOD_LABEL[r.label] ?? r.label}</span>
+                  <button type="button" onClick={() => removeRef(k)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-fg-subtle hover:bg-surface-3 hover:text-fg" aria-label={`Remove ${KIND_LABEL[r.kind].toLowerCase()} ${r.label}`}>
+                    <X size={14} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="genre">Genre</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="genre"
+                  list="genre-list"
+                  value={genreInput}
+                  onChange={(e) => setGenreInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addGenre();
+                    }
+                  }}
+                  placeholder="e.g. melodic bass"
+                  autoComplete="off"
+                  maxLength={60}
+                />
+                <Button type="button" onClick={addGenre} disabled={genreInput.trim().length < 2}>
+                  Add
+                </Button>
+              </div>
+              <datalist id="genre-list">
+                {genreLabels.map((g) => (
+                  <option key={g} value={g} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <Label htmlFor="describe" hint="Optional">
+                Describe it
+              </Label>
+              <Textarea id="describe" value={text} onChange={(e) => setText(e.target.value.slice(0, 300))} rows={2} className="min-h-10" placeholder="dark melodic dubstep for night drives, 2010s" />
+            </div>
+          </div>
+
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-fg-muted">Mood</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {MOODS.map((m) => {
+                const on = refs.some((r) => r.kind === "mood" && r.label === m);
+                return (
+                  <button key={m} type="button" aria-pressed={on} onClick={() => toggleMood(m)} className={cn("h-8 rounded-md border px-2.5 text-sm transition-colors", on ? "border-accent bg-accent/10 text-fg" : "border-border-strong text-fg-subtle hover:text-fg")}>
+                    {MOOD_LABEL[m] ?? m}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        </section>
+
+        <section className="panel p-0" aria-labelledby="advanced-toggle">
+          <button id="advanced-toggle" type="button" aria-expanded={showAdvanced} aria-controls="advanced" onClick={() => setShowAdvanced((v) => !v)} className="flex w-full items-center justify-between px-4 py-3.5 text-left sm:px-5">
+            <span>
+              <span className="block text-md font-semibold text-fg">Advanced</span>
+              <span className="block text-sm text-fg-subtle">Energy, vocals, artist variety, explicit content, era, exclusions</span>
+            </span>
+            <ChevronDown size={18} aria-hidden className={cn("shrink-0 text-fg-subtle transition-transform", showAdvanced && "rotate-180")} />
+          </button>
+          {showAdvanced ? <AdvancedPanel adv={adv} setAdv={setAdv} /> : null}
+        </section>
+      </div>
+
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-8 lg:self-start">
+        <Direction signals={signals} refs={refs} hasCatalogRef={hasCatalogRef} unknownGenres={unknownGenres} />
+        {error ? (
+          <p role="alert" className="rounded-panel border border-bad/40 bg-surface-2 px-4 py-3 text-sm text-bad">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" variant="primary" size="lg" busy={busy} disabled={!canGenerate} className="w-full justify-center" data-testid="generate">
+          {busy ? "Building your playlist…" : "Generate playlist"}
+        </Button>
+        <p className="text-xs text-fg-subtle">
+          {generationsLeft !== null ? `${generationsLeft} generation${generationsLeft === 1 ? "" : "s"} left today. ` : ""}
+          {provider === "demo" ? "Demo mode uses a fictional catalogue." : "Nothing is saved to Spotify until you choose to."}
+        </p>
+      </aside>
+    </form>
+  );
+}
+
+function Direction({ signals, refs, hasCatalogRef, unknownGenres }: { signals: ReturnType<typeof parseText>; refs: Reference[]; hasCatalogRef: boolean; unknownGenres: string[] }) {
+  const artists = refs.filter((r) => r.kind === "artist").length;
+  const tracks = refs.filter((r) => r.kind === "track" || r.kind === "album" || r.kind === "playlist").length;
+  const era = signals.years.from || signals.years.to ? `${signals.years.from ?? "…"}–${signals.years.to ?? "now"}` : null;
+  const empty = !hasCatalogRef && signals.genres.length === 0 && signals.moods.length === 0;
+  return (
+    <section className="panel p-4" aria-labelledby="direction" aria-live="polite">
+      <h2 id="direction" className="label-text">
+        Direction
+      </h2>
+      {empty ? (
+        <p className="mt-2 text-sm text-fg-subtle">Add references, a genre, a mood or a few words, and AFTERIMAGE will show what it understood here.</p>
+      ) : (
+        <dl className="mt-3 grid gap-2.5 text-sm">
+          {signals.genres.length ? <Row label="Genres" value={signals.genres.slice(0, 6).join(", ")} /> : null}
+          {signals.moods.length ? <Row label="Mood" value={signals.moods.map((m) => MOOD_LABEL[m] ?? m).join(", ")} /> : null}
+          {signals.vocals.length ? <Row label="Vocals" value={signals.vocals.includes("instrumental") ? "mostly instrumental" : "vocal"} /> : null}
+          {era ? <Row label="Era" value={era} /> : null}
+          {artists || tracks ? <Row label="Built around" value={[artists ? `${artists} artist${artists === 1 ? "" : "s"}` : "", tracks ? `${tracks} track source${tracks === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")} /> : null}
+        </dl>
+      )}
+      {hasCatalogRef && signals.genres.length === 0 ? <p className="mt-3 border-t border-border pt-3 text-xs text-fg-subtle">Spotify often doesn&apos;t say which genres an artist plays, so AFTERIMAGE works the style out from the music it finds. Adding a genre or mood makes the result more precise.</p> : null}
+      {unknownGenres.length ? <p className="mt-3 border-t border-border pt-3 text-xs text-fg-subtle">Not in AFTERIMAGE&apos;s genre list: {unknownGenres.join(", ")}. It will still be used as a search term.</p> : null}
+    </section>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr] gap-2">
+      <dt className="text-fg-subtle">{label}</dt>
+      <dd className="text-fg">{value}</dd>
+    </div>
+  );
+}
+
+function AdvancedPanel({ adv, setAdv }: { adv: AdvancedControls; setAdv: React.Dispatch<React.SetStateAction<AdvancedControls>> }) {
+  const set = <K extends keyof AdvancedControls>(k: K, v: AdvancedControls[K]) => setAdv((a) => ({ ...a, [k]: v }));
+  const energyValue = adv.energy == null ? "auto" : String(adv.energy);
+  const year = (v: string) => {
+    const n = Number(v);
+    return v && Number.isInteger(n) && n >= 1900 && n <= 2100 ? n : null;
+  };
+  return (
+    <div id="advanced" className="grid gap-5 border-t border-border px-4 py-4 sm:px-5">
+      <div className="grid gap-2">
+        <span className="text-sm font-medium text-fg-muted" id="energy-label">
+          Energy
+        </span>
+        <div className="overflow-x-auto">
+          <Segmented
+            label="Energy"
+            value={energyValue}
+            onChange={(v) => set("energy", v === "auto" ? null : Number(v))}
+            options={[
+              { value: "auto", label: "Auto" },
+              { value: "1", label: "Calm" },
+              { value: "2", label: "Low" },
+              { value: "3", label: "Medium" },
+              { value: "4", label: "High" },
+              { value: "5", label: "Intense" },
+            ]}
+          />
+        </div>
+        <p className="text-xs text-fg-subtle">Estimated from genre and track details; Spotify no longer provides audio analysis to new apps.</p>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <span className="text-sm font-medium text-fg-muted">Vocals</span>
+          <Segmented
+            label="Vocals"
+            value={adv.vocals ?? "any"}
+            onChange={(v) => set("vocals", v)}
+            options={[
+              { value: "any", label: "Any" },
+              { value: "vocal", label: "Vocal" },
+              { value: "instrumental", label: "Instrumental" },
+            ]}
+          />
+        </div>
+        <div className="grid gap-2">
+          <span className="text-sm font-medium text-fg-muted">Explicit content</span>
+          <Segmented
+            label="Explicit content"
+            value={adv.explicit ?? "allow"}
+            onChange={(v) => set("explicit", v)}
+            options={[
+              { value: "allow", label: "Allow" },
+              { value: "avoid", label: "Avoid" },
+            ]}
+          />
+        </div>
+      </div>
+      <Range id="max-artist" label="Most tracks per artist" min={1} max={8} value={adv.maxPerArtist ?? 3} onChange={(v) => set("maxPerArtist", v)} display={String(adv.maxPerArtist ?? 3)} />
+      <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
+        <div>
+          <Label htmlFor="year-from">From year</Label>
+          <Input id="year-from" inputMode="numeric" placeholder="Any" maxLength={4} defaultValue={adv.yearFrom ?? ""} onChange={(e) => set("yearFrom", year(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="year-to">To year</Label>
+          <Input id="year-to" inputMode="numeric" placeholder="Any" maxLength={4} defaultValue={adv.yearTo ?? ""} onChange={(e) => set("yearTo", year(e.target.value))} />
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-medium text-fg-muted">Leave out artists</p>
+        <CatalogSearch
+          id="exclude-search"
+          types={["artist"]}
+          label="Search for an artist to leave out"
+          placeholder="Search artists"
+          actionLabel="Leave out"
+          isPicked={(h) => (adv.excludedArtists ?? []).some((a) => a.id === h.id)}
+          onPick={(h) => {
+            if (h.kind !== "artist") return;
+            setAdv((a) => ({ ...a, excludedArtists: [...(a.excludedArtists ?? []), { id: h.id, name: h.label }].slice(0, 50) }));
+          }}
+        />
+        {(adv.excludedArtists ?? []).length ? (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {(adv.excludedArtists ?? []).map((a: ArtistRef) => (
+              <li key={a.id} className="flex h-8 items-center gap-1 rounded-md border border-border-strong pl-2.5 pr-1 text-sm text-fg-muted">
+                {a.name}
+                <button type="button" aria-label={`Stop leaving out ${a.name}`} onClick={() => setAdv((x) => ({ ...x, excludedArtists: (x.excludedArtists ?? []).filter((y) => y.id !== a.id) }))} className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-fg-subtle hover:text-fg">
+                  <X size={13} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <Switch id="include-refs" label="Include the reference tracks" description="Tracks you chose as references appear in the playlist." checked={adv.includeReferenceTracks !== false} onChange={(v) => set("includeReferenceTracks", v)} />
+    </div>
+  );
+}
+
+function suggestName(refs: Reference[]): string {
+  const words = refs.find((r) => r.kind === "text")?.label;
+  if (words && words.length <= 40) return capitalise(words);
+  const genre = refs.find((r) => r.kind === "genre")?.label;
+  const mood = refs.find((r) => r.kind === "mood")?.label;
+  const artist = refs.find((r) => r.kind === "artist")?.label;
+  if (genre && mood) return capitalise(`${MOOD_LABEL[mood] ?? mood} ${genre}`);
+  if (genre) return capitalise(genre);
+  if (artist) return `${artist} and beyond`;
+  const track = refs.find((r) => r.kind === "track")?.label;
+  if (track) return `Inspired by ${track}`.slice(0, 100);
+  if (mood) return capitalise(`${MOOD_LABEL[mood] ?? mood} mix`);
+  return "New playlist";
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

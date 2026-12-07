@@ -22,7 +22,7 @@ const eslintConfig = [
     // Browser code must never import server-only modules (tokens, DB, secrets).
     files: ["src/components/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["@/server/*", "!@/server/actions/*"], message: "Client components must not import server modules; call a server action instead." }] }],
+      "no-restricted-imports": ["error", { patterns: [{ regex: "^@/server/(?!actions/)", message: "Client components must not import server modules; call a server action instead." }] }],
     },
   },
 ];

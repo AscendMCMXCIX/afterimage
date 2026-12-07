@@ -1,0 +1,63 @@
+"use client";
+
+import * as React from "react";
+import { updatePreferencesAction } from "@/server/actions/account";
+import { Button } from "@/components/ui/button";
+import { Label, Range, Segmented, Select } from "@/components/ui/field";
+import { durationOptions } from "@/components/editor/durations";
+
+interface Prefs {
+  explicit: "allow" | "avoid";
+  defaultDurationMin: number;
+  defaultRotationPercent: number;
+}
+
+export function PreferencesForm({ initial, maxDurationMinutes }: { initial: Prefs; maxDurationMinutes: number }) {
+  const [p, setP] = React.useState(initial);
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    const res = await updatePreferencesAction(p);
+    setBusy(false);
+    setMsg(res.ok ? { ok: true, text: "Saved." } : { ok: false, text: res.error });
+  };
+  return (
+    <div className="mt-3 flex flex-col gap-4">
+      <div>
+        <Label htmlFor="pref-length">Default length for new playlists</Label>
+        <Select id="pref-length" value={String(p.defaultDurationMin * 60_000)} onChange={(e) => setP({ ...p, defaultDurationMin: Number(e.target.value) / 60_000 })}>
+          {durationOptions(maxDurationMinutes, p.defaultDurationMin * 60_000).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="grid gap-2">
+        <span className="text-sm font-medium text-fg-muted">Explicit tracks</span>
+        <Segmented
+          label="Explicit tracks"
+          value={p.explicit}
+          onChange={(v) => setP({ ...p, explicit: v })}
+          options={[
+            { value: "allow", label: "Allow" },
+            { value: "avoid", label: "Avoid" },
+          ]}
+        />
+      </div>
+      <Range id="pref-rotation" label="Default share swapped per refresh" min={5} max={60} step={5} value={p.defaultRotationPercent} onChange={(v) => setP({ ...p, defaultRotationPercent: v })} display={`${p.defaultRotationPercent}%`} />
+      <div className="flex items-center gap-3">
+        <Button size="sm" onClick={save} busy={busy}>
+          Save preferences
+        </Button>
+        {msg ? (
+          <span role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-good" : "text-sm text-bad"}>
+            {msg.text}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
