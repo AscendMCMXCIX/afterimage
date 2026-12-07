@@ -6,7 +6,7 @@ Nothing is deployed yet. This is the plan for a **private** deployment on free t
 
 | Part | Service | Plan | Notes |
 |---|---|---|---|
-| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview, not for selling Pro. Functions run in Sydney (`vercel.json`). |
+| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview, not for selling Pro. Functions run in Tokyo (`vercel.json`), beside the database. |
 | Database | Supabase Postgres | Free | Use the pooled (Supavisor, transaction mode) connection string; the app disables prepared statements for it. Free projects pause after a week without activity. |
 | Scheduler | Supabase `pg_cron` + `pg_net` | included | Checks every 5 minutes and calls the tick when work is due, and hourly. Fallback: a Cloudflare Workers cron trigger (free). |
 | Domain | `*.vercel.app` | free | A custom domain is optional and costs money: not without approval. |
@@ -36,13 +36,13 @@ Preview deployments skip both steps and must not be given the production `DATABA
 
 ### The owner's steps
 
-1. **GitHub:** make the repository private (owner action 1).
+1. **GitHub:** the repository is public by the owner's decision (owner action 1), so every setting below lives only in Vercel and Supabase.
 2. **Supabase** (supabase.com, sign in with GitHub, Free plan, no card). Either:
-   - **Recommended:** Account → Access Tokens → Generate new token, named "afterimage-setup". A development session asks for it through its secure credential form, then creates the project itself in Sydney (`ap-southeast-2`) with a generated database password that nobody sees, and writes `DATABASE_URL` straight into Vercel. Revoke the token once the deployment works.
-   - **By hand:** New project, region Sydney, "Generate a password". Then Connect → "Transaction pooler" connection string, with the password in place of `[YOUR-PASSWORD]`, becomes `DATABASE_URL` in Vercel (step 4).
+   - **Done this way (7 December 2026):** the owner created the project (Tokyo, `ap-northeast-1`) and an access token for the session's secure form. The session set a new generated database password that nobody saw and wrote `DATABASE_URL` (transaction pooler) straight into Vercel. Revoke the token once the deployment works.
+   - **By hand:** New project, region near the users, "Generate a password". Then Connect → "Transaction pooler" connection string, with the password in place of `[YOUR-PASSWORD]`, becomes `DATABASE_URL` in Vercel (step 4).
 3. **Vercel.** A project named `afterimage` already exists, connected to this repository, in the Vercel account that also hosts UNIIVERSE. Two things follow:
    - Vercel Hobby's free allowances (Active CPU above all) are shared by every project on the account. AFTERIMAGE is built to use little (the scheduler calls only when work is due), and the owner can watch Vercel → Usage. If UNIIVERSE ever needs the whole allowance, pause AFTERIMAGE (Project → Settings → pause) or move it to its own account.
-   - Hobby builds only commits the account's owner authored. The development session's commits are authored by Claude, so their preview builds fail (seen on pull request #1); a merge made by the owner on GitHub is authored by the owner and deploys.
+   - The project was created with the framework preset "Other", so its first builds looked for a static `public` folder and failed. `vercel.json` now says `nextjs`, and the functions run in Tokyo (`hnd1`) beside the Supabase project in `ap-northeast-1`.
    For the session to set the secrets, create a token: Account Settings → Tokens → Create, scope the Hobby team, expiry 7 days, and give it through the session's secure form. It sets `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET` (generated, never shown) and `APP_URL` as *sensitive* Production variables on the `afterimage` project only. A Hobby token reaches every project on the account, so revoke it as soon as this is done.
 4. **Spotify** (developer.spotify.com/dashboard, the app you already have, Settings → Edit):
    - Redirect URIs: add `https://<your-app>.vercel.app/api/auth/callback/spotify`, exactly (the session gives you the address). Keep the loopback one if it is there.

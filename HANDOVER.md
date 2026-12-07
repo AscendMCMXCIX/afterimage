@@ -7,7 +7,7 @@ _7 December 2026. Branch `claude/afterimage-development-1zoakg` on github.com/As
 1. The real Spotify integration is written but **has not been run against Spotify**. No Spotify app exists yet, and creating one means accepting Spotify's terms, which only you can do.
 2. **Nothing is deployed.** Hosting and the database need your Vercel and Supabase accounts.
 
-Also, the GitHub repository is **still public**. Please make it private first (docs/OWNER_ACTIONS.md, item 1). The development environment's request to do so was refused.
+The GitHub repository is public by the owner's decision (docs/OWNER_ACTIONS.md, item 1): nothing secret or personal is committed, and every push is scanned.
 
 ---
 
@@ -138,7 +138,7 @@ Built in from the start:
 
 ## 9. Remaining defects and limitations
 
-- **Spotify not verified, nothing deployed, repository public:** above.
+- **Spotify not verified, nothing deployed:** above.
 - **Not automated yet:**
   - deletion of inactive accounts;
   - notifying you of dead jobs or error spikes (you see them in the dashboard).
@@ -189,7 +189,7 @@ From docs/COMPLIANCE.md (a draft analysis, not legal advice):
 
 ## 13. Recommended next steps
 
-1. **Make the repository private** (owner action 1).
+1. **Repository visibility:** public, by the owner's decision (owner action 1).
 2. **Run it locally in demo mode** (README.md) and explore it. Feedback on the design, the editor and the create flow can start now.
 3. **Create the Spotify app** and add your account (owner actions 2–4). Then try it locally with the loopback redirect URI, or let a development session run the verification checks with credentials entered through the secure form.
 4. **Deploy privately** on Vercel Hobby and Supabase Free (owner actions 5–8, docs/DEPLOYMENT.md), set up the scheduler, and invite up to four testers.

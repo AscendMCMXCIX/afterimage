@@ -2,7 +2,7 @@
 
 _Last updated: 7 December 2026._
 
-**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Nothing is deployed yet: the Vercel project exists, but its settings and the Supabase database need the owner (docs/OWNER_ACTIONS.md). The GitHub repository is still public (owner action 1).
+**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Nothing is deployed yet: the Vercel project exists, but its settings and the Supabase database need the owner (docs/OWNER_ACTIONS.md). The GitHub repository is public by the owner's decision (owner action 1).
 
 Status words used here:
 - **Works (demo):** exercised in the browser and by automated tests against the demo provider.
@@ -54,7 +54,7 @@ Status words used here:
 - `pnpm test:db`: 182 database and server tests passed (18 files), with new tests for parallel allowances, parallel imports, inactive-account deletion, owner notices, the 16+ confirmation, owner deletion of an account and the scheduler's work check.
 - `pnpm build` and `pnpm test:e2e`: 145 passed, 2 skipped (desktop-only maintenance test), on phone, tablet and desktop, with axe.
 - GitHub CI on pull request #1: verify, database tests and production build passed. The browser suite runs only on demand in CI and was run locally.
-- Vercel's preview build of the branch failed. The same build passes locally with no settings (`VERCEL_ENV=preview pnpm vercel-build`); the likely cause is Hobby's rule that only the account owner's commits build (docs/DEPLOYMENT.md, step 3). Not verifiable from here without Vercel access.
+- Vercel's first builds failed because the project's framework preset was "Other" (Vercel's log: no `public` output folder). Fixed in the project and in `vercel.json`.
 - Independent review of this round's diff: no critical or high findings. Fixed with regression tests:
   1. (Medium) The guest-capable create actions served an account that hadn't confirmed its age as a member. They now refuse it.
   2. (Low) The final delete of an inactive account re-checks every safeguard, not only the role and recent use.

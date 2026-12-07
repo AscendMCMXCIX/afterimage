@@ -4,7 +4,7 @@ A persistent checklist of what only the owner can do: account access, credential
 
 ## Urgent
 
-- [ ] **1. Make the GitHub repository private.** It is currently **public** (github.com/AscendMCMXCIX/afterimage). The development environment cannot change repository settings (the request is refused), so: GitHub → the repository → Settings → General → Danger Zone → Change visibility → Private. Nothing secret has been committed (every push is scanned), but the code and docs are readable until this is done.
+- [x] **1. Repository visibility: public, by the owner's decision (7 December 2026).** So the code, its history, CI logs and artifacts are readable by anyone. Never commit a secret or personal data; every push is secret-scanned, CI prints counts and anonymous labels only, and the deployment's settings live only in Vercel and Supabase.
 
 ## To run the private preview (all doable from an iPhone, in Safari)
 
@@ -16,7 +16,7 @@ The detailed steps are in docs/DEPLOYMENT.md, "First deployment". Migrations, th
   - User Management: your own Spotify account, then each tester (Development Mode allows 5 people, you included).
 - [ ] **3. Keep the Client Secret out of chat, files and commits.** It goes only into Vercel → the project → Settings → Environment Variables, as `SPOTIFY_CLIENT_SECRET`, marked Sensitive, for Production. A development session never needs to see it.
 - [ ] **4. Your Spotify username** (spotify.com/account → Edit profile → Username) goes into Vercel as `OWNER_SPOTIFY_USER_IDS`, beside `SPOTIFY_CLIENT_ID`.
-- [ ] **5. Supabase** (Free plan, no card): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself, Sydney region). Revoke the token after the deployment works.
+- [ ] **5. Supabase** (Free plan, no card): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself). Revoke the token after the deployment works.
 - [ ] **6. Vercel:** the `afterimage` project already exists, in the account that hosts UNIIVERSE (free allowances are shared: watch Vercel → Usage). Create a 7-day token for the session's secure form so it can set the generated secrets; revoke it straight after, since a Hobby token reaches every project on the account.
 - [ ] **7. Deploy:** merge pull request #1 yourself once CI is green (Hobby deploys only commits you authored, and the merge is yours), then check `/api/health`.
 - [ ] **8. Sign in** from the preview page ("Sign in with Spotify"), then invite testers from Owner → Invites and send each code privately.
