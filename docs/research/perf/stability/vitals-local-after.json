@@ -1,0 +1,229 @@
+{
+  "at": "2026-12-07T23:17:57.313Z",
+  "label": "local-after",
+  "base": "http://127.0.0.1:3000",
+  "runs": 5,
+  "conditions": {
+    "chromium-mobile": "iPhone 13, 150 ms RTT, 1.6 Mbit/s down, 0.75 up, CPU x4",
+    "webkit": "iPhone 13 profile, WebKit, unthrottled"
+  },
+  "results": {
+    "chromium-mobile": [
+      {
+        "path": "/",
+        "finalPath": "/",
+        "status": 200,
+        "p75": {
+          "ttfb": 153.4,
+          "fcp": 664,
+          "lcp": 664,
+          "cls": 0,
+          "inp": 32,
+          "wall": 4712
+        },
+        "dom": 192,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/playlists",
+        "finalPath": "/playlists",
+        "status": 200,
+        "p75": {
+          "ttfb": 153.5,
+          "fcp": 724,
+          "lcp": 724,
+          "cls": 0,
+          "inp": 24,
+          "wall": 4724
+        },
+        "dom": 192,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/playlists/:long",
+        "finalPath": "/playlists/86ba3150-8497-4b51-9587-d331243dfeb6",
+        "status": 200,
+        "p75": {
+          "ttfb": 152.3,
+          "fcp": 796,
+          "lcp": 796,
+          "cls": 0,
+          "inp": 56,
+          "wall": 5164
+        },
+        "dom": 9856,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/create",
+        "finalPath": "/create",
+        "status": 200,
+        "p75": {
+          "ttfb": 152.3,
+          "fcp": 704,
+          "lcp": 704,
+          "cls": 0,
+          "inp": 24,
+          "wall": 5040
+        },
+        "dom": 444,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/settings",
+        "finalPath": "/settings",
+        "status": 200,
+        "p75": {
+          "ttfb": 152.3,
+          "fcp": 724,
+          "lcp": 724,
+          "cls": 0,
+          "inp": 24,
+          "wall": 4724
+        },
+        "dom": 207,
+        "inpSource": "event-timing",
+        "supported": {
+          "lcp": true,
+          "cls": true,
+          "event": true
+        },
+        "errors": []
+      }
+    ],
+    "webkit": [
+      {
+        "path": "/",
+        "finalPath": "/",
+        "status": 200,
+        "p75": {
+          "ttfb": 23,
+          "fcp": 279,
+          "lcp": 279,
+          "cls": null,
+          "inp": 10,
+          "wall": 3184
+        },
+        "dom": 192,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/playlists",
+        "finalPath": "/playlists",
+        "status": 200,
+        "p75": {
+          "ttfb": 22,
+          "fcp": 233,
+          "lcp": 403,
+          "cls": null,
+          "inp": 11,
+          "wall": 3128
+        },
+        "dom": 192,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/playlists/:long",
+        "finalPath": "/playlists/86ba3150-8497-4b51-9587-d331243dfeb6",
+        "status": 200,
+        "p75": {
+          "ttfb": 83,
+          "fcp": 585,
+          "lcp": 585,
+          "cls": null,
+          "inp": 8,
+          "wall": 4037
+        },
+        "dom": 9856,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/create",
+        "finalPath": "/create",
+        "status": 200,
+        "p75": {
+          "ttfb": 38,
+          "fcp": 271,
+          "lcp": 271,
+          "cls": null,
+          "inp": 9,
+          "wall": 3255
+        },
+        "dom": 444,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      },
+      {
+        "path": "/settings",
+        "finalPath": "/settings",
+        "status": 200,
+        "p75": {
+          "ttfb": 25,
+          "fcp": 240,
+          "lcp": 240,
+          "cls": null,
+          "inp": 9,
+          "wall": 3160
+        },
+        "dom": 207,
+        "inpSource": "raf-proxy",
+        "supported": {
+          "lcp": true,
+          "cls": false,
+          "event": true
+        },
+        "errors": []
+      }
+    ],
+    "long": {
+      "tracks": 400
+    }
+  }
+}

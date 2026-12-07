@@ -1,0 +1,6604 @@
+{
+ "label": "comparison",
+ "createdAt": "2026-12-07T10:39:02.174Z",
+ "seeds": 3,
+ "cases": 63,
+ "lanes": [
+  "v1-demo",
+  "v2-demo",
+  "v1-spotify-like",
+  "v2-sparse-tags"
+ ],
+ "overall": {
+  "v1-demo": {
+   "cases": 63,
+   "failedCases": 2,
+   "emptyCases": 1,
+   "composite": 0.8678,
+   "tracks": 14.541,
+   "durationError": 0.0707,
+   "casesDurationErrorOver10pct": 6,
+   "duplicateRate": 0,
+   "dupIsrcTotal": 0,
+   "altVersionsTotal": 0,
+   "uniqueArtistRatio": 0.5926,
+   "maxPerArtist": 2.6011,
+   "maxPerArtistAnyCredit": 2.765,
+   "maxPerAlbum": 2.5191,
+   "artistEntropy": 0.7452,
+   "genreFit": 0.8717,
+   "genreFitInCatalogue": 0.9114,
+   "genreFitNotInCatalogue": 0.6221,
+   "genreFit07": 0.8736,
+   "familyShare": 0.8751,
+   "intentFit": 0.8531,
+   "casesWithoutIntentGenres": 0,
+   "noGenreShare": 0,
+   "genreMixL1": 0.9538,
+   "avoidGenreShare": 0.7052,
+   "hardViolationShare": 0.0016,
+   "casesWithHardViolations": 1,
+   "casesExcludedArtistPresent": 1,
+   "casesExplicitViolations": 0,
+   "casesYearViolations": 0,
+   "casesCapViolations": 0,
+   "vocalsViolationShare": 0.2092,
+   "energyInBandShare": 0.7289,
+   "energyBandHitRate": 0.7444,
+   "arcCorrelation": 0.0171,
+   "eraShare": 1,
+   "deepCutShare": 0.5,
+   "meanPopularity": 48.8546,
+   "adjacentSameArtist": 0.0492,
+   "nearSameArtist": 0.2623,
+   "avgTransition": 0.0542,
+   "flowGain": 0.4978,
+   "seedVariety": 0.2079,
+   "seedsIdenticalRate": 0.0476,
+   "callsTotal": 28.9101,
+   "callsMax": 60.3333,
+   "cpuMs": 7.9513
+  },
+  "v2-demo": {
+   "cases": 63,
+   "failedCases": 0,
+   "emptyCases": 3,
+   "composite": 0.8958,
+   "tracks": 14.3651,
+   "durationError": 0.0692,
+   "casesDurationErrorOver10pct": 4,
+   "duplicateRate": 0,
+   "dupIsrcTotal": 0,
+   "altVersionsTotal": 0,
+   "uniqueArtistRatio": 0.8708,
+   "maxPerArtist": 1.2381,
+   "maxPerArtistAnyCredit": 1.2381,
+   "maxPerAlbum": 1.1429,
+   "artistEntropy": 0.9124,
+   "genreFit": 0.9118,
+   "genreFitInCatalogue": 0.9267,
+   "genreFitNotInCatalogue": 0.78,
+   "genreFit07": 0.9588,
+   "familyShare": 0.9129,
+   "intentFit": 0.8516,
+   "casesWithoutIntentGenres": 17,
+   "noGenreShare": 0,
+   "genreMixL1": 1.0116,
+   "avoidGenreShare": 0,
+   "hardViolationShare": 0.0009,
+   "casesWithHardViolations": 1,
+   "casesExcludedArtistPresent": 1,
+   "casesExplicitViolations": 0,
+   "casesYearViolations": 0,
+   "casesCapViolations": 0,
+   "vocalsViolationShare": 0.1144,
+   "energyInBandShare": 0.7903,
+   "energyBandHitRate": 0.8276,
+   "arcCorrelation": 0.8151,
+   "eraShare": 1,
+   "deepCutShare": 0.9063,
+   "meanPopularity": 77.207,
+   "adjacentSameArtist": 0.0159,
+   "nearSameArtist": 0,
+   "avgTransition": 0.0858,
+   "flowGain": 0.4247,
+   "seedVariety": 1,
+   "seedsIdenticalRate": 1,
+   "callsTotal": 4.7778,
+   "callsMax": 7,
+   "cpuMs": 8.1572
+  },
+  "v1-spotify-like": {
+   "cases": 63,
+   "failedCases": 2,
+   "emptyCases": 2,
+   "composite": 0.8447,
+   "tracks": 14.388,
+   "durationError": 0.0826,
+   "casesDurationErrorOver10pct": 6,
+   "duplicateRate": 0,
+   "dupIsrcTotal": 0,
+   "altVersionsTotal": 0,
+   "uniqueArtistRatio": 0.5523,
+   "maxPerArtist": 2.6393,
+   "maxPerArtistAnyCredit": 2.8033,
+   "maxPerAlbum": 2.5902,
+   "artistEntropy": 0.7067,
+   "genreFit": 0.8475,
+   "genreFitInCatalogue": 0.8772,
+   "genreFitNotInCatalogue": 0.6294,
+   "genreFit07": 0.8465,
+   "familyShare": 0.8542,
+   "intentFit": 0.7995,
+   "casesWithoutIntentGenres": 0,
+   "noGenreShare": 0.0298,
+   "genreMixL1": 1.0606,
+   "avoidGenreShare": 0.8421,
+   "hardViolationShare": 0.0013,
+   "casesWithHardViolations": 1,
+   "casesExcludedArtistPresent": 1,
+   "casesExplicitViolations": 0,
+   "casesYearViolations": 0,
+   "casesCapViolations": 0,
+   "vocalsViolationShare": 0.2087,
+   "energyInBandShare": 0.7284,
+   "energyBandHitRate": 0.7667,
+   "arcCorrelation": 0.0201,
+   "eraShare": 1,
+   "deepCutShare": 0.3664,
+   "meanPopularity": 49.1497,
+   "adjacentSameArtist": 0.0492,
+   "nearSameArtist": 0.5027,
+   "avgTransition": 0.0785,
+   "flowGain": 0.506,
+   "seedVariety": 0.2184,
+   "seedsIdenticalRate": 0.0635,
+   "callsTotal": 29.3492,
+   "callsMax": 60.6667,
+   "cpuMs": 7.5555
+  },
+  "v2-sparse-tags": {
+   "cases": 63,
+   "failedCases": 0,
+   "emptyCases": 3,
+   "composite": 0.8725,
+   "tracks": 13.4127,
+   "durationError": 0.1115,
+   "casesDurationErrorOver10pct": 11,
+   "duplicateRate": 0,
+   "dupIsrcTotal": 0,
+   "altVersionsTotal": 0,
+   "uniqueArtistRatio": 0.8129,
+   "maxPerArtist": 1.4444,
+   "maxPerArtistAnyCredit": 1.4444,
+   "maxPerAlbum": 1.3175,
+   "artistEntropy": 0.8748,
+   "genreFit": 0.8832,
+   "genreFitInCatalogue": 0.8949,
+   "genreFitNotInCatalogue": 0.78,
+   "genreFit07": 0.9453,
+   "familyShare": 0.8715,
+   "intentFit": 0.8199,
+   "casesWithoutIntentGenres": 17,
+   "noGenreShare": 0.0716,
+   "genreMixL1": 1.2029,
+   "avoidGenreShare": 0,
+   "hardViolationShare": 0.001,
+   "casesWithHardViolations": 1,
+   "casesExcludedArtistPresent": 1,
+   "casesExplicitViolations": 0,
+   "casesYearViolations": 0,
+   "casesCapViolations": 0,
+   "vocalsViolationShare": 0.0891,
+   "energyInBandShare": 0.7592,
+   "energyBandHitRate": 0.7931,
+   "arcCorrelation": 0.8601,
+   "eraShare": 1,
+   "deepCutShare": 1,
+   "meanPopularity": 66.7051,
+   "adjacentSameArtist": 0.0476,
+   "nearSameArtist": 0.0635,
+   "avgTransition": 0.1221,
+   "flowGain": 0.3859,
+   "seedVariety": 1,
+   "seedsIdenticalRate": 1,
+   "callsTotal": 5.3492,
+   "callsMax": 7,
+   "cpuMs": 9.2635
+  }
+ },
+ "byCategory": {
+  "v1-demo": {
+   "constraint": {
+    "n": 11,
+    "composite": 0.9427,
+    "labelFit": 0.9532,
+    "durationError": 0.0389,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0.5,
+    "uniqueArtistRatio": 0.6381
+   },
+   "context": {
+    "n": 10,
+    "composite": 0.7761,
+    "labelFit": 0.3407,
+    "durationError": 0.0074,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.4644,
+    "energyInBandShare": 0.7892,
+    "uniqueArtistRatio": 0.7118
+   },
+   "genre": {
+    "n": 21,
+    "composite": 0.942,
+    "labelFit": 0.8928,
+    "durationError": 0.0085,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.797,
+    "uniqueArtistRatio": 0.567
+   },
+   "language": {
+    "n": 18,
+    "composite": 0.7748,
+    "labelFit": 0.8494,
+    "durationError": 0.2129,
+    "hardViolationShare": 0.0059,
+    "vocalsViolationShare": 0.2857,
+    "energyInBandShare": 0.5722,
+    "uniqueArtistRatio": 0.5124
+   },
+   "reference": {
+    "n": 3,
+    "composite": 0.9382,
+    "labelFit": 0.8628,
+    "durationError": 0.0063,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.5425,
+    "uniqueArtistRatio": 0.7026
+   }
+  },
+  "v2-demo": {
+   "constraint": {
+    "n": 11,
+    "composite": 0.9493,
+    "labelFit": 0.9456,
+    "durationError": 0.025,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0.4688,
+    "uniqueArtistRatio": 0.8801
+   },
+   "context": {
+    "n": 10,
+    "composite": 0.9112,
+    "labelFit": 0.6375,
+    "durationError": 0.0196,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.0469,
+    "energyInBandShare": 0.8245,
+    "uniqueArtistRatio": 0.9813
+   },
+   "genre": {
+    "n": 21,
+    "composite": 0.8592,
+    "labelFit": 0.9306,
+    "durationError": 0.1196,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.8021,
+    "uniqueArtistRatio": 0.7589
+   },
+   "language": {
+    "n": 18,
+    "composite": 0.8884,
+    "labelFit": 0.8765,
+    "durationError": 0.0732,
+    "hardViolationShare": 0.0033,
+    "vocalsViolationShare": 0.1735,
+    "energyInBandShare": 0.8092,
+    "uniqueArtistRatio": 0.9165
+   },
+   "reference": {
+    "n": 3,
+    "composite": 0.9502,
+    "labelFit": 0.8875,
+    "durationError": 0.0194,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8667,
+    "uniqueArtistRatio": 0.9778
+   }
+  },
+  "v1-spotify-like": {
+   "constraint": {
+    "n": 11,
+    "composite": 0.9245,
+    "labelFit": 0.9397,
+    "durationError": 0.0899,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0.5,
+    "uniqueArtistRatio": 0.5634
+   },
+   "context": {
+    "n": 10,
+    "composite": 0.7749,
+    "labelFit": 0.3861,
+    "durationError": 0.0067,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.4606,
+    "energyInBandShare": 0.7753,
+    "uniqueArtistRatio": 0.6848
+   },
+   "genre": {
+    "n": 21,
+    "composite": 0.9221,
+    "labelFit": 0.8327,
+    "durationError": 0.0103,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.7973,
+    "uniqueArtistRatio": 0.5476
+   },
+   "language": {
+    "n": 18,
+    "composite": 0.7281,
+    "labelFit": 0.849,
+    "durationError": 0.2209,
+    "hardViolationShare": 0.0048,
+    "vocalsViolationShare": 0.2857,
+    "energyInBandShare": 0.5534,
+    "uniqueArtistRatio": 0.4799
+   },
+   "reference": {
+    "n": 3,
+    "composite": 0.9426,
+    "labelFit": 0.8862,
+    "durationError": 0.0056,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7402,
+    "uniqueArtistRatio": 0.5562
+   }
+  },
+  "v2-sparse-tags": {
+   "constraint": {
+    "n": 11,
+    "composite": 0.9225,
+    "labelFit": 0.9118,
+    "durationError": 0.0577,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.4667,
+    "energyInBandShare": 0.4375,
+    "uniqueArtistRatio": 0.832
+   },
+   "context": {
+    "n": 10,
+    "composite": 0.9018,
+    "labelFit": 0.6239,
+    "durationError": 0.0193,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.05,
+    "energyInBandShare": 0.8125,
+    "uniqueArtistRatio": 1
+   },
+   "genre": {
+    "n": 21,
+    "composite": 0.8241,
+    "labelFit": 0.9094,
+    "durationError": 0.2171,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.7816,
+    "uniqueArtistRatio": 0.6654
+   },
+   "language": {
+    "n": 18,
+    "composite": 0.8725,
+    "labelFit": 0.8434,
+    "durationError": 0.0887,
+    "hardViolationShare": 0.0035,
+    "vocalsViolationShare": 0.1721,
+    "energyInBandShare": 0.8017,
+    "uniqueArtistRatio": 0.8415
+   },
+   "reference": {
+    "n": 3,
+    "composite": 0.93,
+    "labelFit": 0.8605,
+    "durationError": 0.0142,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.4118,
+    "uniqueArtistRatio": 0.9804
+   }
+  }
+ },
+ "byContext": {
+  "v1-demo": {
+   "dinner": {
+    "n": 1,
+    "composite": 0.6041,
+    "labelFit": 0.0222,
+    "durationError": 0.0044,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "uniqueArtistRatio": 0.7556
+   },
+   "evening": {
+    "n": 1,
+    "composite": 0,
+    "labelFit": null,
+    "durationError": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "uniqueArtistRatio": null
+   },
+   "focus": {
+    "n": 3,
+    "composite": 0.9451,
+    "labelFit": 0.9282,
+    "durationError": 0.0053,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.7315,
+    "uniqueArtistRatio": 0.7249
+   },
+   "heartbreak": {
+    "n": 1,
+    "composite": 0.7126,
+    "labelFit": null,
+    "durationError": 0.0071,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.3931,
+    "energyInBandShare": 0.3931,
+    "uniqueArtistRatio": 0.6528
+   },
+   "morning": {
+    "n": 2,
+    "composite": 0.9778,
+    "labelFit": 0.9281,
+    "durationError": 0.0099,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 0.7598
+   },
+   "party": {
+    "n": 1,
+    "composite": 0.9441,
+    "labelFit": null,
+    "durationError": 0.0044,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8667,
+    "uniqueArtistRatio": 0.7556
+   },
+   "rainy day": {
+    "n": 2,
+    "composite": 0.9314,
+    "labelFit": 0.8758,
+    "durationError": 0.0078,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.732,
+    "uniqueArtistRatio": 0.5931
+   },
+   "road trip": {
+    "n": 1,
+    "composite": 0,
+    "labelFit": null,
+    "durationError": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "uniqueArtistRatio": null
+   },
+   "sleep": {
+    "n": 2,
+    "composite": 0.6383,
+    "labelFit": 0.2861,
+    "durationError": 0.2697,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.5,
+    "energyInBandShare": 0.9608,
+    "uniqueArtistRatio": 0.4412
+   },
+   "workout": {
+    "n": 2,
+    "composite": 0.9877,
+    "labelFit": null,
+    "durationError": 0.0102,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 0.5842
+   }
+  },
+  "v2-demo": {
+   "dinner": {
+    "n": 1,
+    "composite": 0.8503,
+    "labelFit": 0.6429,
+    "durationError": 0.0233,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7143,
+    "uniqueArtistRatio": 1
+   },
+   "evening": {
+    "n": 1,
+    "composite": 0.9842,
+    "labelFit": null,
+    "durationError": 0.0264,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "uniqueArtistRatio": 1
+   },
+   "focus": {
+    "n": 3,
+    "composite": 0.925,
+    "labelFit": 0.8635,
+    "durationError": 0.025,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.0476,
+    "energyInBandShare": 0.8571,
+    "uniqueArtistRatio": 1
+   },
+   "heartbreak": {
+    "n": 1,
+    "composite": 0.9251,
+    "labelFit": null,
+    "durationError": 0.0103,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.1875,
+    "energyInBandShare": 0.875,
+    "uniqueArtistRatio": 1
+   },
+   "morning": {
+    "n": 2,
+    "composite": 0.967,
+    "labelFit": 0.8706,
+    "durationError": 0.0079,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9118,
+    "uniqueArtistRatio": 1
+   },
+   "party": {
+    "n": 1,
+    "composite": 0.8747,
+    "labelFit": null,
+    "durationError": 0.0183,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7143,
+    "uniqueArtistRatio": 1
+   },
+   "rainy day": {
+    "n": 2,
+    "composite": 0.9639,
+    "labelFit": 0.95,
+    "durationError": 0.0169,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9039,
+    "uniqueArtistRatio": 1
+   },
+   "road trip": {
+    "n": 1,
+    "composite": 0.5835,
+    "labelFit": 0,
+    "durationError": 0.0275,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0,
+    "uniqueArtistRatio": 0.8125
+   },
+   "sleep": {
+    "n": 2,
+    "composite": 0.9368,
+    "labelFit": 0.8286,
+    "durationError": 0.0196,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 1
+   },
+   "workout": {
+    "n": 2,
+    "composite": 0.9894,
+    "labelFit": null,
+    "durationError": 0.0176,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 1
+   }
+  },
+  "v1-spotify-like": {
+   "dinner": {
+    "n": 1,
+    "composite": 0.6373,
+    "labelFit": 0.1397,
+    "durationError": 0.0067,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "uniqueArtistRatio": 0.7206
+   },
+   "evening": {
+    "n": 1,
+    "composite": 0,
+    "labelFit": null,
+    "durationError": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "uniqueArtistRatio": null
+   },
+   "focus": {
+    "n": 3,
+    "composite": 0.9366,
+    "labelFit": 0.921,
+    "durationError": 0.007,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.7132,
+    "uniqueArtistRatio": 0.6598
+   },
+   "heartbreak": {
+    "n": 1,
+    "composite": 0.7102,
+    "labelFit": null,
+    "durationError": 0.0002,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.3819,
+    "energyInBandShare": 0.3819,
+    "uniqueArtistRatio": 0.6375
+   },
+   "morning": {
+    "n": 2,
+    "composite": 0.9726,
+    "labelFit": 0.8975,
+    "durationError": 0.0053,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9608,
+    "uniqueArtistRatio": 0.6199
+   },
+   "party": {
+    "n": 1,
+    "composite": 0.8652,
+    "labelFit": null,
+    "durationError": 0.0067,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6746,
+    "uniqueArtistRatio": 0.7206
+   },
+   "rainy day": {
+    "n": 2,
+    "composite": 0.9546,
+    "labelFit": 0.935,
+    "durationError": 0.0069,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8505,
+    "uniqueArtistRatio": 0.5245
+   },
+   "road trip": {
+    "n": 1,
+    "composite": 0,
+    "labelFit": null,
+    "durationError": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "uniqueArtistRatio": null
+   },
+   "sleep": {
+    "n": 2,
+    "composite": 0.6626,
+    "labelFit": 0.362,
+    "durationError": 0.1853,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.5,
+    "energyInBandShare": 0.9804,
+    "uniqueArtistRatio": 0.451
+   },
+   "workout": {
+    "n": 2,
+    "composite": 0.9942,
+    "labelFit": null,
+    "durationError": 0.0057,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 0.6777
+   }
+  },
+  "v2-sparse-tags": {
+   "dinner": {
+    "n": 1,
+    "composite": 0.7959,
+    "labelFit": 0.5385,
+    "durationError": 0.0453,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6154,
+    "uniqueArtistRatio": 1
+   },
+   "evening": {
+    "n": 1,
+    "composite": 0.9853,
+    "labelFit": null,
+    "durationError": 0.0244,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "uniqueArtistRatio": 1
+   },
+   "focus": {
+    "n": 3,
+    "composite": 0.9226,
+    "labelFit": 0.8497,
+    "durationError": 0.0168,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.0444,
+    "energyInBandShare": 0.8222,
+    "uniqueArtistRatio": 1
+   },
+   "heartbreak": {
+    "n": 1,
+    "composite": 0.8857,
+    "labelFit": null,
+    "durationError": 0.0239,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.2,
+    "energyInBandShare": 0.8,
+    "uniqueArtistRatio": 1
+   },
+   "morning": {
+    "n": 2,
+    "composite": 0.9554,
+    "labelFit": 0.8382,
+    "durationError": 0.0143,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8824,
+    "uniqueArtistRatio": 0.9118
+   },
+   "party": {
+    "n": 1,
+    "composite": 0.8488,
+    "labelFit": null,
+    "durationError": 0.0139,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6429,
+    "uniqueArtistRatio": 1
+   },
+   "rainy day": {
+    "n": 2,
+    "composite": 0.91,
+    "labelFit": 0.8529,
+    "durationError": 0.0197,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6392,
+    "uniqueArtistRatio": 0.9706
+   },
+   "road trip": {
+    "n": 1,
+    "composite": 0.639,
+    "labelFit": 0.0667,
+    "durationError": 0.0017,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.2,
+    "uniqueArtistRatio": 1
+   },
+   "sleep": {
+    "n": 2,
+    "composite": 0.934,
+    "labelFit": 0.8202,
+    "durationError": 0.0201,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 1
+   },
+   "workout": {
+    "n": 2,
+    "composite": 0.9915,
+    "labelFit": null,
+    "durationError": 0.0142,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "uniqueArtistRatio": 1
+   }
+  }
+ },
+ "parsing": {
+  "v1-demo": {
+   "cases": 63,
+   "textCases": 58,
+   "precision": 0.9659,
+   "recall": 0.8191,
+   "precisionLenient": 0.9783,
+   "recallLenient": 0.9078,
+   "intentMassOnTarget": 0.9286,
+   "vocalsAccuracy": 0.746,
+   "vocalsAccuracyLabelled": 0.2727,
+   "spuriousVocals": 0,
+   "energyAccuracy": 0.8065,
+   "eraAccuracy": 0.9524,
+   "eraAccuracyLabelled": 1,
+   "recencyFalsePositives": 3,
+   "recencyFalsePositiveIds": [
+    "new-wave",
+    "new-age",
+    "new-york-indie"
+   ],
+   "negatedGenreIncluded": 2,
+   "negationCases": 2,
+   "textExclusionsUnderstood": "0/1"
+  },
+  "v2-demo": {
+   "cases": 63,
+   "textCases": 58,
+   "precision": 0.9886,
+   "recall": 0.8298,
+   "precisionLenient": 0.9891,
+   "recallLenient": 0.9291,
+   "intentMassOnTarget": 0.8168,
+   "vocalsAccuracyLabelled": 0.4091,
+   "vocalsLabelled": 22,
+   "spuriousVocals": 0,
+   "energyAccuracy": 0.5161,
+   "energyLabelled": 31,
+   "energyUnsetOnLabelled": 11,
+   "eraAccuracy": 1,
+   "eraAccuracyLabelled": 1,
+   "recencyFalsePositives": 0,
+   "recencyFalsePositiveIds": [],
+   "softRecencyOnNoRecencyCases": "1/3",
+   "journeyCorrect": "3/3",
+   "negatedGenreIncluded": 0,
+   "negatedGenreAvoided": 2,
+   "negationCases": 2,
+   "textExclusionsUnderstood": "0/1"
+  },
+  "v1-spotify-like": {
+   "cases": 63,
+   "textCases": 58,
+   "precision": 0.9659,
+   "recall": 0.8191,
+   "precisionLenient": 0.9783,
+   "recallLenient": 0.9078,
+   "intentMassOnTarget": 0.8973,
+   "vocalsAccuracy": 0.746,
+   "vocalsAccuracyLabelled": 0.2727,
+   "spuriousVocals": 0,
+   "energyAccuracy": 0.8065,
+   "eraAccuracy": 0.9524,
+   "eraAccuracyLabelled": 1,
+   "recencyFalsePositives": 3,
+   "recencyFalsePositiveIds": [
+    "new-wave",
+    "new-age",
+    "new-york-indie"
+   ],
+   "negatedGenreIncluded": 2,
+   "negationCases": 2,
+   "textExclusionsUnderstood": "0/1"
+  },
+  "v2-sparse-tags": {
+   "cases": 63,
+   "textCases": 58,
+   "precision": 0.9886,
+   "recall": 0.8298,
+   "precisionLenient": 0.9891,
+   "recallLenient": 0.9291,
+   "intentMassOnTarget": 0.8168,
+   "vocalsAccuracyLabelled": 0.4091,
+   "vocalsLabelled": 22,
+   "spuriousVocals": 0,
+   "energyAccuracy": 0.5161,
+   "energyLabelled": 31,
+   "energyUnsetOnLabelled": 11,
+   "eraAccuracy": 1,
+   "eraAccuracyLabelled": 1,
+   "recencyFalsePositives": 0,
+   "recencyFalsePositiveIds": [],
+   "softRecencyOnNoRecencyCases": "1/3",
+   "journeyCorrect": "3/3",
+   "negatedGenreIncluded": 0,
+   "negatedGenreAvoided": 2,
+   "negationCases": 2,
+   "textExclusionsUnderstood": "0/1"
+  }
+ },
+ "refresh": {
+  "v1-demo": {
+   "aggregate": {
+    "meanSwapShare": 0.1585,
+    "swapVsRequested": 1.0633,
+    "recycledInCoolDown": 0,
+    "orderPreserved": 0.4171,
+    "playlistsWithViolationsAtEnd": 5,
+    "violationsAtEndTotal": 22,
+    "maxViolationsDuringRunsTotal": 22,
+    "meanDurationErrorAtEnd": 0.0158
+   },
+   "playlists": [
+    {
+     "id": "melodic-bass-artist",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1765,
+      "swapVsRequested": 1.05,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4,
+      "identityDriftTruth": -0.0014,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0206,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "lofi-study",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1641,
+      "swapVsRequested": 1.05,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.42,
+      "identityDriftTruth": -0.0016,
+      "labelFitDrift": -0.0025,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0011,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "2010s-indie-pop",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.2647,
+      "swapVsRequested": 1.95,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.5127,
+      "identityDriftTruth": 0.0727,
+      "labelFitDrift": 0.0882,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 11,
+      "maxViolationsDuringRuns": 11,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 11,
+      "durationErrorAtEnd": 0.0006,
+      "meanCalls": 19
+     },
+     "perRunViolations": [
+      1,
+      2,
+      4,
+      6,
+      8,
+      10,
+      10,
+      10,
+      11,
+      11
+     ]
+    },
+    {
+     "id": "exclude-artist-control",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1765,
+      "swapVsRequested": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4286,
+      "identityDriftTruth": -0.021,
+      "labelFitDrift": -0.0294,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0228,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-anchor-artist",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1713,
+      "swapVsRequested": 1.05,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4214,
+      "identityDriftTruth": -0.0102,
+      "labelFitDrift": -0.0156,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0286,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-featured-artist",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.15,
+      "swapVsRequested": 1.1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3957,
+      "identityDriftTruth": -0.0294,
+      "labelFitDrift": -0.0577,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 2,
+      "maxViolationsDuringRuns": 2,
+      "excludedArtistReturns": 2,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0356,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "id": "explicit-avoid-hiphop",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.065,
+      "swapVsRequested": 0.4333,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3438,
+      "identityDriftTruth": -0.01,
+      "labelFitDrift": -0.01,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 1,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0289,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "artist-cap-1",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1538,
+      "swapVsRequested": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4455,
+      "identityDriftTruth": 0,
+      "labelFitDrift": -0.0385,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 7,
+      "maxViolationsDuringRuns": 7,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0047,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      2,
+      3,
+      4,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7
+     ]
+    },
+    {
+     "id": "year-range-synthwave",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1382,
+      "swapVsRequested": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3888,
+      "identityDriftTruth": 0.0151,
+      "labelFitDrift": 0.0188,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 1,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0078,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "instrumental-control",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.125,
+      "swapVsRequested": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4143,
+      "identityDriftTruth": 0.0003,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0075,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "v2-demo": {
+   "aggregate": {
+    "meanSwapShare": 0.1412,
+    "swapVsRequested": 0.9433,
+    "recycledInCoolDown": 0,
+    "orderPreserved": 1,
+    "playlistsWithViolationsAtEnd": 0,
+    "violationsAtEndTotal": 0,
+    "maxViolationsDuringRunsTotal": 0,
+    "meanDurationErrorAtEnd": 0.0152
+   },
+   "playlists": [
+    {
+     "id": "melodic-bass-artist",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1232,
+      "swapVsRequested": 0.95,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0158,
+      "meanCalls": 2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "lofi-study",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1506,
+      "swapVsRequested": 0.95,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0685,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0092,
+      "meanCalls": 2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "2010s-indie-pop",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1686,
+      "swapVsRequested": 1,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0588,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0042,
+      "meanCalls": 3.2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-artist-control",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1507,
+      "swapVsRequested": 1.0333,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0469,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0239,
+      "meanCalls": 5.6
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-anchor-artist",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1603,
+      "swapVsRequested": 0.9833,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0119,
+      "meanCalls": 3
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-featured-artist",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1357,
+      "swapVsRequested": 0.9,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0075,
+      "meanCalls": 2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "explicit-avoid-hiphop",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.13,
+      "swapVsRequested": 0.8667,
+      "unchangedPasses": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0079,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0106,
+      "meanCalls": 3
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "explicit-avoid-hiphop",
+     "matchFresh": false,
+     "summary": {
+      "meanSwapShare": 0.1538,
+      "swapVsRequested": 1.0333,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0.0021,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 4,
+      "maxViolationsDuringRuns": 6,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 6,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0044,
+      "meanCalls": 3
+     },
+     "perRunViolations": [
+      5,
+      4,
+      5,
+      6,
+      4,
+      3,
+      4,
+      5,
+      5,
+      4
+     ]
+    },
+    {
+     "id": "artist-cap-1",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1568,
+      "swapVsRequested": 0.9,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0.0227,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0406,
+      "meanCalls": 7
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "year-range-synthwave",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1108,
+      "swapVsRequested": 0.85,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0448,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.005,
+      "meanCalls": 6
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "instrumental-control",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.125,
+      "swapVsRequested": 1,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0231,
+      "meanCalls": 2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "v1-spotify-like": {
+   "aggregate": {
+    "meanSwapShare": 0.1679,
+    "swapVsRequested": 0.96,
+    "recycledInCoolDown": 0,
+    "orderPreserved": 0.442,
+    "playlistsWithViolationsAtEnd": 6,
+    "violationsAtEndTotal": 25,
+    "maxViolationsDuringRunsTotal": 27,
+    "meanDurationErrorAtEnd": 0.101
+   },
+   "playlists": [
+    {
+     "id": "melodic-bass-artist",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1471,
+      "swapVsRequested": 0.8333,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3662,
+      "identityDriftTruth": -0.0393,
+      "labelFitDrift": 0.0588,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 1,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0444,
+      "meanCalls": 25
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "lofi-study",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1176,
+      "swapVsRequested": 0.85,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4185,
+      "identityDriftTruth": 0.0022,
+      "labelFitDrift": -0.0088,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0361,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "2010s-indie-pop",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.2786,
+      "swapVsRequested": 1.9833,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4674,
+      "identityDriftTruth": -0.0013,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 12,
+      "maxViolationsDuringRuns": 12,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 12,
+      "durationErrorAtEnd": 0.015,
+      "meanCalls": 19.4
+     },
+     "perRunViolations": [
+      2,
+      5,
+      6,
+      7,
+      10,
+      10,
+      11,
+      11,
+      12,
+      12
+     ]
+    },
+    {
+     "id": "exclude-artist-control",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1588,
+      "swapVsRequested": 0.9,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4314,
+      "identityDriftTruth": -0.026,
+      "labelFitDrift": -0.0294,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0119,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-anchor-artist",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1353,
+      "swapVsRequested": 0.7667,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3802,
+      "identityDriftTruth": -0.0188,
+      "labelFitDrift": -0.0294,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 1,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0431,
+      "meanCalls": 25
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "exclude-featured-artist",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.3333,
+      "swapVsRequested": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.7,
+      "identityDriftTruth": 0,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 1,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.765,
+      "meanCalls": 6
+     },
+     "perRunViolations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "explicit-avoid-hiphop",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.0421,
+      "swapVsRequested": 0.2667,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3586,
+      "identityDriftTruth": 0,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 1,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0147,
+      "meanCalls": 25
+     },
+     "perRunViolations": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "artist-cap-1",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1703,
+      "swapVsRequested": 1.15,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4688,
+      "identityDriftTruth": -0.0092,
+      "labelFitDrift": -0.0092,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 9,
+      "maxViolationsDuringRuns": 9,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0081,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      2,
+      3,
+      4,
+      4,
+      5,
+      6,
+      8,
+      8,
+      9,
+      9
+     ]
+    },
+    {
+     "id": "year-range-synthwave",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1198,
+      "swapVsRequested": 0.85,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.4362,
+      "identityDriftTruth": 0.0116,
+      "labelFitDrift": 0.0106,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 1,
+      "maxViolationsDuringRuns": 1,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0642,
+      "meanCalls": 20
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "instrumental-control",
+     "matchFresh": null,
+     "summary": {
+      "meanSwapShare": 0.1765,
+      "swapVsRequested": 1,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 0.3929,
+      "identityDriftTruth": -0.0274,
+      "labelFitDrift": -0.0441,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "durationErrorAtEnd": 0.0078,
+      "meanCalls": 24
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "v2-sparse-tags": {
+   "aggregate": {
+    "meanSwapShare": 0.1077,
+    "swapVsRequested": 0.8017,
+    "recycledInCoolDown": 0,
+    "orderPreserved": 1,
+    "playlistsWithViolationsAtEnd": 0,
+    "violationsAtEndTotal": 0,
+    "maxViolationsDuringRunsTotal": 0,
+    "meanDurationErrorAtEnd": 0.0181
+   },
+   "playlists": [
+    {
+     "id": "melodic-bass-artist",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.0801,
+      "swapVsRequested": 0.6167,
+      "unchangedPasses": 4,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0211,
+      "meanCalls": 2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "lofi-study",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1333,
+      "swapVsRequested": 1,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0098,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0308,
+      "meanCalls": 2.4
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "2010s-indie-pop",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.125,
+      "swapVsRequested": 1,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0312,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0128,
+      "meanCalls": 6
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-artist-control",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.125,
+      "swapVsRequested": 1,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0156,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0089,
+      "meanCalls": 6
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-anchor-artist",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1329,
+      "swapVsRequested": 1.05,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0.0292,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0036,
+      "meanCalls": 6.2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "exclude-featured-artist",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1538,
+      "swapVsRequested": 1,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0075,
+      "meanCalls": 2
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "explicit-avoid-hiphop",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.0921,
+      "swapVsRequested": 0.7,
+      "unchangedPasses": 5,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0.0217,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0017,
+      "meanCalls": 3
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "explicit-avoid-hiphop",
+     "matchFresh": false,
+     "summary": {
+      "meanSwapShare": 0.1621,
+      "swapVsRequested": 1.1333,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0.0256,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 7,
+      "maxViolationsDuringRuns": 8,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 8,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0036,
+      "meanCalls": 3
+     },
+     "perRunViolations": [
+      4,
+      6,
+      6,
+      6,
+      6,
+      7,
+      8,
+      8,
+      8,
+      7
+     ]
+    },
+    {
+     "id": "artist-cap-1",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1077,
+      "swapVsRequested": 0.7,
+      "unchangedPasses": 3,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": -0.0192,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0394,
+      "meanCalls": 7
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "year-range-synthwave",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0,
+      "swapVsRequested": 0,
+      "unchangedPasses": 10,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.035,
+      "meanCalls": 6
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "instrumental-control",
+     "matchFresh": true,
+     "summary": {
+      "meanSwapShare": 0.1267,
+      "swapVsRequested": 0.95,
+      "unchangedPasses": 0,
+      "recycledInCoolDown": 0,
+      "orderPreserved": 1,
+      "labelFitDrift": 0,
+      "violationsAtStart": 0,
+      "violationsAtEnd": 0,
+      "maxViolationsDuringRuns": 0,
+      "excludedArtistReturns": 0,
+      "explicitReturns": 0,
+      "yearReturns": 0,
+      "capReturns": 0,
+      "durationErrorAtEnd": 0.0197,
+      "meanCalls": 6
+     },
+     "perRunViolations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "worst": {
+  "v2-demo": [
+   {
+    "id": "black-metal",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "intended genre has no demo artists",
+     "length off by 100% (0.0 of 60 min)",
+     "energy read as unset, wanted high"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Death metal, Blackgaze."
+    ]
+   },
+   {
+    "id": "hyperpop",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "intended genre has no demo artists",
+     "length off by 100% (0.0 of 60 min)",
+     "vocals read as any, wanted vocal",
+     "energy read as unset, wanted high"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Electropop, digicore, glitchcore."
+    ]
+   },
+   {
+    "id": "90s-alt-rock",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "length off by 100% (0.0 of 60 min)"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Alternative, Indie rock, Grunge, Post-grunge, Rock."
+    ]
+   },
+   {
+    "id": "road-trip-singalong",
+    "composite": 0.5835,
+    "reasons": [
+     "only 0% in the expected family",
+     "0% in the mid energy band (mean 4.0)",
+     "energy read as high, wanted mid",
+     "no genre in the intent"
+    ],
+    "limitations": [],
+    "notes": [
+     "No style was named, so these fit the mood: Future bass, Kawaii future bass, Tech house, Disco house."
+    ]
+   },
+   {
+    "id": "instrumental-hip-hop",
+    "composite": 0.8183,
+    "reasons": [
+     "100% break the instrumental preference"
+    ],
+    "limitations": [],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Rap, Trap, Boom bap, Conscious hip hop."
+    ]
+   },
+   {
+    "id": "dinner-party",
+    "composite": 0.8503,
+    "reasons": [
+     "no genre in the intent",
+     "unrecognised: \"background\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"background\".",
+     "No style was named, so these fit the mood: Organic house, Lo-fi house, Chillwave, Lo-fi.",
+     "Few tracks matched exactly, so neighbouring styles were added: Melodic house, Deep house, Downtempo, Synthwave, Dream pop, Vaporwave."
+    ]
+   },
+   {
+    "id": "energy-1-house",
+    "composite": 0.8564,
+    "reasons": [
+     "0% in the low energy band (mean 3.2)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: House, Melodic house, Organic house, Lo-fi house."
+    ]
+   },
+   {
+    "id": "liquid-dnb-sunny",
+    "composite": 0.8696,
+    "reasons": [
+     "0% in the mid energy band (mean 4.4)",
+     "energy read as high, wanted mid",
+     "unrecognised: \"afternoon\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"afternoon\".",
+     "Few tracks matched exactly, so neighbouring styles were added: Drum and bass, Atmospheric drum and bass, Dancefloor drum and bass."
+    ]
+   },
+   {
+    "id": "party-friday",
+    "composite": 0.8747,
+    "reasons": [
+     "no genre in the intent",
+     "unrecognised: \"friday\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"friday\".",
+     "No style was named, so these fit the mood: EDM trap, UK garage, Bassline, Speed garage.",
+     "Few tracks matched exactly, so neighbouring styles were added: Dubstep, Hybrid trap, Festival EDM, 2-step, Future garage, House."
+    ]
+   },
+   {
+    "id": "late-night-jazz",
+    "composite": 0.8847,
+    "reasons": [
+     "0% in the low energy band (mean 3.1)",
+     "energy read as mid, wanted low"
+    ],
+    "limitations": [],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Bebop, Cool jazz, Nu jazz, Jazz fusion, Vocal jazz."
+    ]
+   }
+  ],
+  "v2-sparse-tags": [
+   {
+    "id": "black-metal",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "intended genre has no demo artists",
+     "length off by 100% (0.0 of 60 min)",
+     "energy read as unset, wanted high"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Death metal, Blackgaze."
+    ]
+   },
+   {
+    "id": "hyperpop",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "intended genre has no demo artists",
+     "length off by 100% (0.0 of 60 min)",
+     "vocals read as any, wanted vocal",
+     "energy read as unset, wanted high"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Electropop, digicore, glitchcore."
+    ]
+   },
+   {
+    "id": "90s-alt-rock",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "length off by 100% (0.0 of 60 min)"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Alternative, Indie rock, Grunge, Post-grunge, Rock."
+    ]
+   },
+   {
+    "id": "road-trip-singalong",
+    "composite": 0.639,
+    "reasons": [
+     "only 7% in the expected family",
+     "20% in the mid energy band (mean 3.9)",
+     "energy read as high, wanted mid",
+     "no genre in the intent"
+    ],
+    "limitations": [],
+    "notes": [
+     "No style was named, so these fit the mood: Future bass, Kawaii future bass, Tech house, Disco house.",
+     "Few tracks matched exactly, so neighbouring styles were added: Melodic bass, Color bass, Electropop, Melodic dubstep, J-core, House."
+    ]
+   },
+   {
+    "id": "late-night-jazz",
+    "composite": 0.7375,
+    "reasons": [
+     "length off by 44% (33.4 of 60 min)",
+     "0% in the low energy band (mean 3.0)",
+     "energy read as mid, wanted low"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Bebop, Cool jazz, Nu jazz, Jazz fusion, Vocal jazz."
+    ]
+   },
+   {
+    "id": "new-wave",
+    "composite": 0.7625,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 36% (38.3 of 60 min)"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Synth-pop, Post-punk."
+    ]
+   },
+   {
+    "id": "city-pop",
+    "composite": 0.7667,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 24% (45.4 of 60 min)",
+     "vocals read as any, wanted vocal"
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: J-pop, Future funk, Funk."
+    ]
+   },
+   {
+    "id": "dinner-party",
+    "composite": 0.7959,
+    "reasons": [
+     "only 54% in the expected family",
+     "no genre in the intent",
+     "unrecognised: \"background\""
+    ],
+    "limitations": [],
+    "notes": [
+     "Not recognised, so not used: \"background\".",
+     "No style was named, so these fit the mood: Organic house, Lo-fi house, Chillwave, Lo-fi.",
+     "Few tracks matched exactly, so neighbouring styles were added: Melodic house, Deep house, Downtempo, Synthwave, Dream pop, Vaporwave."
+    ]
+   },
+   {
+    "id": "classical-piano",
+    "composite": 0.8117,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 41% (35.6 of 60 min)",
+     "vocals read as any, wanted instrumental",
+     "energy read as unset, wanted low",
+     "unrecognised: \"piano\""
+    ],
+    "limitations": [
+     "Not enough suitable tracks were found to fill the full length."
+    ],
+    "notes": [
+     "Not recognised, so not used: \"piano\".",
+     "Few tracks matched exactly, so neighbouring styles were added: Neoclassical, Baroque, Romantic-era classical, Film score."
+    ]
+   },
+   {
+    "id": "instrumental-hip-hop",
+    "composite": 0.8123,
+    "reasons": [
+     "100% break the instrumental preference"
+    ],
+    "limitations": [],
+    "notes": [
+     "Few tracks matched exactly, so neighbouring styles were added: Rap, Trap, Boom bap, Conscious hip hop."
+    ]
+   }
+  ],
+  "v1-demo": [
+   {
+    "id": "road-trip-singalong",
+    "composite": 0,
+    "reasons": [
+     "3 seed(s) failed (\"Add at least one song, artist, album, genre or description so AFTERIMAGE knows what to aim for.\")",
+     "empty playlist"
+    ],
+    "limitations": [],
+    "notes": []
+   },
+   {
+    "id": "90s-alt-rock",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "length off by 100% (0.0 of 60 min)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 0 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   },
+   {
+    "id": "wind-down",
+    "composite": 0,
+    "reasons": [
+     "3 seed(s) failed (\"Add at least one song, artist, album, genre or description so AFTERIMAGE knows what to aim for.\")",
+     "empty playlist"
+    ],
+    "limitations": [],
+    "notes": []
+   },
+   {
+    "id": "beats-without-rap",
+    "composite": 0.4651,
+    "reasons": [
+     "genre fit 0.18",
+     "only 0% in the expected family",
+     "100% break the instrumental preference",
+     "0% in the low energy band (mean 4.0)",
+     "100% in a ruled-out genre"
+    ],
+    "limitations": [],
+    "notes": []
+   },
+   {
+    "id": "fall-asleep",
+    "composite": 0.5799,
+    "reasons": [
+     "genre fit 0.00",
+     "only 0% in the expected family",
+     "100% break the instrumental preference"
+    ],
+    "limitations": [],
+    "notes": [
+     "No genre was given, so genres were chosen to match the mood."
+    ]
+   },
+   {
+    "id": "dinner-party",
+    "composite": 0.6041,
+    "reasons": [
+     "only 2% in the expected family",
+     "0% in the low energy band (mean 4.4)"
+    ],
+    "limitations": [],
+    "notes": [
+     "No genre was given, so genres were chosen to match the mood."
+    ]
+   },
+   {
+    "id": "new-age",
+    "composite": 0.6967,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 53% (28.0 of 60 min)",
+     "genre fit 0.57",
+     "only 56% in the expected family"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 31 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   },
+   {
+    "id": "heartbreak",
+    "composite": 0.7126,
+    "reasons": [
+     "39% break the vocal preference",
+     "39% in the low energy band (mean 3.0)"
+    ],
+    "limitations": [],
+    "notes": [
+     "No genre was given, so genres were chosen to match the mood."
+    ]
+   },
+   {
+    "id": "new-wave",
+    "composite": 0.7314,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 61% (23.5 of 60 min)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 27 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   },
+   {
+    "id": "black-metal",
+    "composite": 0.8077,
+    "reasons": [
+     "intended genre has no demo artists",
+     "genre fit 0.50"
+    ],
+    "limitations": [],
+    "notes": []
+   }
+  ],
+  "v1-spotify-like": [
+   {
+    "id": "road-trip-singalong",
+    "composite": 0,
+    "reasons": [
+     "3 seed(s) failed (\"Add at least one song, artist, album, genre or description so AFTERIMAGE knows what to aim for.\")",
+     "empty playlist"
+    ],
+    "limitations": [],
+    "notes": []
+   },
+   {
+    "id": "new-wave",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "intended genre has no demo artists",
+     "length off by 100% (0.0 of 60 min)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 0 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   },
+   {
+    "id": "90s-alt-rock",
+    "composite": 0,
+    "reasons": [
+     "empty playlist",
+     "length off by 100% (0.0 of 60 min)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 0 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   },
+   {
+    "id": "wind-down",
+    "composite": 0,
+    "reasons": [
+     "3 seed(s) failed (\"Add at least one song, artist, album, genre or description so AFTERIMAGE knows what to aim for.\")",
+     "empty playlist"
+    ],
+    "limitations": [],
+    "notes": []
+   },
+   {
+    "id": "beats-without-rap",
+    "composite": 0.4482,
+    "reasons": [
+     "genre fit 0.15",
+     "only 0% in the expected family",
+     "100% break the instrumental preference",
+     "0% in the low energy band (mean 4.0)",
+     "100% in a ruled-out genre"
+    ],
+    "limitations": [],
+    "notes": []
+   },
+   {
+    "id": "fall-asleep",
+    "composite": 0.5886,
+    "reasons": [
+     "genre fit 0.02",
+     "only 0% in the expected family",
+     "100% break the instrumental preference"
+    ],
+    "limitations": [],
+    "notes": [
+     "No genre was given, so genres were chosen to match the mood."
+    ]
+   },
+   {
+    "id": "dinner-party",
+    "composite": 0.6373,
+    "reasons": [
+     "only 14% in the expected family",
+     "0% in the low energy band (mean 4.3)"
+    ],
+    "limitations": [],
+    "notes": [
+     "No genre was given, so genres were chosen to match the mood."
+    ]
+   },
+   {
+    "id": "heartbreak",
+    "composite": 0.7102,
+    "reasons": [
+     "38% break the vocal preference",
+     "38% in the low energy band (mean 3.1)"
+    ],
+    "limitations": [],
+    "notes": [
+     "No genre was given, so genres were chosen to match the mood."
+    ]
+   },
+   {
+    "id": "new-age",
+    "composite": 0.7367,
+    "reasons": [
+     "intended genre has no demo artists",
+     "length off by 36% (38.3 of 60 min)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 31 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   },
+   {
+    "id": "new-york-indie",
+    "composite": 0.775,
+    "reasons": [
+     "length off by 41% (35.5 of 60 min)"
+    ],
+    "limitations": [],
+    "notes": [
+     "Only enough well-matched tracks were found for 36 of the requested 60 minutes. Add more references or widen the genres for a longer playlist."
+    ]
+   }
+  ]
+ },
+ "perCase": [
+  {
+   "id": "melodic-bass-artist",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.972,
+    "tracks": 16.3333,
+    "durationError": 0.0087,
+    "genreFit": 0.9951,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8578,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.983,
+    "tracks": 16,
+    "durationError": 0.0228,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.889,
+    "tracks": 16.6667,
+    "durationError": 0.0072,
+    "genreFit": 0.8303,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.4816,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.983,
+    "tracks": 17,
+    "durationError": 0.0264,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "mid",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "dnb-high-energy",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.994,
+    "tracks": 13.3333,
+    "durationError": 0.0076,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.984,
+    "tracks": 13,
+    "durationError": 0.0272,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.994,
+    "tracks": 13.6667,
+    "durationError": 0.0034,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.977,
+    "tracks": 13,
+    "durationError": 0.0281,
+    "genreFit": 0.9808,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "drum and bass"
+    ],
+    "vocals": "any",
+    "energy": "high",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "liquid-dnb-sunny",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.872,
+    "tracks": 14,
+    "durationError": 0.0088,
+    "genreFit": 0.9595,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.87,
+    "tracks": 13,
+    "durationError": 0.0314,
+    "genreFit": 0.9615,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.881,
+    "tracks": 13.6667,
+    "durationError": 0.0033,
+    "genreFit": 0.9698,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.854,
+    "tracks": 12,
+    "durationError": 0.0244,
+    "genreFit": 0.8958,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "liquid drum and bass"
+    ],
+    "vocals": "any",
+    "energy": "high",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "afternoon"
+    ]
+   }
+  },
+  {
+   "id": "shoegaze",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.98,
+    "tracks": 15.3333,
+    "durationError": 0.0069,
+    "genreFit": 0.9785,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.955,
+    "tracks": 15,
+    "durationError": 0.0253,
+    "genreFit": 0.9,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.964,
+    "tracks": 15,
+    "durationError": 0.0067,
+    "genreFit": 0.9444,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.944,
+    "tracks": 15,
+    "durationError": 0.0275,
+    "genreFit": 0.8667,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "shoegaze"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "city-pop",
+   "category": "genre",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.846,
+    "tracks": 17,
+    "durationError": 0.0253,
+    "genreFit": 0.5849,
+    "familyShare": 0.5871,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.903,
+    "tracks": 16,
+    "durationError": 0.0239,
+    "genreFit": 0.75,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.801,
+    "tracks": 16,
+    "durationError": 0.0855,
+    "genreFit": 0.55,
+    "familyShare": 0.5,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.767,
+    "tracks": 12,
+    "durationError": 0.2431,
+    "genreFit": 0.75,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "city pop"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "amapiano",
+   "category": "genre",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.908,
+    "tracks": 14.3333,
+    "durationError": 0.0078,
+    "genreFit": 0.7138,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.911,
+    "tracks": 15,
+    "durationError": 0.0233,
+    "genreFit": 0.75,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.908,
+    "tracks": 14.6667,
+    "durationError": 0.0081,
+    "genreFit": 0.7233,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.924,
+    "tracks": 14,
+    "durationError": 0.0022,
+    "genreFit": 0.75,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "amapiano"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "black-metal",
+   "category": "genre",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.808,
+    "tracks": 15.6667,
+    "durationError": 0.0084,
+    "genreFit": 0.5033,
+    "familyShare": 0.7667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7667,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.798,
+    "tracks": 15.3333,
+    "durationError": 0.0044,
+    "genreFit": 0.4894,
+    "familyShare": 0.6972,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6972,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "black metal"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "lofi-study",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.96,
+    "tracks": 12,
+    "durationError": 0.0017,
+    "genreFit": 0.8847,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.91,
+    "tracks": 13,
+    "durationError": 0.0186,
+    "genreFit": 0.7387,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.944,
+    "tracks": 13.3333,
+    "durationError": 0.0032,
+    "genreFit": 0.8631,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.897,
+    "tracks": 15,
+    "durationError": 0.0194,
+    "genreFit": 0.694,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "lo-fi",
+     "ambient"
+    ],
+    "vocals": "instrumental",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "late-night-jazz",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.89,
+    "tracks": 11.6667,
+    "durationError": 0.0054,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.885,
+    "tracks": 12,
+    "durationError": 0.0256,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.846,
+    "tracks": 13.6667,
+    "durationError": 0.0055,
+    "genreFit": 0.6833,
+    "familyShare": 0.5128,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.4872,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.738,
+    "tracks": 6,
+    "durationError": 0.4436,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "jazz"
+    ],
+    "vocals": "any",
+    "energy": "mid",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "ambient",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.986,
+    "tracks": 13.6667,
+    "durationError": 0.0071,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.996,
+    "tracks": 14,
+    "durationError": 0.0069,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.985,
+    "tracks": 14,
+    "durationError": 0.0038,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.971,
+    "tracks": 14,
+    "durationError": 0.0036,
+    "genreFit": 0.9107,
+    "familyShare": 0.6429,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "ambient"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "hyperpop",
+   "category": "genre",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.812,
+    "tracks": 17.6667,
+    "durationError": 0.0096,
+    "genreFit": 0.4894,
+    "familyShare": 0.6972,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.7364,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.821,
+    "tracks": 18,
+    "durationError": 0.0032,
+    "genreFit": 0.487,
+    "familyShare": 0.6852,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.7778,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "hyperpop"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "indie-folk-morning",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.961,
+    "tracks": 16.6667,
+    "durationError": 0.0114,
+    "genreFit": 0.9281,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.935,
+    "tracks": 17,
+    "durationError": 0.0136,
+    "genreFit": 0.8706,
+    "familyShare": 0.7647,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8235,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.953,
+    "tracks": 17,
+    "durationError": 0.0024,
+    "genreFit": 0.8975,
+    "familyShare": 0.902,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9216,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.92,
+    "tracks": 17,
+    "durationError": 0.0125,
+    "genreFit": 0.8382,
+    "familyShare": 0.6471,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7647,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "indie folk"
+    ],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "slow"
+    ]
+   }
+  },
+  {
+   "id": "dark-techno",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.994,
+    "tracks": 10.6667,
+    "durationError": 0.0081,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.994,
+    "tracks": 10,
+    "durationError": 0.0094,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.988,
+    "tracks": 11,
+    "durationError": 0.0043,
+    "genreFit": 0.9924,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.98,
+    "tracks": 10,
+    "durationError": 0.0258,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "techno"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "classical-piano",
+   "category": "genre",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.932,
+    "tracks": 14.3333,
+    "durationError": 0.0063,
+    "genreFit": 0.8112,
+    "familyShare": 0.6051,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.951,
+    "tracks": 15,
+    "durationError": 0.0233,
+    "genreFit": 0.9,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.934,
+    "tracks": 14.3333,
+    "durationError": 0.008,
+    "genreFit": 0.8212,
+    "familyShare": 0.6496,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.812,
+    "tracks": 9,
+    "durationError": 0.4069,
+    "genreFit": 0.9,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "classical"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "piano"
+    ]
+   }
+  },
+  {
+   "id": "reggaeton",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.974,
+    "tracks": 18,
+    "durationError": 0.0092,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.973,
+    "tracks": 18,
+    "durationError": 0.0242,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.883,
+    "tracks": 18.3333,
+    "durationError": 0.0085,
+    "genreFit": 0.6693,
+    "familyShare": 0.4912,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.845,
+    "tracks": 5,
+    "durationError": 0.7325,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "reggaeton"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "kpop-artists",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.984,
+    "tracks": 18.6667,
+    "durationError": 0.0152,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.987,
+    "tracks": 18,
+    "durationError": 0.0147,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.962,
+    "tracks": 19,
+    "durationError": 0.011,
+    "genreFit": 0.943,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.99,
+    "tracks": 18,
+    "durationError": 0.0092,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "metalcore-artists",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.991,
+    "tracks": 16.6667,
+    "durationError": 0.0069,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.994,
+    "tracks": 16,
+    "durationError": 0.0097,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.964,
+    "tracks": 16.3333,
+    "durationError": 0.0081,
+    "genreFit": 0.9185,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.997,
+    "tracks": 16,
+    "durationError": 0.0047,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "synthwave",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.982,
+    "tracks": 15,
+    "durationError": 0.0052,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.97,
+    "tracks": 16,
+    "durationError": 0.0192,
+    "genreFit": 0.9375,
+    "familyShare": 0.75,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.978,
+    "tracks": 15,
+    "durationError": 0.0143,
+    "genreFit": 0.9948,
+    "familyShare": 0.9792,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.973,
+    "tracks": 15,
+    "durationError": 0.02,
+    "genreFit": 0.95,
+    "familyShare": 0.8,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "synthwave"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "afrobeats",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.971,
+    "tracks": 18,
+    "durationError": 0.0064,
+    "genreFit": 0.9759,
+    "familyShare": 0.963,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.916,
+    "tracks": 15,
+    "durationError": 0.1311,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.936,
+    "tracks": 17.3333,
+    "durationError": 0.0074,
+    "genreFit": 0.8379,
+    "familyShare": 0.7505,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.842,
+    "tracks": 9,
+    "durationError": 0.5083,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "afrobeats"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "trance",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.993,
+    "tracks": 11,
+    "durationError": 0.0037,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.968,
+    "tracks": 11,
+    "durationError": 0.0308,
+    "genreFit": 0.9545,
+    "familyShare": 0.8182,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.978,
+    "tracks": 11.3333,
+    "durationError": 0.009,
+    "genreFit": 0.971,
+    "familyShare": 0.8838,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.943,
+    "tracks": 12,
+    "durationError": 0.0147,
+    "genreFit": 0.8958,
+    "familyShare": 0.5833,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8333,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "trance"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "neo-soul-rnb",
+   "category": "genre",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.973,
+    "tracks": 17.3333,
+    "durationError": 0.0081,
+    "genreFit": 0.9252,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.957,
+    "tracks": 16,
+    "durationError": 0.0303,
+    "genreFit": 0.9188,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.958,
+    "tracks": 17.3333,
+    "durationError": 0.0094,
+    "genreFit": 0.9,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.951,
+    "tracks": 17,
+    "durationError": 0.0056,
+    "genreFit": 0.8471,
+    "familyShare": 0.7647,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "neo soul",
+     "r&b"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "workout",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.988,
+    "tracks": 13.6667,
+    "durationError": 0.0102,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.983,
+    "tracks": 13,
+    "durationError": 0.0281,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.994,
+    "tracks": 13.3333,
+    "durationError": 0.0057,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.99,
+    "tracks": 13,
+    "durationError": 0.0167,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "high",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "running",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.988,
+    "tracks": 13.6667,
+    "durationError": 0.0102,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.996,
+    "tracks": 12,
+    "durationError": 0.0072,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.994,
+    "tracks": 13.3333,
+    "durationError": 0.0057,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.993,
+    "tracks": 13,
+    "durationError": 0.0117,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "high",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "deep-focus-coding",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.994,
+    "tracks": 13.3333,
+    "durationError": 0.0102,
+    "genreFit": null,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.97,
+    "tracks": 14,
+    "durationError": 0.05,
+    "genreFit": null,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.995,
+    "tracks": 13,
+    "durationError": 0.0078,
+    "genreFit": null,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.996,
+    "tracks": 14,
+    "durationError": 0.0072,
+    "genreFit": null,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "lo-fi",
+     "ambient"
+    ],
+    "vocals": "instrumental",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "deep"
+    ]
+   }
+  },
+  {
+   "id": "fall-asleep",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.58,
+    "tracks": 17,
+    "durationError": 0.0057,
+    "genreFit": 0,
+    "familyShare": 0,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0.9216,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.96,
+    "tracks": 14,
+    "durationError": 0.02,
+    "genreFit": 0.9071,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.589,
+    "tracks": 17,
+    "durationError": 0.0094,
+    "genreFit": 0.0185,
+    "familyShare": 0,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0.9608,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.95,
+    "tracks": 13,
+    "durationError": 0.0283,
+    "genreFit": 0.8904,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "ambient"
+    ],
+    "vocals": "instrumental",
+    "energy": "low",
+    "era": "none",
+    "journey": "wind-down",
+    "unknown": []
+   }
+  },
+  {
+   "id": "party-friday",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.944,
+    "tracks": 15,
+    "durationError": 0.0044,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8667,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.875,
+    "tracks": 14,
+    "durationError": 0.0183,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7143,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.865,
+    "tracks": 14.3333,
+    "durationError": 0.0067,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6746,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.849,
+    "tracks": 14,
+    "durationError": 0.0139,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6429,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "high",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "friday"
+    ]
+   }
+  },
+  {
+   "id": "road-trip-singalong",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0,
+    "tracks": null,
+    "durationError": null,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": true
+   },
+   "v2-demo": {
+    "composite": 0.584,
+    "tracks": 16,
+    "durationError": 0.0275,
+    "genreFit": null,
+    "familyShare": 0,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0,
+    "tracks": null,
+    "durationError": null,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": true
+   },
+   "v2-sparse-tags": {
+    "composite": 0.639,
+    "tracks": 15,
+    "durationError": 0.0017,
+    "genreFit": null,
+    "familyShare": 0.0667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.2,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "vocal",
+    "energy": "high",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "dinner-party",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.604,
+    "tracks": 15,
+    "durationError": 0.0044,
+    "genreFit": null,
+    "familyShare": 0.0222,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.85,
+    "tracks": 14,
+    "durationError": 0.0233,
+    "genreFit": null,
+    "familyShare": 0.6429,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7143,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.637,
+    "tracks": 14.3333,
+    "durationError": 0.0067,
+    "genreFit": null,
+    "familyShare": 0.1397,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.796,
+    "tracks": 13,
+    "durationError": 0.0453,
+    "genreFit": null,
+    "familyShare": 0.5385,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6154,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "background"
+    ]
+   }
+  },
+  {
+   "id": "rainy-day",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.956,
+    "tracks": 17,
+    "durationError": 0.0057,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9216,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.971,
+    "tracks": 17,
+    "durationError": 0.0094,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9412,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.971,
+    "tracks": 17,
+    "durationError": 0.0094,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9608,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.93,
+    "tracks": 15,
+    "durationError": 0.0286,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8667,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "heartbreak",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.713,
+    "tracks": 15.3333,
+    "durationError": 0.0071,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.3931,
+    "energyInBandShare": 0.3931,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.925,
+    "tracks": 16,
+    "durationError": 0.0103,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.1875,
+    "energyInBandShare": 0.875,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.71,
+    "tracks": 15.6667,
+    "durationError": 0.0002,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.3819,
+    "energyInBandShare": 0.3819,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.886,
+    "tracks": 15,
+    "durationError": 0.0239,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.2,
+    "energyInBandShare": 0.8,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "sunday-coffee",
+   "category": "context",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.995,
+    "tracks": 12.3333,
+    "durationError": 0.0084,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.999,
+    "tracks": 12,
+    "durationError": 0.0022,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.993,
+    "tracks": 13,
+    "durationError": 0.0082,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.99,
+    "tracks": 14,
+    "durationError": 0.0161,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "no-vocals",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.881,
+    "tracks": 15.3333,
+    "durationError": 0.004,
+    "genreFit": 0.9,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.1944,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.895,
+    "tracks": 14,
+    "durationError": 0.0064,
+    "genreFit": 0.8518,
+    "familyShare": 0.8571,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.1429,
+    "energyInBandShare": 0.5714,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.87,
+    "tracks": 14.3333,
+    "durationError": 0.0099,
+    "genreFit": 0.9,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 0.1397,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.876,
+    "tracks": 15,
+    "durationError": 0.0236,
+    "genreFit": 0.855,
+    "familyShare": 0.8667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.1333,
+    "energyInBandShare": 0.4667,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "electronic"
+    ],
+    "vocals": "instrumental",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "nothing-too-heavy",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.948,
+    "tracks": 16,
+    "durationError": 0.0079,
+    "genreFit": null,
+    "familyShare": 0.9583,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6667,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.947,
+    "tracks": 15,
+    "durationError": 0.0108,
+    "genreFit": null,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.5333,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.918,
+    "tracks": 17,
+    "durationError": 0.0045,
+    "genreFit": null,
+    "familyShare": 0.8627,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6275,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.955,
+    "tracks": 15,
+    "durationError": 0.0194,
+    "genreFit": null,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.6667,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "rock"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "too",
+     "heavy"
+    ]
+   }
+  },
+  {
+   "id": "beats-without-rap",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.465,
+    "tracks": 18.6667,
+    "durationError": 0.0375,
+    "genreFit": 0.1846,
+    "familyShare": 0,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.888,
+    "tracks": 14,
+    "durationError": 0.0336,
+    "genreFit": 0.7164,
+    "familyShare": 0.8571,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.0714,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.448,
+    "tracks": 18,
+    "durationError": 0.0487,
+    "genreFit": 0.147,
+    "familyShare": 0,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.899,
+    "tracks": 14,
+    "durationError": 0.0019,
+    "genreFit": 0.6905,
+    "familyShare": 0.7857,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.0714,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "instrumental",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "new-wave",
+   "category": "language",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.731,
+    "tracks": 6.3333,
+    "durationError": 0.609,
+    "genreFit": 0.6802,
+    "familyShare": 0.9524,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.913,
+    "tracks": 17,
+    "durationError": 0.0208,
+    "genreFit": 0.75,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.763,
+    "tracks": 10,
+    "durationError": 0.3617,
+    "genreFit": 0.75,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "new wave"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "new-age",
+   "category": "language",
+   "inCatalogue": false,
+   "v1-demo": {
+    "composite": 0.697,
+    "tracks": 6,
+    "durationError": 0.5337,
+    "genreFit": 0.5722,
+    "familyShare": 0.5556,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.914,
+    "tracks": 14,
+    "durationError": 0.0192,
+    "genreFit": 0.75,
+    "familyShare": 0.7857,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.737,
+    "tracks": 8,
+    "durationError": 0.3612,
+    "genreFit": 0.7056,
+    "familyShare": 0.8889,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.918,
+    "tracks": 13,
+    "durationError": 0.0119,
+    "genreFit": 0.75,
+    "familyShare": 0.8462,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "new age"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "meditation"
+    ]
+   }
+  },
+  {
+   "id": "new-york-indie",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.808,
+    "tracks": 2.6667,
+    "durationError": 0.8242,
+    "genreFit": 0.9167,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.97,
+    "tracks": 16,
+    "durationError": 0.0194,
+    "genreFit": 0.9375,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.775,
+    "tracks": 9,
+    "durationError": 0.4088,
+    "genreFit": 0.8333,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.957,
+    "tracks": 16,
+    "durationError": 0.0178,
+    "genreFit": 0.8906,
+    "familyShare": 0.875,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "indie rock"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "york"
+    ]
+   }
+  },
+  {
+   "id": "2010s-indie-pop",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.833,
+    "tracks": 7,
+    "durationError": 0.5394,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.979,
+    "tracks": 17,
+    "durationError": 0.0058,
+    "genreFit": 0.9412,
+    "familyShare": 0.7647,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.838,
+    "tracks": 2.6667,
+    "durationError": 0.84,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.965,
+    "tracks": 16,
+    "durationError": 0.0114,
+    "genreFit": 0.9063,
+    "familyShare": 0.625,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "indie pop"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "2010-2019",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "90s-alt-rock",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0,
+    "tracks": 0,
+    "durationError": 1,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "alternative rock"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "1990-1999",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "melodic-techno-since-2020",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.966,
+    "tracks": 11.3333,
+    "durationError": 0.0112,
+    "genreFit": 0.9129,
+    "familyShare": 0.8838,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.943,
+    "tracks": 11,
+    "durationError": 0.0269,
+    "genreFit": 0.8636,
+    "familyShare": 0.6364,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.968,
+    "tracks": 10.3333,
+    "durationError": 0.0019,
+    "genreFit": 0.8955,
+    "familyShare": 0.8727,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.944,
+    "tracks": 12,
+    "durationError": 0.0103,
+    "genreFit": 0.8333,
+    "familyShare": 0.5,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "melodic techno"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "2020-…",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "build-up-prog-house",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.996,
+    "tracks": 12,
+    "durationError": 0.0037,
+    "genreFit": 0.9931,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.985,
+    "tracks": 13,
+    "durationError": 0.0258,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.987,
+    "tracks": 12.3333,
+    "durationError": 0.0094,
+    "genreFit": 0.9936,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.968,
+    "tracks": 12,
+    "durationError": 0.0114,
+    "genreFit": 0.9167,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "progressive house"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "build",
+    "unknown": []
+   }
+  },
+  {
+   "id": "indie-rock-wind-down",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.981,
+    "tracks": 16,
+    "durationError": 0.0051,
+    "genreFit": 0.9792,
+    "familyShare": 0.9792,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.974,
+    "tracks": 16,
+    "durationError": 0.005,
+    "genreFit": 0.9219,
+    "familyShare": 0.875,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.978,
+    "tracks": 16.3333,
+    "durationError": 0.0078,
+    "genreFit": 0.9593,
+    "familyShare": 0.9387,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.959,
+    "tracks": 16,
+    "durationError": 0.0139,
+    "genreFit": 0.8906,
+    "familyShare": 0.75,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "indie rock"
+    ],
+    "vocals": "any",
+    "energy": "high",
+    "era": "none",
+    "journey": "wind-down",
+    "unknown": [
+     "starts"
+    ]
+   }
+  },
+  {
+   "id": "wind-down",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0,
+    "tracks": null,
+    "durationError": null,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": true
+   },
+   "v2-demo": {
+    "composite": 0.984,
+    "tracks": 15,
+    "durationError": 0.0264,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0,
+    "tracks": null,
+    "durationError": null,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": null,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": true
+   },
+   "v2-sparse-tags": {
+    "composite": 0.985,
+    "tracks": 14,
+    "durationError": 0.0244,
+    "genreFit": null,
+    "familyShare": null,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "mid",
+    "era": "none",
+    "journey": "wind-down",
+    "unknown": [
+     "start"
+    ]
+   }
+  },
+  {
+   "id": "exclude-artist-text",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.966,
+    "tracks": 16.6667,
+    "durationError": 0.0056,
+    "genreFit": 0.9755,
+    "familyShare": 1,
+    "hardViolationShare": 0.1005,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.952,
+    "tracks": 17,
+    "durationError": 0.0264,
+    "genreFit": 0.9412,
+    "familyShare": 1,
+    "hardViolationShare": 0.0588,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9412,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.961,
+    "tracks": 16.6667,
+    "durationError": 0.0072,
+    "genreFit": 0.9602,
+    "familyShare": 1,
+    "hardViolationShare": 0.0809,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.93,
+    "tracks": 16,
+    "durationError": 0.0019,
+    "genreFit": 0.8438,
+    "familyShare": 1,
+    "hardViolationShare": 0.0625,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.875,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "dubstep"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "pellara"
+    ]
+   }
+  },
+  {
+   "id": "female-vocal-deep-house",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.989,
+    "tracks": 12.6667,
+    "durationError": 0.0071,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.958,
+    "tracks": 13,
+    "durationError": 0.0311,
+    "genreFit": 0.9231,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.984,
+    "tracks": 13,
+    "durationError": 0.0112,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.948,
+    "tracks": 13,
+    "durationError": 0.02,
+    "genreFit": 0.8654,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "deep house"
+    ],
+    "vocals": "vocal",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "female"
+    ]
+   }
+  },
+  {
+   "id": "instrumental-hip-hop",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.826,
+    "tracks": 20.3333,
+    "durationError": 0.004,
+    "genreFit": 0.8055,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.818,
+    "tracks": 21,
+    "durationError": 0.0211,
+    "genreFit": 0.77,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.808,
+    "tracks": 19,
+    "durationError": 0.0106,
+    "genreFit": 0.7626,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.812,
+    "tracks": 19,
+    "durationError": 0.01,
+    "genreFit": 0.7626,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "hip hop"
+    ],
+    "vocals": "instrumental",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "deep-cuts-indie-text",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.979,
+    "tracks": 16,
+    "durationError": 0.0085,
+    "genreFit": 0.9844,
+    "familyShare": 0.9583,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.971,
+    "tracks": 16,
+    "durationError": 0.0169,
+    "genreFit": 0.9375,
+    "familyShare": 0.9375,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.975,
+    "tracks": 16.3333,
+    "durationError": 0.0097,
+    "genreFit": 0.9694,
+    "familyShare": 0.9191,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.964,
+    "tracks": 16,
+    "durationError": 0.0131,
+    "genreFit": 0.9063,
+    "familyShare": 0.875,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "indie rock"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "pop-not-kpop",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.909,
+    "tracks": 18.6667,
+    "durationError": 0.0143,
+    "genreFit": 0.7921,
+    "familyShare": 0.6608,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.931,
+    "tracks": 18,
+    "durationError": 0.0158,
+    "genreFit": 0.803,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.884,
+    "tracks": 19,
+    "durationError": 0.0138,
+    "genreFit": 0.756,
+    "familyShare": 0.5614,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.913,
+    "tracks": 17,
+    "durationError": 0.0244,
+    "genreFit": 0.758,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "pop"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "emotional-emo",
+   "category": "language",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.969,
+    "tracks": 17,
+    "durationError": 0.0045,
+    "genreFit": 0.9363,
+    "familyShare": 0.9412,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.971,
+    "tracks": 15,
+    "durationError": 0.0061,
+    "genreFit": 0.9167,
+    "familyShare": 0.8667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.976,
+    "tracks": 16.6667,
+    "durationError": 0.0112,
+    "genreFit": 0.9902,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.951,
+    "tracks": 16,
+    "durationError": 0.0197,
+    "genreFit": 0.875,
+    "familyShare": 0.875,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "emo"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": [
+     "emotional"
+    ]
+   }
+  },
+  {
+   "id": "exclude-artist-control",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.976,
+    "tracks": 17,
+    "durationError": 0.013,
+    "genreFit": 0.9755,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.959,
+    "tracks": 16,
+    "durationError": 0.0194,
+    "genreFit": 0.9219,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.9375,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.964,
+    "tracks": 16.6667,
+    "durationError": 0.0115,
+    "genreFit": 0.94,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 1,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.929,
+    "tracks": 16,
+    "durationError": 0.0117,
+    "genreFit": 0.8281,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.875,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "dubstep"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "exclude-anchor-artist",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.984,
+    "tracks": 16,
+    "durationError": 0.0086,
+    "genreFit": 0.9948,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.987,
+    "tracks": 17,
+    "durationError": 0.0186,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.974,
+    "tracks": 17,
+    "durationError": 0.0043,
+    "genreFit": 0.951,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.98,
+    "tracks": 15,
+    "durationError": 0.0167,
+    "genreFit": 0.9667,
+    "familyShare": 0.8667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "melodic bass"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "exclude-featured-artist",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.983,
+    "tracks": 13,
+    "durationError": 0.0093,
+    "genreFit": 0.9615,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.99,
+    "tracks": 13,
+    "durationError": 0.0172,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.825,
+    "tracks": 3,
+    "durationError": 0.7382,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.99,
+    "tracks": 13,
+    "durationError": 0.0172,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "explicit-avoid-hiphop",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.972,
+    "tracks": 20,
+    "durationError": 0.0051,
+    "genreFit": 0.9433,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.94,
+    "tracks": 19,
+    "durationError": 0.0703,
+    "genreFit": 0.9421,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.909,
+    "tracks": 17.6667,
+    "durationError": 0.0863,
+    "genreFit": 0.9227,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.851,
+    "tracks": 15,
+    "durationError": 0.2225,
+    "genreFit": 0.9467,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "trap"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "artist-cap-1",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.959,
+    "tracks": 12.3333,
+    "durationError": 0.0022,
+    "genreFit": 0.8671,
+    "familyShare": 0.4685,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.942,
+    "tracks": 11,
+    "durationError": 0.0056,
+    "genreFit": 0.8182,
+    "familyShare": 0.2727,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.935,
+    "tracks": 11.6667,
+    "durationError": 0.004,
+    "genreFit": 0.7896,
+    "familyShare": 0.4293,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.937,
+    "tracks": 13,
+    "durationError": 0.0178,
+    "genreFit": 0.8269,
+    "familyShare": 0.3077,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "trance"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "year-range-synthwave",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.837,
+    "tracks": 9.6667,
+    "durationError": 0.3264,
+    "genreFit": 0.9423,
+    "familyShare": 0.769,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.968,
+    "tracks": 16,
+    "durationError": 0.0136,
+    "genreFit": 0.9219,
+    "familyShare": 0.6875,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.927,
+    "tracks": 13,
+    "durationError": 0.0836,
+    "genreFit": 0.9805,
+    "familyShare": 0.9221,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.949,
+    "tracks": 15,
+    "durationError": 0.035,
+    "genreFit": 0.9333,
+    "familyShare": 0.7333,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "synthwave"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "2015-2020",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "instrumental-control",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.875,
+    "tracks": 16.3333,
+    "durationError": 0.0075,
+    "genreFit": 0.9694,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.898,
+    "tracks": 16,
+    "durationError": 0.0033,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.871,
+    "tracks": 17,
+    "durationError": 0.0062,
+    "genreFit": 0.9559,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 1,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.883,
+    "tracks": 15,
+    "durationError": 0.025,
+    "genreFit": 0.8167,
+    "familyShare": 0.6667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": 0.4667,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "melodic bass"
+    ],
+    "vocals": "instrumental",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "deep-cuts-control",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.979,
+    "tracks": 16,
+    "durationError": 0.0097,
+    "genreFit": 0.9792,
+    "familyShare": 0.9375,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.974,
+    "tracks": 15,
+    "durationError": 0.0183,
+    "genreFit": 0.95,
+    "familyShare": 0.9333,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.975,
+    "tracks": 16.3333,
+    "durationError": 0.0097,
+    "genreFit": 0.9694,
+    "familyShare": 0.9191,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.967,
+    "tracks": 15,
+    "durationError": 0.0222,
+    "genreFit": 0.9333,
+    "familyShare": 0.8667,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "indie rock"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "energy-1-house",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.889,
+    "tracks": 12.6667,
+    "durationError": 0.0071,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.856,
+    "tracks": 12,
+    "durationError": 0.0414,
+    "genreFit": 0.9375,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.884,
+    "tracks": 13,
+    "durationError": 0.0112,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.853,
+    "tracks": 13,
+    "durationError": 0.0117,
+    "genreFit": 0.8654,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "deep house"
+    ],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "long-150min",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.938,
+    "tracks": 41,
+    "durationError": 0.0029,
+    "genreFit": 0.8518,
+    "familyShare": 0.9105,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.964,
+    "tracks": 40,
+    "durationError": 0.0069,
+    "genreFit": 0.91,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.921,
+    "tracks": 39.6667,
+    "durationError": 0.0095,
+    "genreFit": 0.8276,
+    "familyShare": 0.9243,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.844,
+    "tracks": 31,
+    "durationError": 0.1971,
+    "genreFit": 0.9129,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "alternative rock"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "short-20min",
+   "category": "constraint",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.978,
+    "tracks": 5.6667,
+    "durationError": 0.0364,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.964,
+    "tracks": 6,
+    "durationError": 0.0608,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.986,
+    "tracks": 5.6667,
+    "durationError": 0.0239,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.966,
+    "tracks": 5,
+    "durationError": 0.0575,
+    "genreFit": 1,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [
+     "future bass"
+    ],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "track-and-artist",
+   "category": "reference",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.962,
+    "tracks": 12.6667,
+    "durationError": 0,
+    "genreFit": 0.8724,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.953,
+    "tracks": 11,
+    "durationError": 0.0219,
+    "genreFit": 0.8864,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.961,
+    "tracks": 12.3333,
+    "durationError": 0.006,
+    "genreFit": 0.8837,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.951,
+    "tracks": 13,
+    "durationError": 0.0253,
+    "genreFit": 0.8885,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "mixed-lofi-krnb-neosoul",
+   "category": "reference",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.947,
+    "tracks": 15,
+    "durationError": 0.009,
+    "genreFit": 0.84,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.941,
+    "tracks": 15,
+    "durationError": 0.0117,
+    "genreFit": 0.826,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.928,
+    "tracks": 17.3333,
+    "durationError": 0.0064,
+    "genreFit": 0.84,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.948,
+    "tracks": 14,
+    "durationError": 0.0064,
+    "genreFit": 0.84,
+    "familyShare": 1,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": null,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "unset",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  },
+  {
+   "id": "dream-pop-track-rainy",
+   "category": "reference",
+   "inCatalogue": true,
+   "v1-demo": {
+    "composite": 0.906,
+    "tracks": 17.3333,
+    "durationError": 0.0099,
+    "genreFit": 0.8758,
+    "familyShare": 0.6383,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.5425,
+    "failed": false
+   },
+   "v2-demo": {
+    "composite": 0.957,
+    "tracks": 15,
+    "durationError": 0.0244,
+    "genreFit": 0.95,
+    "familyShare": 0.9333,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.8667,
+    "failed": false
+   },
+   "v1-spotify-like": {
+    "composite": 0.938,
+    "tracks": 16.6667,
+    "durationError": 0.0044,
+    "genreFit": 0.935,
+    "familyShare": 0.8419,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.7402,
+    "failed": false
+   },
+   "v2-sparse-tags": {
+    "composite": 0.891,
+    "tracks": 17,
+    "durationError": 0.0108,
+    "genreFit": 0.8529,
+    "familyShare": 0.7059,
+    "hardViolationShare": 0,
+    "vocalsViolationShare": null,
+    "energyInBandShare": 0.4118,
+    "failed": false
+   },
+   "v2Intent": {
+    "genres": [],
+    "vocals": "any",
+    "energy": "low",
+    "era": "none",
+    "journey": "steady",
+    "unknown": []
+   }
+  }
+ ]
+}

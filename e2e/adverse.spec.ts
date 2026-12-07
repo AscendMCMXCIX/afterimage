@@ -1,0 +1,251 @@
+import type { Page, Route } from "@playwright/test";
+import { expect, test, createDraft, createSavedPlaylist, fillCreateForm, escapeRegex, isDesktop, rowMenu, signIn, trackRows } from "./helpers";
+
+/*
+  Adverse conditions: slow answers, lost connections, server errors, rate limits, an expired
+  session, double presses and reloads in the middle of work. Each test makes the condition real in
+  the browser (Playwright intercepts the request) and checks what the person sees: an immediate
+  acknowledgement, words that say what happened, a way forward, and nothing lost or done twice.
+
+  Most run on one project: the behaviour is the same at every size. Opening a playlist on a slow
+  connection and the offline indicator run everywhere, since the layout differs.
+*/
+
+const desktopOnly = (page: Page) => test.skip(!isDesktop(page), "Same behaviour at every size; checked on desktop.");
+
+/** Server actions are POSTs carrying a Next-Action header. */
+function isServerAction(route: Route): boolean {
+  const req = route.request();
+  return req.method() === "POST" && !!req.headers()["next-action"];
+}
+
+async function playlistCount(page: Page): Promise<number> {
+  const res = await page.request.get("/api/account/export");
+  const body = (await res.json()) as { playlists: unknown[] };
+  return body.playlists.length;
+}
+
+test("opening a playlist on a slow connection is acknowledged at once, with its name", async ({ page }) => {
+  const id = await createSavedPlaylist(page);
+  const name = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
+  // Every request for the playlist page, its prefetch included, takes 2.5 seconds to answer: the
+  // case where a press lands before the prefetch is back (a cold server), which used to show
+  // nothing at all until the page arrived.
+  await page.route(`**/playlists/${id}**`, async (route) => {
+    await new Promise((r) => setTimeout(r, 2500));
+    await route.continue();
+  });
+  await page.goto("/playlists");
+  const started = Date.now();
+  await page.getByTestId("playlist-list").getByRole("link", { name: new RegExp(escapeRegex(name)) }).click();
+  await expect(page.getByTestId("route-loading").getByRole("heading", { name })).toBeVisible({ timeout: 1000 });
+  expect(Date.now() - started).toBeLessThan(1500);
+  await expect(trackRows(page).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("route-loading")).toHaveCount(0);
+});
+
+test("a playlist that never opens gives up with a reason and leaves the list usable", async ({ page }) => {
+  desktopOnly(page);
+  const id = await createSavedPlaylist(page);
+  await page.route(`**/playlists/${id}**`, () => undefined); // never answers
+  await page.goto("/playlists");
+  await page.clock.install();
+  await page.getByTestId("playlist-list").getByRole("link").first().click();
+  await expect(page.getByTestId("route-loading")).toBeVisible();
+  await page.clock.runFor(21_000);
+  await expect(page.getByTestId("toast")).toContainText("taking too long to open");
+  await expect(page.getByTestId("playlist-list")).toBeVisible();
+});
+
+test("going offline and back is shown quietly, and the page keeps working", async ({ page, context }) => {
+  await signIn(page);
+  await page.goto("/playlists");
+  await context.setOffline(true);
+  await expect(page.getByTestId("connection-status")).toContainText("You're offline");
+  await context.setOffline(false);
+  await expect(page.getByTestId("connection-status")).toContainText("Back online");
+  await expect(page.getByTestId("connection-status")).toHaveCount(0, { timeout: 6000 });
+  await page.getByRole("link", { name: "Create" }).first().click();
+  await expect(page.getByRole("heading", { name: "Create a playlist" })).toBeVisible();
+});
+
+test("search that loses its connection says so and recovers with Try again", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await page.goto("/create");
+  let fail = true;
+  await page.route("**/api/search**", (route) => (fail ? route.abort("connectionreset") : route.continue()));
+  await page.locator("#ref-search").fill("glass");
+  const alert = page.getByRole("alert").filter({ hasText: "Search didn't answer" });
+  // Two automatic retries with backoff come first.
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  fail = false;
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#ref-search-results li").first()).toBeVisible();
+});
+
+test("search isn't held up while a playlist is being made", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await fillCreateForm(page, { genres: ["melodic bass"], minutes: 30 });
+  // Generation answers only after 6 seconds.
+  await page.route("**/api/generate", async (route) => {
+    await new Promise((r) => setTimeout(r, 6000));
+    await route.continue();
+  });
+  await page.getByTestId("generate").click();
+  await expect(page.getByTestId("generation-progress")).toBeVisible();
+  const started = Date.now();
+  await page.locator("#ref-search").fill("glass");
+  await expect(page.locator("#ref-search-results li").first()).toBeVisible({ timeout: 5000 });
+  expect(Date.now() - started).toBeLessThan(5000);
+  await expect(page.getByRole("region", { name: "Playlist editor" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("generation shows its real stages, and a server failure keeps the form with Try again", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await fillCreateForm(page, { genres: ["melodic bass"], moods: ["energetic"], minutes: 30 });
+  let mode: "error" | "cut" | "real" = "error";
+  const cutKeys: string[] = [];
+  const stages: string[] = [];
+  await page.route("**/api/generate", async (route) => {
+    if (mode === "error") return route.fulfill({ status: 503, contentType: "text/html", body: "<html>Service Unavailable</html>" });
+    if (mode === "cut") {
+      cutKeys.push((route.request().postDataJSON() as { idempotencyKey: string }).idempotencyKey);
+      return route.fulfill({ status: 200, contentType: "application/x-ndjson", body: '{"stage":"understand"}\n{"stage":"find"}\n' });
+    }
+    // Read the real answer here, so the stages are recorded however the request was started.
+    const response = await route.fetch();
+    const body = await response.text();
+    for (const line of body.split("\n")) if (line.includes('"stage"')) stages.push(JSON.parse(line).stage);
+    return route.fulfill({ response, body });
+  });
+  await page.getByTestId("generate").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Something went wrong" })).toBeVisible();
+  // Nothing typed was lost.
+  await expect(page.getByRole("list", { name: "Chosen references" }).getByText("melodic bass")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Mood" }).getByRole("button", { name: "energetic" })).toHaveAttribute("aria-pressed", "true");
+
+  // The stream stops before a result (the function was stopped): said plainly, not left spinning.
+  mode = "cut";
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This took too long" })).toBeVisible();
+  // Before saying so, a signed-in person's cut-short generation was asked for again with the same
+  // key (the server may have finished it and kept the result), twice.
+  expect(cutKeys).toHaveLength(3);
+  expect(new Set(cutKeys).size).toBe(1);
+
+  mode = "real";
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("region", { name: "Playlist editor" })).toBeVisible({ timeout: 60_000 });
+  // The server reported the stages it actually went through, in order.
+  expect(stages.slice(0, 2)).toEqual(["understand", "find"]);
+  expect(stages).toContain("build");
+});
+
+test("the Create form survives a reload", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await fillCreateForm(page, { name: "Kept across reloads", genres: ["melodic bass"], moods: ["dreamy"], text: "night drive" });
+  await page.reload();
+  await expect(page.locator("#name")).toHaveValue("Kept across reloads");
+  await expect(page.getByRole("list", { name: "Chosen references" }).getByText("melodic bass")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Mood" }).getByRole("button", { name: "dreamy" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#describe")).toHaveValue("night drive");
+});
+
+test("a double press of Save makes one playlist", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await createDraft(page);
+  // Slow the save down so the second press lands while the first is on its way.
+  await page.route("**/*", async (route) => {
+    if (isServerAction(route)) await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  const save = page.getByTestId("save-playlist");
+  await save.click();
+  await save.click({ force: true });
+  await save.click({ force: true });
+  await page.waitForURL(/\/playlists\/[0-9a-f-]{36}/, { timeout: 30_000 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  expect(await playlistCount(page)).toBe(1);
+});
+
+test("a save whose answer is lost can be tried again without making a duplicate", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await createDraft(page);
+  // The first save reaches the server and is carried out, but its answer never arrives.
+  let dropped = false;
+  await page.route("**/*", async (route) => {
+    if (!dropped && isServerAction(route)) {
+      dropped = true;
+      await route.fetch();
+      return route.abort("connectionreset");
+    }
+    return route.continue();
+  });
+  await page.getByTestId("save-playlist").click();
+  const alert = page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("may or may not have gone through");
+  // The draft is still on screen.
+  await expect(trackRows(page).first()).toBeVisible();
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await page.waitForURL(/\/playlists\/[0-9a-f-]{36}/, { timeout: 30_000 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  expect(await playlistCount(page)).toBe(1);
+});
+
+test("an expired session says so and offers to sign in again, keeping the edits", async ({ page, context }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const before = await trackRows(page).count();
+  await rowMenu(page, before - 1, "Remove");
+  await expect(trackRows(page)).toHaveCount(before - 1);
+  // The session ends underneath the page (signed out elsewhere, or expired).
+  await context.clearCookies();
+  await page.getByTestId("save-playlist").click();
+  const alert = page.getByRole("alert").filter({ hasText: "You're signed out" });
+  await expect(alert).toBeVisible();
+  await expect(alert.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", /\/signin\?next=%2Fplaylists%2F/);
+  await expect(trackRows(page)).toHaveCount(before - 1);
+});
+
+test("Spotify's rate limit on search is explained, not shown as a broken page", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await page.goto("/create");
+  await page.route("**/api/search**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, code: "provider_rate_limited", error: "Spotify is limiting requests right now. Please try again in a moment.", retryAfterSeconds: 20 }) }));
+  await page.locator("#ref-search").fill("glass");
+  const alert = page.getByRole("alert").filter({ hasText: "Spotify is limiting requests right now" });
+  await expect(alert).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("leaving unsaved edits by a link asks first", async ({ page }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const before = await trackRows(page).count();
+  await rowMenu(page, before - 1, "Remove");
+  await expect(trackRows(page)).toHaveCount(before - 1);
+  let asked = "";
+  page.once("dialog", (d) => {
+    asked = d.message();
+    void d.dismiss();
+  });
+  const url = page.url();
+  await page.getByRole("navigation", { name: "Primary" }).filter({ visible: true }).getByRole("link", { name: "Create" }).click();
+  expect(asked).toContain("unsaved changes");
+  expect(page.url()).toBe(url);
+  await expect(trackRows(page)).toHaveCount(before - 1);
+  // Leaving anyway and coming back by Back brings the edits back.
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("navigation", { name: "Primary" }).filter({ visible: true }).getByRole("link", { name: "Create" }).click();
+  await expect(page.getByRole("heading", { name: "Create a playlist" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("Your unsaved changes are back")).toBeVisible();
+  await expect(trackRows(page)).toHaveCount(before - 1);
+});

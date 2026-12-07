@@ -1,0 +1,27 @@
+/*
+  Server errors that reach Next.js itself (a page, layout, route handler or server action that
+  throws past its own handling) are recorded in app_errors, so a page that showed "This page
+  couldn't load" leaves a trace the owner can see under Admin → Errors. Only the route's pattern
+  (such as /playlists/[id]), its kind and the error's digest are kept with the redacted message:
+  no address, query, cookie or body.
+*/
+export async function register(): Promise<void> {}
+
+interface RequestErrorContext {
+  routerKind: string;
+  routePath: string;
+  routeType: string;
+  renderSource?: string;
+  revalidateReason?: string;
+}
+
+export async function onRequestError(err: unknown, _request: unknown, context: RequestErrorContext): Promise<void> {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  try {
+    const { recordAppError } = await import("./server/audit");
+    const digest = typeof (err as { digest?: unknown })?.digest === "string" ? String((err as { digest: string }).digest).slice(0, 40) : null;
+    await recordAppError(`request.${context.routeType}`.slice(0, 60), err, { route: String(context.routePath).slice(0, 120), ...(context.renderSource ? { renderSource: context.renderSource } : {}), ...(digest ? { digest } : {}) });
+  } catch {
+    // Recording is best effort: it must never add a second failure.
+  }
+}
