@@ -7,7 +7,7 @@ import { hashString } from "@/engine/random";
 import { nextRun } from "@/lib/schedule";
 import { db, schema } from "../db";
 import { catalogFor, libraryFor } from "../providers";
-import { addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
+import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { entitlementFor, recordUsage } from "../entitlements";
 import { errorMessage, log } from "../log";
 import { getFeatureFlags } from "../settings";
@@ -45,8 +45,10 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       .returning({ id: schema.refreshRuns.id });
     runId = run!.id;
   } catch (err) {
-    if (/refresh_runs_one_running|unique/i.test(errorMessage(err))) return { status: "retry", message: "Another refresh of this playlist is in progress.", retryAfterSeconds: 120 };
-    if (/foreign key/i.test(errorMessage(err))) return { status: "failed", message: "The playlist no longer exists." };
+    // Drizzle wraps the driver's error ("Failed query: …"); the Postgres error code is on its cause.
+    const code = pgErrorCode(err);
+    if (code === "23505") return { status: "retry", message: "Another refresh of this playlist is in progress.", retryAfterSeconds: 120 };
+    if (code === "23503") return { status: "failed", message: "The playlist no longer exists." };
     throw err;
   }
 
@@ -168,10 +170,23 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
         return { status: "retry", message: msg, retryAfterSeconds: err.retryAfterSeconds };
       }
     }
+    if (err instanceof NotFoundError) {
+      await finish("failed", "The playlist no longer exists.");
+      return { status: "failed", message: "Playlist missing" };
+    }
     log.error("refresh failed", { playlistId: payload.playlistId, error: msg });
     await finish("failed", "The refresh failed unexpectedly. It will be retried.");
     return { status: "retry", message: msg };
   }
+}
+
+/** The SQLSTATE of a Postgres error, whether thrown directly or wrapped by drizzle (as its cause). */
+function pgErrorCode(err: unknown): string | null {
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 3; e = (e as { cause?: unknown }).cause, depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return null;
 }
 
 async function afterSuccess(automationId: string | undefined, status = "Refreshed") {

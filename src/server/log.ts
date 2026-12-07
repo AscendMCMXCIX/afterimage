@@ -35,6 +35,20 @@ export const log = {
 };
 
 export function errorMessage(err: unknown): string {
-  if (err instanceof Error) return String(redact(err.message)).slice(0, 500);
-  return "Unknown error";
+  if (!(err instanceof Error)) return "Unknown error";
+  return String(redact(withoutQuery(err))).slice(0, 500);
+}
+
+/**
+ * Drizzle wraps database errors as "Failed query: <sql> params: <values>". The values can be
+ * personal data or ciphertext, so keep only the database's own message and SQLSTATE.
+ */
+function withoutQuery(err: Error): string {
+  if (!err.message.startsWith("Failed query:")) return err.message;
+  const cause = (err as { cause?: unknown }).cause;
+  if (cause instanceof Error) {
+    const code = (cause as { code?: unknown }).code;
+    return `Database error${typeof code === "string" ? ` ${code}` : ""}: ${cause.message}`;
+  }
+  return "Database error";
 }

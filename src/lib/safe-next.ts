@@ -5,7 +5,10 @@ export function safeNext(next: string | null | undefined, fallback = "/"): strin
   try {
     const u = new URL(next, "http://x.invalid");
     if (u.host !== "x.invalid") return fallback;
-    return `${u.pathname}${u.search}`.slice(0, 300);
+    const out = `${u.pathname}${u.search}`.slice(0, 300);
+    // Dot segments can normalise into a protocol-relative path ("/.//evil.com" → "//evil.com").
+    if (out.startsWith("//") || out.startsWith("/\\")) return fallback;
+    return out;
   } catch {
     return fallback;
   }
