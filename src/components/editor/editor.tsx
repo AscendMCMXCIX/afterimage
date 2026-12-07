@@ -58,7 +58,7 @@ import {
   updatePlaylistAction,
 } from "@/server/actions/playlists";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Input, Label, Select, Textarea } from "@/components/ui/field";
+import { inputBase, Label, Select, Textarea } from "@/components/ui/field";
 import { Artwork, Notice } from "@/components/ui/misc";
 import { Dialog, Menu } from "@/components/ui/overlay";
 import { useHistory } from "./use-history";
@@ -656,12 +656,12 @@ export function Editor(props: EditorProps) {
         <div className="panel grid gap-4 p-4 sm:grid-cols-[1fr_12rem] sm:p-5">
           <div className="min-w-0">
             <Label htmlFor="pl-name">Name</Label>
-            <Input
+            <input
               id="pl-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={100}
-              className="text-md font-medium"
+              className={cn(inputBase, "text-base font-medium sm:text-md")}
               autoComplete="off"
             />
           </div>

@@ -17,6 +17,7 @@ export type ErrorKind =
   | "invalid" // the input needs changing
   | "conflict" // changed elsewhere since it was opened
   | "not_found"
+  | "updated" // this page is from an older deployment; reloading fixes it
   | "service"; // something failed inside AFTERIMAGE
 
 export interface AppError {
@@ -26,8 +27,8 @@ export interface AppError {
   message: string;
   /** Worth trying the same thing again as it is. */
   retryable: boolean;
-  /** A link that fixes it, when there is one (sign in, reconnect). */
-  fix?: { label: string; href: string };
+  /** A link that fixes it, when there is one (sign in, reconnect). `reload` loads the page in full. */
+  fix?: { label: string; href: string; reload?: boolean };
   /** Server reference for "internal" failures, to quote when reporting a problem. */
   reference?: string;
   /** Seconds the server asked us to wait, when it said. */
@@ -70,6 +71,8 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
     case "invalid":
     case "input":
       return { ...base, kind: "invalid", title: "Check the details", message: res.error, retryable: false };
+    case "stale_version":
+      return { ...base, kind: "updated", title: "AFTERIMAGE was updated", message: "This page is from the previous version, so it can't save or fetch anything. Reload it to carry on; unsaved playlist edits are kept.", retryable: false, fix: { label: "Reload", href: here(), reload: true } };
     case "conflict":
       return { ...base, kind: "conflict", title: "Changed somewhere else", message: res.error, retryable: false };
     case "not_found":

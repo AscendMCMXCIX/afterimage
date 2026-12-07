@@ -5,7 +5,8 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import type { IdentityProfile, PlaylistItem } from "@/lib/playlist-types";
-import { generationRequestSchema, identitySchema, itemsSchema, uuid } from "@/lib/validation";
+import { generationRequestSchema, identitySchema, itemsSchema, MAX_ITEMS, targetDurationSchema, uuid } from "@/lib/validation";
+import { formatCount } from "@/lib/format";
 import { buildIdentity, diffPlaylists, type PlaylistDiff } from "@/engine/operations";
 import { GenerationInputError, rebuildPlaylist, refreshPlaylist } from "@/engine/pipeline";
 import { MAX_ANSWER_CHARS, parseAnswer } from "@/lib/creative/answer";
@@ -43,7 +44,7 @@ const saveInput = z.object({
   idempotencyKey,
   name: z.string().trim().min(1).max(100),
   description: z.string().max(300),
-  targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000),
+  targetDurationMs: targetDurationSchema,
   items: itemsSchema.min(1),
   identity: identitySchema,
   request: generationRequestSchema.optional(),
@@ -71,7 +72,7 @@ const updateInput = z.object({
   expectedVersion: z.number().int().min(1),
   name: z.string().trim().min(1).max(100),
   description: z.string().max(300),
-  targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000),
+  targetDurationMs: targetDurationSchema,
   items: itemsSchema,
   reason: z.enum(["edited", "optimised"]),
 });
@@ -184,6 +185,7 @@ async function importOnce(user: Awaited<ReturnType<typeof member>>, providerPlay
     // and most of the rate limiting for nothing. Generation enriches what it uses itself.
     const tracks = await library.getPlaylistTracks(providerPlaylistId);
     if (tracks.length === 0) throw new LimitError("That playlist is empty, so there's nothing to import yet.");
+    if (tracks.length > MAX_ITEMS) throw new LimitError(`AFTERIMAGE can hold playlists of up to ${formatCount(MAX_ITEMS)} tracks, and this one is longer. Importing part of it could remove the rest from Spotify later, so it wasn't imported.`);
     const items: PlaylistItem[] = tracks.map((t) => ({ track: t, locked: false, pinned: false }));
     const identity = buildIdentity(items, null);
     const duration = items.reduce((s, i) => s + i.track.durationMs, 0);

@@ -88,7 +88,7 @@ export function ImportButton({ providerPlaylistId, name, disabled }: { providerP
             <span className="font-medium">{error.title}.</span> {error.message}
           </p>
           {error.fix ? (
-            error.fix.href.startsWith("/api/") ? (
+            error.fix.href.startsWith("/api/") || error.fix.reload ? (
               <a href={error.fix.href} className="font-medium text-accent underline-offset-2 hover:underline">
                 {error.fix.label}
               </a>

@@ -1,8 +1,14 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 
-export const inputClass =
-  "w-full h-10 rounded-md bg-elevated border border-border-control px-3 text-sm text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-disabled";
+/*
+  Fields are 16px on phones: iOS Safari zooms the whole page into any field under 16px when it is
+  focused, and the page stays zoomed after the keyboard closes. From the sm breakpoint up they are
+  14px. Without a font size, for fields that set their own (still 16px or more below sm).
+*/
+export const inputBase =
+  "w-full h-10 rounded-md bg-elevated border border-border-control px-3 text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-disabled";
+export const inputClass = `${inputBase} text-base sm:text-sm`;
 
 export function Label({ htmlFor, children, hint }: { htmlFor?: string; children: React.ReactNode; hint?: React.ReactNode }) {
   return (

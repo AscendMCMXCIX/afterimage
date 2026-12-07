@@ -2,6 +2,7 @@ import "server-only";
 import type { Track } from "@/lib/playlist-types";
 import type { PlaylistInfo, UserLibrary, WriteResult } from "@/providers/types";
 import { ProviderError } from "@/providers/types";
+import { MAX_ITEMS } from "@/lib/validation";
 import { spotifyFetch } from "./http";
 import { TtlCache } from "./cache";
 import { mapPlaylist, mapTrack, type SpPlaylist, type SpTrack } from "./map";
@@ -12,7 +13,8 @@ import { mapPlaylist, mapTrack, type SpPlaylist, type SpTrack } from "./map";
   read as a fallback), PUT /playlists/{id}. A development-mode app can read items only of playlists
   the user owns or collaborates on.
 */
-const MAX_PLAYLIST_ITEMS = 2000;
+// One more than AFTERIMAGE can hold, so a longer playlist is recognised and refused, not cut.
+const MAX_PLAYLIST_ITEMS = MAX_ITEMS + 1;
 const PLAYLIST_LIST_TTL_MS = 60_000;
 const playlistListCache = new TtlCache<Promise<{ items: PlaylistInfo[]; total: number }>>(200);
 

@@ -3,7 +3,7 @@
 import "server-only";
 import { z } from "zod";
 import type { PlaylistDraft, PlaylistItem, Reference } from "@/lib/playlist-types";
-import { generationRequestSchema, identitySchema, itemsSchema } from "@/lib/validation";
+import { generationRequestSchema, identitySchema, itemsSchema, MAX_ITEMS, targetDurationSchema } from "@/lib/validation";
 import { GenerationInputError, generatePlaylist, replacementsFor } from "@/engine/pipeline";
 import { getCurrentUser } from "../auth/session";
 import { currentPreviewPass, passStillValid } from "../auth/preview";
@@ -161,7 +161,7 @@ export async function importChatGptAnswerAction(input: unknown): Promise<ActionR
   });
 }
 
-const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(499), identity: identitySchema, targetDurationMs: z.number().int().min(60_000).max(10 * 60 * 60_000), curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional() });
+const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(MAX_ITEMS - 1), identity: identitySchema, targetDurationMs: targetDurationSchema, curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional() });
 
 export interface Suggestion {
   item: PlaylistItem;

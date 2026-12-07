@@ -5,7 +5,9 @@ import { trackKey } from "@/engine/track-text";
 import { diffPlaylists, type RotationMemory } from "@/engine/operations";
 import type { UserLibrary } from "@/providers/types";
 import { db, lockFor, schema, type Tx } from "./db";
-import { savedPlaylistLimitError } from "./allowances";
+import { LimitError, savedPlaylistLimitError } from "./allowances";
+import { MAX_ITEMS } from "@/lib/validation";
+import { formatCount } from "@/lib/format";
 
 /*
   Playlist storage. Every read and write is scoped by user id: a playlist id from the browser is
@@ -213,6 +215,7 @@ export async function readRemote(library: UserLibrary, playlist: PlaylistRow): P
   if (info.snapshotId === playlist.providerSnapshotId) return { linked: true, externalChange: false, remoteMissing: false, remoteTracks: null, snapshotId: info.snapshotId };
   // Snapshot differs: compare actual contents (a rename alone also changes the snapshot).
   const remoteTracks = await library.getPlaylistTracks(playlist.providerPlaylistId);
+  if (remoteTracks.length > MAX_ITEMS) throw new LimitError(`This playlist now has more than ${formatCount(MAX_ITEMS)} tracks on Spotify, more than AFTERIMAGE can hold, so it can't be synced from here.`);
   const local = await currentItems(playlist);
   const same = remoteTracks.length === local.length && remoteTracks.every((t, i) => t.id === local[i]!.track.id);
   return { linked: true, externalChange: !same, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId };
