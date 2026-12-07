@@ -1,5 +1,6 @@
 import "server-only";
 import { ZodError } from "zod";
+import { unstable_rethrow } from "next/navigation";
 import { AuthError } from "../auth/guards";
 import { RateLimitError } from "../rate-limit";
 import { LimitError } from "../allowances";
@@ -30,6 +31,8 @@ async function settle<T>(source: string, body: () => Promise<T>): Promise<Action
   try {
     return { ok: true, data: await body() };
   } catch (err) {
+    // A redirect() (or notFound()) inside an action is Next.js's own control flow, not a failure.
+    unstable_rethrow(err);
     if (err instanceof AuthError) return { ok: false, error: err.message, code: err.code };
     if (err instanceof RateLimitError) return { ok: false, error: err.message, code: "rate_limited", retryAfterSeconds: err.retryAfterSeconds };
     if (err instanceof LimitError) return { ok: false, error: err.message, code: "limit" };

@@ -80,7 +80,12 @@ export async function fillCreateForm(page: Page, opts: DraftOptions): Promise<vo
   if (!page.url().includes("/create")) await page.goto("/create");
   await expect(page.getByRole("heading", { name: "Create a playlist" })).toBeVisible();
   if (opts.name) await page.locator("#name").fill(opts.name);
-  if (opts.minutes) await page.locator("#duration").selectOption(String(opts.minutes * 60_000));
+  // Selects take a choice only once the page has hydrated (src/components/ui/field.tsx): before
+  // that, WebKit's hydration put the default back, and generations came out the wrong length.
+  if (opts.minutes) {
+    await expect(page.locator("#duration")).toHaveAttribute("data-hydrated", "");
+    await page.locator("#duration").selectOption(String(opts.minutes * 60_000));
+  }
   for (const g of opts.genres ?? []) {
     await page.locator("#genre").fill(g);
     await page.getByRole("button", { name: "Add", exact: true }).click();

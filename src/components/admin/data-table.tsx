@@ -83,7 +83,7 @@ export function DataTable({ columns, rows, caption, empty = "Nothing to show yet
 function CompactTable({ columns, rows, caption }: { columns: Column[]; rows: Row[]; caption: string }) {
   // Focusable so keyboard users can scroll it sideways on narrow screens (WCAG 2.1.1).
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
+    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

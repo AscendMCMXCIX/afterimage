@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -17,6 +18,8 @@ export interface ToastItem {
   id: number;
   tone: "good" | "bad" | "info";
   text: string;
+  /** A place to go from the note ("Open"), for an outcome that finished on another page. */
+  link?: { href: string; label: string };
 }
 
 type Listener = () => void;
@@ -25,8 +28,8 @@ let nextId = 1;
 const listeners = new Set<Listener>();
 const emit = () => listeners.forEach((l) => l());
 
-export function toast(text: string, tone: ToastItem["tone"] = "good"): void {
-  items = [{ id: nextId++, tone, text }];
+export function toast(text: string, tone: ToastItem["tone"] = "good", link?: ToastItem["link"]): void {
+  items = [{ id: nextId++, tone, text, ...(link ? { link } : {}) }];
   emit();
 }
 
@@ -48,7 +51,7 @@ export function Toaster() {
   const [held, setHeld] = React.useState(false);
   React.useEffect(() => {
     if (!current || held) return;
-    const t = setTimeout(() => dismiss(current.id), current.tone === "bad" ? 8000 : 4500);
+    const t = setTimeout(() => dismiss(current.id), current.tone === "bad" || current.link ? 8000 : 4500);
     return () => clearTimeout(t);
   }, [current, held]);
   return (
@@ -66,6 +69,11 @@ export function Toaster() {
           >
             {current.tone === "bad" ? <AlertCircle size={16} aria-hidden className="shrink-0 text-bad" /> : <CheckCircle2 size={16} aria-hidden className={cn("shrink-0", current.tone === "good" ? "text-good" : "text-fg-subtle")} />}
             <span className="min-w-0 flex-1">{current.text}</span>
+            {current.link ? (
+              <Link href={current.link.href} onClick={() => dismiss(current.id)} className="inline-flex min-h-8 shrink-0 items-center rounded-md px-2 font-medium text-accent hover:bg-surface-3">
+                {current.link.label}
+              </Link>
+            ) : null}
             <button type="button" onClick={() => dismiss(current.id)} aria-label="Dismiss" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-3 hover:text-fg">
               <X size={14} aria-hidden />
             </button>

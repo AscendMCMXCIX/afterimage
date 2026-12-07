@@ -6,7 +6,8 @@ import type { AdvancedControls, ArtistRef, PlaylistDraft, ProviderId, Reference 
 import { parseText } from "@/engine/intent";
 import { useRouter } from "next/navigation";
 import type { SearchHit } from "@/server/actions/create";
-import { generateWithProgress, getResult } from "@/lib/api-client";
+import { getResult } from "@/lib/api-client";
+import { cancelGeneration, generationRunning, getFinishedGeneration, getGenerationStage, runGeneration, subscribeGeneration, toStoredDraft } from "./generation-store";
 import { buildBrief } from "@/lib/creative/brief";
 import { HandoffSteps } from "@/components/chatgpt/handoff-steps";
 import { STAGE_LABELS, STAGE_ORDER, type GenerationStage } from "@/lib/generation-stages";
@@ -68,9 +69,13 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [adv, setAdv] = React.useState<AdvancedControls>({ energy: null, vocals: "any", maxPerArtist: 3, explicit: "allow", yearFrom: null, yearTo: null, excludedArtists: [], includeReferenceTracks: true });
   const [error, setError] = React.useState<string | null>(null);
-  const [stage, setStage] = React.useState<GenerationStage | null>(null);
+  // The generation lives in a store outside this page (./generation-store), so leaving the page
+  // doesn't lose it; this page shows its progress and opens its draft.
+  const stage = React.useSyncExternalStore(subscribeGeneration, getGenerationStage, () => null);
+  const finished = React.useSyncExternalStore(subscribeGeneration, getFinishedGeneration, getFinishedGeneration);
   // Generating only makes a draft (nothing is saved), so a timeout is reported as "try again", not "check first".
-  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 125_000 });
+  // The store bounds each attempt (two minutes); this only stops the page waiting forever.
+  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 6 * 60_000 });
   const busy = op.busy;
   const router = useRouter();
   const [formLoaded, setFormLoaded] = React.useState(false);
@@ -159,8 +164,12 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
     return { name: name.trim() || suggestName(references), targetDurationMs: durationMs, references, advanced: adv };
   }, [refs, text, name, durationMs, adv]);
 
+  const opened = React.useRef<PlaylistDraft | null>(null);
   const openDraft = (d: PlaylistDraft) => {
-    setDraft({ name: d.name, description: d.description, targetDurationMs: d.targetDurationMs, items: d.items, identity: d.identity, request: d.request, notes: d.summary.notes, limitations: d.summary.limitations });
+    // The page's operation and the store can both report the same finished generation.
+    if (opened.current === d) return;
+    opened.current = d;
+    setDraft(toStoredDraft(d));
     setDraftKey((k) => k + 1);
     setRestored(false);
     requestAnimationFrame(() => document.getElementById("draft-top")?.scrollIntoView({ block: "start" }));
@@ -168,12 +177,36 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
     router.refresh();
   };
 
+  // Starts a generation, or follows the one already running (this page was left and opened again).
+  const follow = (input: unknown) =>
+    op.run(
+      (signal) => {
+        // "Stop waiting" really stops it; leaving the page doesn't.
+        signal.addEventListener("abort", cancelGeneration, { once: true });
+        return runGeneration(input, { signedIn });
+      },
+      { onSuccess: openDraft },
+    );
+
+  const seenFinished = React.useRef(finished.seq);
+  React.useEffect(() => {
+    if (generationRunning() && !draft) void follow(null);
+    // Once, on arrival: a later press of Generate starts its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A generation that finished after this page stopped waiting for it still opens.
+  React.useEffect(() => {
+    if (finished.seq === seenFinished.current) return;
+    seenFinished.current = finished.seq;
+    if (finished.draft && !draft) openDraft(finished.draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
   const generate = async () => {
     if (chatOp.busy) return;
     setError(null);
     if (!canGenerate) return setError("Add at least one artist, track, genre, mood or a few words describing the playlist.");
-    setStage(null);
-    await op.run((signal) => generateWithProgress<PlaylistDraft>(request, setStage, { signal, timeoutMs: 120_000 }), { onSuccess: openDraft });
+    await follow(request);
   };
 
   // The manual ChatGPT handoff (docs/CHATGPT.md): the person copies the request, pastes the answer.
@@ -491,7 +524,7 @@ function AdvancedPanel({ adv, setAdv, engineV2, openSearch }: { adv: AdvancedCon
         <span className="text-sm font-medium text-fg-muted" id="energy-label">
           Energy
         </span>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Segmented
             label="Energy"
             value={energyValue}

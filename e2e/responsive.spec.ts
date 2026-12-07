@@ -14,7 +14,9 @@ async function expectNoHorizontalOverflow(page: Page, label: string) {
 
 async function shot(page: Page, name: string) {
   const project = test.info().project.name;
-  await page.screenshot({ path: `test-results/screens/${project}-${name}.png`, fullPage: true, animations: "disabled" });
+  // CSS pixels: at an iPhone's 3x, a long page passes WebKit's 32,767-pixel screenshot limit.
+  const path = `test-results/screens/${project}-${name}.png`;
+  await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" }).catch(() => page.screenshot({ path, animations: "disabled" }));
 }
 
 async function check(page: Page, name: string) {

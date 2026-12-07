@@ -27,9 +27,22 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
   return <textarea ref={ref} className={cn(inputClass, "h-auto min-h-20 py-2 leading-relaxed", className)} {...rest} />;
 });
 
+const noop = () => () => {};
+/** False while the server's HTML is showing and React hasn't taken over the page yet. */
+function useHydrated(): boolean {
+  return React.useSyncExternalStore(noop, () => true, () => false);
+}
+
+/*
+  Only rendered by client components. Until the page has hydrated it ignores taps: Safari (WebKit)
+  lets a select be changed in the server's HTML, and hydration then puts back the value React holds,
+  so the choice was silently lost (measured in WebKit; Chromium kept it). Text fields aren't
+  affected. The select looks the same meanwhile; hydration takes a moment.
+*/
 export function Select({ className, children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  const hydrated = useHydrated();
   return (
-    <select className={cn(inputClass, "appearance-none bg-[length:1rem] bg-[right_0.6rem_center] bg-no-repeat pr-8", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a19b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...rest}>
+    <select data-hydrated={hydrated ? "" : undefined} className={cn(inputClass, "appearance-none bg-[length:1rem] bg-[right_0.6rem_center] bg-no-repeat pr-8", !hydrated && "pointer-events-none", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a19b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...rest}>
       {children}
     </select>
   );
