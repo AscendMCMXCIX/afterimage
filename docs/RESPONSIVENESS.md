@@ -9,7 +9,7 @@ per-component defect list (68 findings, each checked in the code) is
 
 | # | Cause | What people saw | Fixed by |
 |---|---|---|---|
-| 1 | No route had a loading state, so Next.js kept the old page on screen until the new one had fully arrived | A tap on a playlist seemed ignored for 0.4–2+ s | `loading.tsx` for the app, the library and a playlist; the playlist tabs answer at once |
+| 1 | No route had a loading state, so Next.js kept the old page on screen until the new one had fully arrived | A tap on a playlist seemed ignored for 0.4–2+ s | A loading screen in the shape of the target page appears the moment a navigation or playlist link is pressed (`OpeningBoundary`, `page-loading.tsx`); the playlist tabs answer at once |
 | 2 | A link pressed while its prefetch was still on its way shows **no** loading state at all: Next waits for the whole page (measured: 5.4 s with nothing on screen when the page took 2.5 s) | "Playlists sometimes don't open" | `OpeningBoundary` (src/components/playlist/opening-boundary.tsx): the press shows the playlist's loading screen with its name at once, and gives up after 20 s with a message |
 | 3 | About 15 components awaited a server action without `try/finally`; a dropped connection, a function time limit or a deployment underneath threw in the browser | Spinners that never stopped, no message | Every request goes through `callAction` (src/lib/call-action.ts) and `useOperation`, which always end in an outcome |
 | 4 | Forms used transitions; a throw went to the error page | "This page couldn't load", and what was typed was gone | Same: failures are results, shown inline next to the form |
@@ -17,7 +17,7 @@ per-component defect list (68 findings, each checked in the code) is
 | 6 | Buttons re-enabled before the navigation that followed them, and writes had no idempotency | A second tap saved a second copy, or made a second Spotify playlist | The operation stays pending until the next page is shown; every write carries a key bound to the exact request |
 | 7 | No client timeout anywhere | Endless waiting | Each operation has a "taking longer than usual" point and a time limit, with Try again and Stop waiting |
 | 8 | The error page's Try again re-rendered without refetching | It never recovered | It uses Next.js's `retry()`, which fetches the page again, and keeps the app shell |
-| 9 | With a loading screen, the response status is sent before the page runs | A playlist that isn't yours answered 200 instead of 404 | The ownership check runs in the playlist's layout, above its loading screen (`owned.ts`); home and list loading screens moved into route groups |
+| 9 | With `loading.tsx`, the response status is sent before the page runs (found when a first version used it) | A playlist that isn't yours answered 200 instead of 404 | No `loading.tsx` on signed-in pages; the ownership check also runs in the playlist's layout (`owned.ts`) |
 | 10 | Spotify writes were retried after a lost answer or a 5xx | Possible duplicate playlists on Spotify | POSTs are never retried; an unknown outcome is reported as "Not sure it went through" and remembered under its key |
 
 The full list of individual defects, with their status, is in `research/RESPONSIVENESS_DEFECTS.md`.
@@ -76,7 +76,44 @@ codes, and known page routes.
 
 ## Measurements
 
-MEASUREMENTS_PLACEHOLDER
+Both columns were measured on the same machine in the same session, with the same script
+(`scripts/perf/responsiveness.spec.ts`), against production builds in demo mode: **before** is
+commit 09cf2d2 (the last commit before this work), **after** is this branch. Server slowness is
+created by holding responses in the browser. Raw numbers: `research/perf/responsiveness-before-rerun.json`
+and `research/perf/responsiveness-after.json`. (`responsiveness-before.json` is the first baseline,
+taken with an earlier version of the script; its figures are close to the re-run.) Medians of 3
+unless stated.
+
+| Measure | Before | After |
+|---|---|---|
+| Open a playlist, server answers at once: first visible response / tracks on screen | 125 ms / 159 ms | **39 ms** / 168 ms |
+| Open a playlist, server takes 1.5 s: first visible response / tracks | 1,595 ms / 1,876 ms | **45 ms** (its loading screen, with the name) / 1,883 ms |
+| Open a playlist pressed before its prefetch is back, 1.5 s server: first response / loading screen / tracks | 3,094 ms / never / 3,394 ms | **50 ms** / 57–89 ms / **1,889 ms** |
+| Library from the navigation, server answers at once: first response / content | 84 ms / 112 ms | **43 ms** / 93 ms |
+| Library from the navigation, server takes 1.5 s: first response / content | 1,579 ms / 1,895 ms | **43 ms** / 1,870 ms |
+| Save preferences while the network drops | button still spinning after 4 s, no message | **error shown, button usable** |
+| Artist search while a generation takes 4 s (2 runs) | nothing until the generation finished (4.3 s) | **results in 0.8 s**, generation still running |
+| Artist search alone (incl. typing pause) | 848 ms | 835 ms |
+| Warm server render, main pages (median of 5) | 16–23 ms | 13–22 ms |
+| Script downloaded on a first visit (uncompressed) | 473–614 KB | 497–659 KB (+5–7%) |
+
+What the numbers say:
+
+- Every press is acknowledged within about 50 ms whatever the server does; before, a slow server
+  meant 1.6–3 s of nothing.
+- The time until the content is on screen is set by the server and the network: it is unchanged
+  when the server is fast, and much shorter in the cold case (3.4 s → 1.9 s), where the old version
+  waited for a prefetch and then fetched again.
+- A first version of this work used `loading.tsx` for the instant screens. The same measurements
+  showed it made fast pages slower (tracks at 408 ms instead of 159 ms, the library at 375 ms
+  instead of 112 ms): React holds the real content back until at least 300 ms after a Suspense
+  fallback appears. The loading screens are now ordinary state instead
+  (`src/components/shell/page-loading.tsx`), and a test keeps `loading.tsx` out of the signed-in
+  pages.
+- The extra script (24–45 KB uncompressed) is the operation, error and loading-screen code that
+  every page now shares.
+- Not measured: the deployed site. Its first-byte times before this work were 2.2 s cold and about
+  0.4 s warm (from this environment); the interface changes above do not change them.
 
 ## Tests
 
@@ -96,17 +133,29 @@ MEASUREMENTS_PLACEHOLDER
   again, an expired session, Spotify's rate limit, leaving unsaved edits. The rest of the browser
   suite covers every page on phone, tablet and desktop.
 
-TEST_RESULTS_PLACEHOLDER
+Results on this branch, 7 December 2026, in this development environment:
+
+| Suite | Result |
+|---|---|
+| `pnpm verify` (typecheck, lint, unit, secret scan) | 375 unit tests passed; lint 0 errors (1 old warning in postcss.config.mjs); no secrets found |
+| `pnpm test:db` | 209 passed, 20 files |
+| Browser suite, all projects (phone, tablet, desktop) | 164 passed, 22 skipped (checks that run on one size only), 0 failed |
+| GitHub CI (verify, database tests, production build) | green on 815193b; later commits run on push |
+
+Not run here: WebKit/Safari (not installed in this environment; check on an iPhone), and anything
+against real Spotify.
 
 ## Limitations and what is still open
 
 - Measured locally against a production build in demo mode, with slowness created in the browser.
   The deployed site (cold starts, real Spotify) has not been measured after these changes; that
   needs the deployment.
-- The admin user page (`/admin/users/[id]`) for an unknown id still answers 200 with the not-found
-  content, because its loading screen sends the status first. Owner-only, so it leaks nothing.
-- A signed-out visit to a member page that has a loading screen is redirected by the browser, not
-  by an HTTP redirect.
+- Links other than the navigation and playlist links (for example "Create a playlist" on the home
+  page) show their pressed state and then the page, without an intermediate loading screen.
+- A page loaded directly (typed address, refresh) shows nothing until the server has rendered it;
+  the server is fast when warm, but a cold start is felt there.
+- Browser reports and diagnostics count failures; they don't record which person had them, by
+  design, so a single person's problem can only be traced through the reference they quote.
 - "Refresh now" still runs the refresh inside the request; it is bounded and reports its outcome,
   but a long refresh holds that request.
 - Spotify usage is counted with one small database write per call. It runs after the answer, but a
