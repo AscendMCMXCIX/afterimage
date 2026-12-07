@@ -2,7 +2,7 @@
 
 _Last updated: 7 December 2026._
 
-**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Nothing is deployed yet: the Vercel project exists, but its settings and the Supabase database need the owner (docs/OWNER_ACTIONS.md). The GitHub repository is public by the owner's decision (owner action 1).
+**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Deployed privately at https://afterimage-phi.vercel.app (Vercel Hobby, Tokyo) with a Supabase Free database (Tokyo): migrations applied, RLS on every table, no Data API access, scheduler running. Spotify sign-in waits for the owner's three Spotify settings in Vercel (docs/OWNER_ACTIONS.md, items 2–4). The GitHub repository is public by the owner's decision (owner action 1).
 
 Status words used here:
 - **Works (demo):** exercised in the browser and by automated tests against the demo provider.

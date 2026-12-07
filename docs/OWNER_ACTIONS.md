@@ -10,14 +10,15 @@ A persistent checklist of what only the owner can do: account access, credential
 
 The detailed steps are in docs/DEPLOYMENT.md, "First deployment". Migrations, the scheduler and the generated secrets are handled by the build and the development session; these are the parts that need you.
 
-- [ ] **2. Use the Spotify app you already have** (developer.spotify.com/dashboard). Settings → Edit:
-  - Redirect URIs: add `https://<your-app>.vercel.app/api/auth/callback/spotify` (the address comes once the Vercel project exists). Keep `http://127.0.0.1:3000/api/auth/callback/spotify` if it's there.
+- [ ] **2. Spotify Premium on the app owner's account.** Since February 2026 a Development Mode app works only while the Spotify account that owns it has Premium (Spotify's February 2026 migration guide); testers don't need it. Up to 5 users per app.
+- [ ] **2a. Use the Spotify app you already have** (developer.spotify.com/dashboard). Settings → Edit:
+  - Redirect URIs: add `https://afterimage-phi.vercel.app/api/auth/callback/spotify`. Keep `http://127.0.0.1:3000/api/auth/callback/spotify` if it's there.
   - APIs used: Web API.
   - User Management: your own Spotify account, then each tester (Development Mode allows 5 people, you included).
 - [ ] **3. Keep the Client Secret out of chat, files and commits.** It goes only into Vercel → the project → Settings → Environment Variables, as `SPOTIFY_CLIENT_SECRET`, marked Sensitive, for Production. A development session never needs to see it.
 - [ ] **4. Your Spotify username** (spotify.com/account → Edit profile → Username) goes into Vercel as `OWNER_SPOTIFY_USER_IDS`, beside `SPOTIFY_CLIENT_ID`.
-- [ ] **5. Supabase** (Free plan, no card): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself). Revoke the token after the deployment works.
-- [ ] **6. Vercel:** the `afterimage` project already exists, in the account that hosts UNIIVERSE (free allowances are shared: watch Vercel → Usage). Create a 7-day token for the session's secure form so it can set the generated secrets; revoke it straight after, since a Hobby token reaches every project on the account.
+- [x] **5. Supabase** (Free plan, no card; done 7 December 2026, project in Tokyo): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself). Revoke the token after the deployment works.
+- [x] **6. Vercel** (done 7 December 2026; the session set `DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET` and `APP_URL`): the `afterimage` project already exists, in the account that hosts UNIIVERSE (free allowances are shared: watch Vercel → Usage). Create a 7-day token for the session's secure form so it can set the generated secrets; revoke it straight after, since a Hobby token reaches every project on the account.
 - [ ] **7. Deploy:** merge pull request #1 yourself once CI is green (Hobby deploys only commits you authored, and the merge is yours), then check `/api/health`.
 - [ ] **8. Sign in** from the preview page ("Sign in with Spotify"), then invite testers from Owner → Invites and send each code privately.
 ## Verify the Spotify integration

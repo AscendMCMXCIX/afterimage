@@ -364,3 +364,11 @@ Security measures: see `/legal/privacy` §10.
 - Decide the disconnect behaviour (§8.2) and update the drafts to match.
 - Verify Spotify attribution across the UI.
 - When the owner fills in placeholders, change `src/app/legal/_components/legal-meta.ts`. Some placeholders are inline in the pages: search for `Todo` and `[`.
+
+## Spotify Development Mode after February 2026 (checked 7 December 2026)
+
+Spotify's "February 2026 Web API Dev Mode Changes" migration guide applies to AFTERIMAGE's app:
+- the app owner's account needs Premium, or the app stops working; at most 5 users per app;
+- batch lookups, browse, artist top tracks and other users' data are gone; playlist track endpoints moved to `/playlists/{id}/items`; playlists are created with `POST /me/playlists`; search returns at most 10 per request; `popularity` and several profile fields are no longer returned; playlist contents come only for playlists the user owns or collaborates on.
+
+AFTERIMAGE's client (`src/server/spotify/`) already uses only the remaining endpoints, with those limits: single-item lookups, `/me/playlists`, `/items`, search pages of 10, and no reliance on popularity. Import is limited to playlists the person owns or collaborates on, which matches the rule.
