@@ -68,9 +68,10 @@ import { describeError, type AppError } from "@/lib/errors";
 import { useOperation } from "@/components/ui/use-operation";
 import { useIntentKey } from "@/components/ui/use-intent-key";
 import { ErrorLine } from "@/components/ui/op-status";
-import { TrackRow, type RowActions } from "./track-row";
+import { RowIconSprite, TrackRow, type RowActions } from "./track-row";
 import { CatalogSearch } from "./catalog-search";
 import { DURATION_PRESETS, durationOptions } from "./durations";
+import { useDeferredWrite } from "./use-deferred-write";
 import { cn } from "@/lib/cn";
 
 /*
@@ -82,7 +83,22 @@ import { cn } from "@/lib/cn";
   Changes that wait on the server (Fill, Not for me) are applied to the latest list when their
   answer arrives, so edits made meanwhile are kept. Unsaved edits to a saved playlist are kept in
   this tab (sessionStorage), and a link that would leave them asks first.
+
+  Long playlists (up to 1,000 tracks) stay quick: the track list is a memoised component whose props
+  don't change when only the name, description or status line does, the row actions and drag
+  handlers stay the same objects for the editor's whole life (they read the latest list from a ref
+  when they run), and the sessionStorage copies are written when edits pause (use-deferred-write).
 */
+
+// dnd-kit compares these by identity: new objects on each render would re-render every row.
+const POINTER_SENSOR = { activationConstraint: { distance: 6 } };
+const TOUCH_SENSOR = { activationConstraint: { delay: 150, tolerance: 8 } };
+const KEYBOARD_SENSOR = { coordinateGetter: sortableKeyboardCoordinates };
+const MODIFIERS = [restrictToVerticalAxis];
+const SCREEN_READER_INSTRUCTIONS = {
+  draggable:
+    "To reorder, press space or enter on the handle, use the arrow keys to move, and press space or enter again to drop. Each track's menu also has move options.",
+};
 
 const editsKey = (playlistId: string) => `afterimage:edits:${playlistId}`;
 interface StoredEdits {
@@ -170,10 +186,17 @@ export function Editor(props: EditorProps) {
   const replaceSeq = React.useRef(0);
   const fillOp = useOperation<PlaylistItem[]>({ write: false });
   const filling = fillOp.busy;
-  const [feedbackBusy, setFeedbackBusy] = React.useState(false);
+  const feedbackBusy = React.useRef(false);
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const [recent, setRecent] = React.useState<string | null>(null);
   const kinds = React.useRef(new Set<string>());
+  // The latest list and props, for the callbacks that keep their identity across renders. Updated
+  // as each render commits, before any event can reach those callbacks.
+  const latest = React.useRef({ list: history.value, props });
+  React.useLayoutEffect(() => {
+    latest.current = { list: history.value, props };
+  });
+  const { commit: commitHistory, update: updateHistory, undo, redo } = history;
 
   const dirty =
     history.value !== saved.list ||
@@ -227,15 +250,27 @@ export function Editor(props: EditorProps) {
     // Only when this playlist's editor first appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playlistId]);
-  React.useEffect(() => {
-    if (!playlistId) return;
-    try {
-      if (dirty) sessionStorage.setItem(editsKey(playlistId), JSON.stringify({ version, name, description, list: history.value } satisfies StoredEdits));
-      else sessionStorage.removeItem(editsKey(playlistId));
-    } catch {
-      // Storage full or blocked: edits are only kept on this page.
-    }
+  // Written when edits pause (the whole list is serialised), and at once when the page is left.
+  const editsWrite = React.useMemo(() => {
+    if (!playlistId || !dirty) return null;
+    const kept: StoredEdits = { version, name, description, list: history.value };
+    return () => {
+      try {
+        sessionStorage.setItem(editsKey(playlistId), JSON.stringify(kept));
+      } catch {
+        // Storage full or blocked: edits are only kept on this page.
+      }
+    };
   }, [playlistId, dirty, version, name, description, history.value]);
+  useDeferredWrite(editsWrite);
+  React.useEffect(() => {
+    if (!playlistId || dirty) return;
+    try {
+      sessionStorage.removeItem(editsKey(playlistId));
+    } catch {
+      // Blocked: nothing was kept.
+    }
+  }, [playlistId, dirty]);
 
   // Links that would leave unsaved edits ask first (a reload or closing the tab is handled below).
   React.useEffect(() => {
@@ -254,10 +289,18 @@ export function Editor(props: EditorProps) {
     return () => document.removeEventListener("click", onClick, true);
   }, [playlistId, dirty]);
 
-  const total = totalDuration(items);
+  // Worked out once per list, not on each keystroke in the name or description.
+  const { total, artists, lockedCount, pinnedCount, arc } = React.useMemo(
+    () => ({
+      total: totalDuration(items),
+      artists: new Set(items.map((i) => i.track.artists[0]?.id)).size,
+      lockedCount: items.filter((i) => i.locked).length,
+      pinnedCount: items.filter((i) => i.pinned).length,
+      arc: sequenceMetrics(items).energyArc,
+    }),
+    [items],
+  );
   const fit = durationStatus(total, targetDurationMs);
-  const artists = new Set(items.map((i) => i.track.artists[0]?.id)).size;
-  const arc = React.useMemo(() => sequenceMetrics(items).energyArc, [items]);
 
   // Short-lived status line (also announced politely).
   React.useEffect(() => {
@@ -267,8 +310,9 @@ export function Editor(props: EditorProps) {
   }, [status]);
 
   // Keep a guest/unsaved draft across reloads and the sign-in round trip.
-  React.useEffect(() => {
-    if (props.mode !== "draft") return;
+  // Written when edits pause, and at once when the page is left or the editor goes away.
+  const draftWrite = React.useMemo(() => {
+    if (props.mode !== "draft") return null;
     const stored: StoredDraft = {
       name,
       description,
@@ -279,12 +323,15 @@ export function Editor(props: EditorProps) {
       notes: props.notes,
       limitations: props.limitations,
     };
-    try {
-      sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(stored));
-    } catch {
-      // Storage full or blocked: the draft simply isn't kept across reloads.
-    }
+    return () => {
+      try {
+        sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(stored));
+      } catch {
+        // Storage full or blocked: the draft simply isn't kept across reloads.
+      }
+    };
   }, [props, name, description, targetDurationMs, items]);
+  const draftStore = useDeferredWrite(draftWrite);
 
   // Warn before leaving with unsaved changes to a saved playlist.
   React.useEffect(() => {
@@ -299,9 +346,9 @@ export function Editor(props: EditorProps) {
   const commit = React.useCallback(
     (next: Partial<ListState>, label: string, kind = "edit") => {
       kinds.current.add(kind);
-      history.commit({ ...history.value, ...next }, label);
+      commitHistory({ ...latest.current.list, ...next }, label);
     },
-    [history],
+    [commitHistory],
   );
 
   // Undo / redo from the keyboard when focus isn't in a text field.
@@ -312,25 +359,35 @@ export function Editor(props: EditorProps) {
         return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) history.redo();
-        else history.undo();
+        if (e.shiftKey) redo();
+        else undo();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [history]);
+  }, [undo, redo]);
 
-  const actions: RowActions = React.useMemo(
-    () => ({
-      toggle: (index, flag) => {
-        const it = items[index];
+  // One object for the editor's life, so memoised rows hold. Each action finds its track in the
+  // latest list when it runs, so it acts on that track wherever it is now.
+  const signedIn = props.signedIn;
+  const actions: RowActions = React.useMemo(() => {
+    const find = (trackId: string) => {
+      const items = latest.current.list.items;
+      const index = items.findIndex((i) => i.track.id === trackId);
+      return { items, index, it: index < 0 ? undefined : items[index] };
+    };
+    return {
+      toggle: (trackId, flag) => {
+        const { items, index, it } = find(trackId);
         if (!it) return;
         commit(
           { items: toggleFlag(items, index, flag) },
           `${flag === "locked" ? (it.locked ? "unlock" : "lock") : it.pinned ? "unpin" : "pin"} track`,
         );
       },
-      move: (index, to) => {
+      move: (trackId, to) => {
+        const { items, index } = find(trackId);
+        if (index < 0) return;
         let dest: number | null = null;
         if (to === "up") dest = neighbourSlot(items, index, -1);
         else if (to === "down") dest = neighbourSlot(items, index, 1);
@@ -347,21 +404,24 @@ export function Editor(props: EditorProps) {
         setStatus({ tone: "info", text: `Moved to position ${dest + 1}.` });
         setRecent(items[index]!.track.id);
       },
-      remove: (index) => {
-        const it = items[index];
+      remove: (trackId) => {
+        const { items, index, it } = find(trackId);
         if (!it || it.locked) return;
         commit({ items: removeAt(items, index) }, "remove track");
         setStatus({ tone: "info", text: `Removed “${it.track.title}”.` });
       },
-      replace: (index) => {
+      replace: (trackId) => {
+        const { items, index } = find(trackId);
+        if (index < 0) return;
+        const { props: p, list } = latest.current;
         const req = ++replaceSeq.current;
         setReplace({ index, loading: true, suggestions: [] });
         void callAction(() => suggestReplacementsAction({
           items,
           index,
-          identity: props.identity,
-          targetDurationMs,
-          ...(props.mode === "saved" ? { playlistId: props.playlistId } : { curation: props.request?.curation }),
+          identity: p.identity,
+          targetDurationMs: list.targetDurationMs,
+          ...(p.mode === "saved" ? { playlistId: p.playlistId } : { curation: p.request?.curation }),
         }), { timeoutMs: 30_000 }).then((res) => {
           if (req !== replaceSeq.current) return;
           if (res.ok)
@@ -381,12 +441,13 @@ export function Editor(props: EditorProps) {
             });
         });
       },
-      feedback: props.signedIn
-        ? async (index, kind) => {
-            const it = items[index];
-            if (!it || feedbackBusy) return;
+      feedback: signedIn
+        ? async (trackId, kind) => {
+            const { it } = find(trackId);
+            if (!it || feedbackBusy.current) return;
+            const p = latest.current.props;
             const artist = it.track.artists[0];
-            setFeedbackBusy(true);
+            feedbackBusy.current = true;
             setStatus({ tone: "info", text: "Saving your feedback…" });
             const res = await callAction(() => feedbackAction({
               kind,
@@ -398,10 +459,10 @@ export function Editor(props: EditorProps) {
                 kind === "dislike_track"
                   ? `${it.track.title} · ${artist?.name ?? ""}`
                   : (artist?.name ?? ""),
-              playlistId: props.mode === "saved" ? props.playlistId : undefined,
+              playlistId: p.mode === "saved" ? p.playlistId : undefined,
               trackId: it.track.id,
             }), { timeoutMs: 20_000 });
-            setFeedbackBusy(false);
+            feedbackBusy.current = false;
             if (!res.ok) {
               const err = describeError(res);
               return setStatus({ tone: "bad", text: `${err.title}: your feedback wasn't saved. ${err.message}` });
@@ -409,7 +470,7 @@ export function Editor(props: EditorProps) {
             // Removed from the latest list by its track, so edits made while waiting are kept.
             if (!it.locked) {
               kinds.current.add("edit");
-              history.update((v) => {
+              updateHistory((v) => {
                 const at = v.items.findIndex((x) => x.track.id === it.track.id);
                 return at < 0 || v.items[at]!.locked ? v : { ...v, items: removeAt(v.items, at) };
               }, "remove track");
@@ -421,48 +482,25 @@ export function Editor(props: EditorProps) {
             });
           }
         : undefined,
-    }),
-    [items, commit, props, targetDurationMs, feedbackBusy, history],
-  );
+    };
+  }, [commit, updateHistory, signedIn]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 150, tolerance: 8 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
+  const onDragEnd = React.useCallback(
+    (e: DragEndEvent) => {
+      if (!e.over || e.active.id === e.over.id) return;
+      const items = latest.current.list.items;
+      const from = items.findIndex((i) => i.track.id === e.active.id);
+      const to = items.findIndex((i) => i.track.id === e.over!.id);
+      const next = moveItem(items, from, to);
+      if (next === items)
+        return setStatus({
+          tone: "info",
+          text: "Pinned tracks keep their position. Unpin it first to move another track there.",
+        });
+      commit({ items: next }, "move track", "order");
+    },
+    [commit],
   );
-  const titleOf = (id: string | number) =>
-    items.find((i) => i.track.id === id)?.track.title ?? "track";
-  const indexOf = (id: string | number) =>
-    items.findIndex((i) => i.track.id === id) + 1;
-  const announcements: Announcements = {
-    onDragStart: ({ active }) =>
-      `Picked up ${titleOf(active.id)} at position ${indexOf(active.id)}. Use the arrow keys to move, space to drop, escape to cancel.`,
-    onDragOver: ({ active, over }) =>
-      over
-        ? `${titleOf(active.id)} is over position ${indexOf(over.id)}.`
-        : `${titleOf(active.id)} is no longer over the list.`,
-    onDragEnd: ({ active, over }) =>
-      over
-        ? `${titleOf(active.id)} dropped at position ${indexOf(over.id)}.`
-        : `${titleOf(active.id)} dropped.`,
-    onDragCancel: ({ active }) => `Moving ${titleOf(active.id)} was cancelled.`,
-  };
-  const onDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const from = items.findIndex((i) => i.track.id === e.active.id);
-    const to = items.findIndex((i) => i.track.id === e.over!.id);
-    const next = moveItem(items, from, to);
-    if (next === items)
-      return setStatus({
-        tone: "info",
-        text: "Pinned tracks keep their position. Unpin it first to move another track there.",
-      });
-    commit({ items: next }, "move track", "order");
-  };
 
   const optimise = () => {
     if (items.length < 3) return;
@@ -572,6 +610,8 @@ export function Editor(props: EditorProps) {
       await saveOp.run(() => saveDraftAction({ idempotencyKey, ...draft }), {
           onSuccess: (data) => {
             saveKey.settle({ ok: true });
+            // Saved: a waiting write of the draft must not bring it back.
+            draftStore.cancel();
             try {
               sessionStorage.removeItem(DRAFT_STORAGE_KEY);
               sessionStorage.removeItem(CREATE_FORM_STORAGE_KEY);
@@ -616,7 +656,8 @@ export function Editor(props: EditorProps) {
   };
 
   const signInToSave = () => {
-    // The draft is already in sessionStorage; come back to it after signing in.
+    // The draft is kept in sessionStorage (written now if an edit is waiting); come back to it after signing in.
+    draftStore.flush();
     router.push(`/signin?next=${encodeURIComponent("/create?restore=1")}`);
   };
 
@@ -646,8 +687,6 @@ export function Editor(props: EditorProps) {
   };
 
   const durations = durationOptions(props.maxDurationMinutes, targetDurationMs);
-  const lockedCount = items.filter((i) => i.locked).length;
-  const pinnedCount = items.filter((i) => i.pinned).length;
 
   return (
     <section aria-label="Playlist editor" className="flex flex-col gap-4">
@@ -872,39 +911,7 @@ export function Editor(props: EditorProps) {
           No tracks. Add some, or undo the last change.
         </div>
       ) : (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          modifiers={[restrictToVerticalAxis]}
-          accessibility={{
-            announcements,
-            screenReaderInstructions: {
-              draggable:
-                "To reorder, press space or enter on the handle, use the arrow keys to move, and press space or enter again to drop. Each track's menu also has move options.",
-            },
-          }}
-        >
-          <SortableContext
-            items={items.map((i) => i.track.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
-            <ol className="panel p-0" aria-label="Tracks">
-              {items.map((item, i) => (
-                <TrackRow
-                  key={item.track.id}
-                  item={item}
-                  index={i}
-                  count={items.length}
-                  actions={actions}
-                  showReason={showReasons}
-                  highlight={recent === item.track.id}
-                />
-              ))}
-            </ol>
-          </SortableContext>
-        </DndContext>
+        <TrackList items={items} actions={actions} showReasons={showReasons} recent={recent} onDragEnd={onDragEnd} />
       )}
 
       <p className="sr-only" aria-live="polite">
@@ -959,7 +966,16 @@ export function Editor(props: EditorProps) {
                   <Button size="sm" variant="ghost" onClick={() => setConfirmDiscard(false)}>
                     Keep it
                   </Button>
-                  <Button size="sm" variant="danger" onClick={props.onDiscard} data-testid="confirm-discard">
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => {
+                      // Discarded: a waiting write of the draft must not bring it back.
+                      draftStore.cancel();
+                      props.onDiscard?.();
+                    }}
+                    data-testid="confirm-discard"
+                  >
                     Discard
                   </Button>
                 </>
@@ -1031,7 +1047,10 @@ export function Editor(props: EditorProps) {
           replaceSeq.current++;
           setReplace(null);
         }}
-        onRetry={(index) => actions.replace(index)}
+        onRetry={(index) => {
+          const trackId = items[index]?.track.id;
+          if (trackId) actions.replace(trackId);
+        }}
         onPick={(index, s) => {
           const prev = items[index];
           commit({ items: replaceAt(items, index, s.item) }, "replace track");
@@ -1047,6 +1066,84 @@ export function Editor(props: EditorProps) {
     </section>
   );
 }
+
+/*
+  The sortable track list. Memoised: its props change only when the list, the "why each track"
+  switch or the highlighted row does, so typing in the name or description (and the status line
+  coming and going) never re-renders the rows or changes dnd-kit's contexts.
+*/
+const TrackList = React.memo(function TrackList({
+  items,
+  actions,
+  showReasons,
+  recent,
+  onDragEnd,
+}: {
+  items: PlaylistItem[];
+  actions: RowActions;
+  showReasons: boolean;
+  recent: string | null;
+  onDragEnd: (e: DragEndEvent) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, POINTER_SENSOR),
+    useSensor(TouchSensor, TOUCH_SENSOR),
+    useSensor(KeyboardSensor, KEYBOARD_SENSOR),
+  );
+  const ids = React.useMemo(() => items.map((i) => i.track.id), [items]);
+  // Announcements look the track up when they are spoken, so they stay one object.
+  const itemsRef = React.useRef(items);
+  React.useLayoutEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  const accessibility = React.useMemo(() => {
+    const titleOf = (id: string | number) =>
+      itemsRef.current.find((i) => i.track.id === id)?.track.title ?? "track";
+    const indexOf = (id: string | number) =>
+      itemsRef.current.findIndex((i) => i.track.id === id) + 1;
+    const announcements: Announcements = {
+      onDragStart: ({ active }) =>
+        `Picked up ${titleOf(active.id)} at position ${indexOf(active.id)}. Use the arrow keys to move, space to drop, escape to cancel.`,
+      onDragOver: ({ active, over }) =>
+        over
+          ? `${titleOf(active.id)} is over position ${indexOf(over.id)}.`
+          : `${titleOf(active.id)} is no longer over the list.`,
+      onDragEnd: ({ active, over }) =>
+        over
+          ? `${titleOf(active.id)} dropped at position ${indexOf(over.id)}.`
+          : `${titleOf(active.id)} dropped.`,
+      onDragCancel: ({ active }) => `Moving ${titleOf(active.id)} was cancelled.`,
+    };
+    return { announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS };
+  }, []);
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={onDragEnd}
+      modifiers={MODIFIERS}
+      accessibility={accessibility}
+    >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <RowIconSprite />
+        {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
+        <ol className="panel p-0" aria-label="Tracks">
+          {items.map((item, i) => (
+            <TrackRow
+              key={item.track.id}
+              item={item}
+              index={i}
+              count={items.length}
+              actions={actions}
+              showReason={showReasons}
+              highlight={recent === item.track.id}
+            />
+          ))}
+        </ol>
+      </SortableContext>
+    </DndContext>
+  );
+});
 
 interface ReplaceState {
   index: number;
