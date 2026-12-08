@@ -8,6 +8,8 @@
   expires, or is ended from another device, clears nothing until that tab is closed. Browser-safe.
 */
 export const LOCAL_WORK_PREFIX = "afterimage:";
+/** The generation being made, in localStorage so a reload or a killed Home Screen app can collect it (src/components/create/generation-store.ts). */
+export const PENDING_GENERATION_KEY = `${LOCAL_WORK_PREFIX}generation:v1`;
 const CHANNEL = "afterimage";
 const SIGNED_OUT = "signed-out";
 
@@ -29,6 +31,11 @@ export function clearLocalWork({ broadcast = true }: { broadcast?: boolean } = {
     }
   } catch {
     // Storage unavailable (private mode, blocked): nothing was kept.
+  }
+  try {
+    localStorage.removeItem(PENDING_GENERATION_KEY);
+  } catch {
+    // As above.
   }
 }
 

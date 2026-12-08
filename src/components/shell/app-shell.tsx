@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
 import { OpeningBoundary } from "@/components/playlist/opening-boundary";
 import { ConnectionStatus } from "./connection-status";
+import { ResumeGeneration } from "@/components/create/resume-generation";
 
 export interface ShellUser {
   displayName: string;
@@ -31,6 +32,7 @@ export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, chi
     <div className="min-h-dvh lg:grid lg:grid-cols-[var(--nav-width)_1fr]">
       <ConnectionStatus />
       <Toaster />
+      <ResumeGeneration signedIn={!!user} />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface-2 focus:px-3 focus:py-2">
         Skip to content
       </a>

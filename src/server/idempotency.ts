@@ -25,12 +25,23 @@ import { log } from "./log";
     redoing the work. After that the key counts as abandoned and a retry runs again: a rare
     double failure, logged as "idempotency result not stored".
 
+  - A request that only collects (a page that was reloaded, or killed by iOS, picking up the
+    generation it had started: src/components/create/generation-store.ts) never runs the work: a
+    key nobody claimed, or one whose first attempt failed or was abandoned, answers NotKeptError.
+
   Keys are scoped to the user and kept for a day (src/server/retention.ts).
 */
 
 export class StillRunningError extends Error {
   constructor() {
     super("This is still being done from your earlier request. Give it a moment, then check before trying again.");
+  }
+}
+
+/** Asked only to collect a result, and nothing is kept (or still being made) under the key. */
+export class NotKeptError extends Error {
+  constructor() {
+    super("There's nothing to collect from this request.");
   }
 }
 
@@ -74,10 +85,13 @@ function replay<T>(result: unknown): T {
  * Runs `fn` once per (user, key). `request` is what the request asks for, without the key; the
  * same key with a different request is refused.
  */
-export async function once<T>(userId: string, key: string | undefined, operation: string, fn: () => Promise<T>, opts: { request?: unknown; waitMs?: number } = {}): Promise<T> {
-  if (!key || !validKey(key)) return fn();
+export async function once<T>(userId: string, key: string | undefined, operation: string, fn: () => Promise<T>, opts: { request?: unknown; waitMs?: number; collectOnly?: boolean } = {}): Promise<T> {
+  if (!key || !validKey(key)) {
+    if (opts.collectOnly) throw new NotKeptError();
+    return fn();
+  }
   const hash = requestHash({ operation, request: opts.request ?? null });
-  const claimed = await db().insert(schema.idempotencyKeys).values({ userId, key, operation, requestHash: hash }).onConflictDoNothing().returning({ key: schema.idempotencyKeys.key });
+  const claimed = opts.collectOnly ? [] : await db().insert(schema.idempotencyKeys).values({ userId, key, operation, requestHash: hash }).onConflictDoNothing().returning({ key: schema.idempotencyKeys.key });
   if (claimed.length) {
     let result: T;
     try {
@@ -98,13 +112,18 @@ export async function once<T>(userId: string, key: string | undefined, operation
       .from(schema.idempotencyKeys)
       .where(where(userId, key))
       .limit(1);
-    if (!row) return once(userId, key, operation, fn, opts); // the first attempt failed and released it
+    if (!row) {
+      // Never claimed, or the first attempt failed and released it.
+      if (opts.collectOnly) throw new NotKeptError();
+      return once(userId, key, operation, fn, opts);
+    }
     // A key stored before request fingerprints were kept (request_hash null) is matched on its operation.
     if (row.operation !== operation || (row.requestHash !== null && row.requestHash !== hash)) throw new ConflictError("This was already sent with different details. Reload the page, then try again.");
     if (row.result) return replay<T>(row.result);
     // A first attempt that never finished (its function was stopped) is abandoned after a while,
     // so the key can't block the same intent forever.
     if (Date.now() - row.createdAt.getTime() > ABANDONED_MS) {
+      if (opts.collectOnly) throw new NotKeptError();
       await db()
         .delete(schema.idempotencyKeys)
         .where(and(where(userId, key), eq(schema.idempotencyKeys.createdAt, row.createdAt)));

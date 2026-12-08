@@ -10,7 +10,7 @@ import { GenerationInputError } from "@/engine/pipeline";
 import { ProviderUnavailableError } from "../providers";
 import { recordAppError } from "../audit";
 import { recordOp } from "../metrics";
-import { StillRunningError } from "../idempotency";
+import { NotKeptError, StillRunningError } from "../idempotency";
 import { BusyError, LeaseLostError } from "../write-lease";
 import { isDbTimeout } from "../db/errors";
 
@@ -44,6 +44,7 @@ async function settle<T>(source: string, body: () => Promise<T>): Promise<Action
     if (err instanceof ConflictError) return { ok: false, error: err.message, code: "conflict" };
     if (err instanceof GenerationInputError) return { ok: false, error: err.message, code: "input" };
     if (err instanceof StillRunningError) return { ok: false, error: err.message, code: "in_progress" };
+    if (err instanceof NotKeptError) return { ok: false, error: err.message, code: "not_kept" };
     if (err instanceof ZodError) return { ok: false, error: readableIssue(err), code: "invalid" };
     if (err instanceof BusyError) return { ok: false, error: err.message, code: "busy", retryAfterSeconds: err.retryAfterSeconds };
     if (err instanceof LeaseLostError) return { ok: false, error: err.message, code: "busy" };
