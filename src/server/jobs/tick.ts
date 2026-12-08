@@ -18,7 +18,7 @@ import { checkErrorSpike } from "../notifications";
 /*
   The scheduler tick, called every few minutes by an external scheduler (docs/DEPLOYMENT.md →
   Scheduling) through /api/cron/tick, or by `pnpm jobs:worker` locally. Each tick:
-   1. marks refreshes stuck "running" for over 20 minutes as failed (crashed workers);
+   1. marks refreshes stuck "running" for over STALE_RUN_MINUTES (7) as failed (functions cut off);
    2. enqueues due automations, idempotently per scheduled slot, and advances their next run;
    3. works through queued jobs within a time budget;
    4. does light housekeeping.
@@ -88,8 +88,16 @@ async function processJob(job: JobRow, workerId: string): Promise<"succeeded" | 
   return "failed";
 }
 
-/** How long past the budget a claimed job's lease lasts: room for the last job to finish. */
-const JOB_LEASE_MARGIN_S = 120;
+/*
+  How long a claimed job stays ours. The budget only decides whether to start another job; the one
+  under way can run until the function's own time limit (300 s on Vercel). So the lease outlasts
+  that, whatever the budget: before, "Refresh now" (25 s budget) leased its job for 145 s, and a
+  refresh still running after that was claimed again by the cron tick and later ran twice.
+*/
+export const MAX_FUNCTION_S = 300;
+export const JOB_LEASE_S = MAX_FUNCTION_S + 60;
+/** A refresh still "running" after this was cut off with its function (the job lease has run out too). */
+export const STALE_RUN_MINUTES = 7;
 
 export async function processJobs(budgetMs: number, workerId = `w_${randomToken(6)}`, opts: { onlyJobId?: string } = {}): Promise<Omit<TickResult, "scheduled">> {
   const started = Date.now();
@@ -97,7 +105,7 @@ export async function processJobs(budgetMs: number, workerId = `w_${randomToken(
   // One job at a time, and a new one only while the budget lasts: a claimed batch could otherwise
   // start a refresh near the function's time limit and be cut off half-way.
   while (Date.now() - started < budgetMs) {
-    const jobs = await claim(workerId, 1, Math.ceil(budgetMs / 1000) + JOB_LEASE_MARGIN_S, opts.onlyJobId);
+    const jobs = await claim(workerId, 1, Math.max(JOB_LEASE_S, Math.ceil(budgetMs / 1000) + 60), opts.onlyJobId);
     if (jobs.length === 0) break;
     for (const job of jobs) {
       try {
@@ -120,7 +128,7 @@ export async function tick(opts: { budgetMs?: number } = {}): Promise<TickResult
   await db()
     .update(schema.refreshRuns)
     .set({ status: "failed", message: "The refresh was interrupted and will be retried.", finishedAt: new Date() })
-    .where(and(eq(schema.refreshRuns.status, "running"), lt(schema.refreshRuns.startedAt, sql`now() - interval '20 minutes'`)));
+    .where(and(eq(schema.refreshRuns.status, "running"), lt(schema.refreshRuns.startedAt, sql`now() - make_interval(mins => ${STALE_RUN_MINUTES})`)));
   const scheduled = await scheduleDue();
   const processed = await processJobs(opts.budgetMs ?? 150_000);
   // Housekeeping roughly once an hour (cheap; safe to run concurrently).

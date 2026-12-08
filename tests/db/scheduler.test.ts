@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { eq, like } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq, like, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
-import { processJobs, scheduleDue, tick } from "@/server/jobs/tick";
+import { JOB_LEASE_S, MAX_FUNCTION_S, processJobs, scheduleDue, tick } from "@/server/jobs/tick";
+import { DemoLibrary } from "@/server/demo/library";
 import { enqueue } from "@/server/jobs/queue";
 import { nextRun } from "@/lib/schedule";
-import { createUser, savePlaylist, setFlags, truncateAll } from "./helpers";
+import { createUser, exportedPlaylist, savePlaylist, seedDemoUser, setFlags, truncateAll } from "./helpers";
 
 type AutomationRow = typeof schema.automations.$inferSelect;
 
@@ -121,11 +122,12 @@ describe("tick and processJobs", () => {
     await truncateAll();
   });
 
-  it("marks refreshes stuck running for over 20 minutes as failed", async () => {
+  it("marks refreshes stuck running for over 7 minutes (longer than any function runs) as failed", async () => {
     const user = await createUser();
     const playlist = await savePlaylist(user.id);
     const fresh = await savePlaylist(user.id);
-    await db().insert(schema.refreshRuns).values({ playlistId: playlist.id, userId: user.id, trigger: "schedule", status: "running", startedAt: new Date(Date.now() - 30 * 60_000) });
+    // Before, a refresh cut off with its function kept its playlist blocked for 20 minutes.
+    await db().insert(schema.refreshRuns).values({ playlistId: playlist.id, userId: user.id, trigger: "schedule", status: "running", startedAt: new Date(Date.now() - 8 * 60_000) });
     await db().insert(schema.refreshRuns).values({ playlistId: fresh.id, userId: user.id, trigger: "schedule", status: "running", startedAt: new Date(Date.now() - 60_000) });
     await tick({ budgetMs: 1000 });
     const [stuck] = await db().select().from(schema.refreshRuns).where(eq(schema.refreshRuns.playlistId, playlist.id));
@@ -133,6 +135,28 @@ describe("tick and processJobs", () => {
     expect(stuck!.status).toBe("failed");
     expect(stuck!.finishedAt).not.toBeNull();
     expect(running!.status).toBe("running");
+  });
+
+  it("keeps a job leased for longer than its function can run, whatever the budget", async () => {
+    // "Refresh now" processes its job with a 25 s budget. Before, that leased the job for 145 s, so
+    // a refresh still running then could be claimed again by the cron tick and run a second time.
+    await setFlags({ automation: true });
+    const account = await seedDemoUser();
+    const playlist = await exportedPlaylist(account);
+    const { id } = await enqueue("refresh", { playlistId: playlist.id, userId: account.user.id, trigger: "manual" }, { runAt: new Date(Date.now() - 1000) });
+    let leased = -1;
+    const original = DemoLibrary.prototype.getPlaylist;
+    const spy = vi.spyOn(DemoLibrary.prototype, "getPlaylist").mockImplementation(async function (this: DemoLibrary, pid: string) {
+      if (leased < 0) {
+        const [r] = await db().execute<{ secs: number }>(sql`select extract(epoch from (locked_until - now()))::int as secs from jobs where id = ${id}`);
+        leased = r!.secs;
+      }
+      return original.call(this, pid);
+    });
+    await processJobs(25_000, "w-now", { onlyJobId: id });
+    spy.mockRestore();
+    expect(leased).toBeGreaterThanOrEqual(MAX_FUNCTION_S);
+    expect(JOB_LEASE_S).toBeGreaterThan(MAX_FUNCTION_S);
   });
 
   it("fails jobs of an unknown type without retrying", async () => {
