@@ -300,6 +300,137 @@ describe("import queue", () => {
   });
 });
 
+describe("import queue: allowances, the connection, and taking a stored queue back", () => {
+  it("when the account's allowance has run out, the rest aren't sent into the same refusal; Try again sends them later", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    q.enqueue("c", "C");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "limit", error: "You can keep up to 25 playlists. Delete one to save another.", allowance: true });
+    await flush();
+    expect(calls).toHaveLength(1);
+    for (const id of ["a", "b", "c"]) expect(q.getState().items[id]).toMatchObject({ status: "failed", error: { kind: "limit", message: "You can keep up to 25 playlists. Delete one to save another.", retryable: true } });
+    expect(q.getState()).toMatchObject({ queue: [], active: null });
+    expect(summarize(q.getState())?.text).toBe("0 imported · 3 failed");
+
+    q.retry("b");
+    await flush();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+    expect(calls[1]!.idempotencyKey).not.toBe(calls[0]!.idempotencyKey);
+  });
+
+  it("a refusal about one playlist (not the allowance) leaves the rest importing", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "limit", error: "That playlist is empty, so there's nothing to import yet." });
+    await flush();
+    expect(q.getState().items.a).toMatchObject({ status: "failed", error: { retryable: false } });
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+  });
+
+  it("sends nothing while the device is offline and carries on, same key, once it's back", async () => {
+    let offline = true;
+    const calls: { providerPlaylistId: string; idempotencyKey: string; resolve: (r: ImportResult) => void }[] = [];
+    const q = createImportQueue({
+      importPlaylist: (input) => new Promise<ImportResult>((resolve) => calls.push({ ...input, resolve })),
+      isOffline: () => offline,
+    });
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toHaveLength(0);
+    expect(q.getState().items.a?.status).toBe("queued");
+    offline = false;
+    q.wake();
+    await flush();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a"]);
+
+    // The connection drops while it's sent: back to the front, no retries used up, nothing failed.
+    offline = true;
+    calls[0]!.resolve({ ok: false, code: "offline", error: "You're offline." });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(q.getState().items.a).toMatchObject({ status: "queued", retries: 0 });
+    expect(q.getState().queue).toEqual(["a", "b"]);
+    expect(calls).toHaveLength(1);
+    offline = false;
+    q.wake();
+    await flush();
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.idempotencyKey).toBe(calls[0]!.idempotencyKey);
+  });
+
+  it("taking a stored queue back sends the import that was under way again first, with its key; a stopped one stays stopped", async () => {
+    const first = setup();
+    first.q.enqueue("a", "A");
+    first.q.enqueue("b", "B");
+    first.q.enqueue("c", "C");
+    await flush();
+    const saved = first.q.snapshot();
+    expect(saved).toMatchObject({ active: "a", queue: ["b", "c"] });
+
+    const { q, calls, libraryChanged } = setup();
+    q.adopt(saved, "lead");
+    await flush();
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a"]);
+    expect(calls[0]!.idempotencyKey).toBe(first.calls[0]!.idempotencyKey);
+    expect(summarize(q.getState())?.text).toBe("Importing 1 of 3…");
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    calls[1]!.resolve(ok("p-b"));
+    await flush();
+    calls[2]!.resolve(ok("p-c"));
+    await flush();
+    expect(summarize(q.getState())?.text).toBe("3 imported");
+    expect(libraryChanged).toHaveBeenCalledTimes(1);
+
+    // Stopped waiting before the page went: shown as stopped, and the next one goes.
+    first.q.stop("a");
+    const again = setup();
+    again.q.adopt(first.q.snapshot(), "lead");
+    await flush();
+    expect(again.q.getState().items.a?.status).toBe("stopped");
+    expect(again.calls.map((c) => c.providerPlaylistId)).toEqual(["b"]);
+  });
+
+  it("a mirrored queue is shown but sends nothing; a stored pause ends when it was going to", async () => {
+    const first = setup();
+    first.q.enqueue("a", "A");
+    await flush();
+    first.calls[0]!.resolve({ ok: false, code: "provider_rate_limited", error: "Busy.", retryAfterSeconds: 60 });
+    await flush();
+    await vi.advanceTimersByTimeAsync(20_000);
+    const saved = first.q.snapshot();
+
+    const mirror = setup();
+    mirror.q.setLeading(false);
+    mirror.q.adopt(saved, "mirror");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mirror.calls).toHaveLength(0);
+    expect(mirror.q.getState().paused).toEqual(saved.paused);
+
+    const { q, calls } = setup();
+    q.adopt(saved, "lead");
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(calls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.idempotencyKey).toBe(first.calls[0]!.idempotencyKey);
+  });
+
+  it("an answer that arrives after the state was replaced changes nothing", async () => {
+    const { q, calls } = setup();
+    q.enqueue("a", "A");
+    await flush();
+    q.reset();
+    calls[0]!.resolve(ok("p-a"));
+    await flush();
+    expect(q.getState().items).toEqual({});
+  });
+});
+
 describe("summarize", () => {
   it("says nothing before the first press", () => {
     const { q } = setup();
