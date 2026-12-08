@@ -15,6 +15,17 @@ Write down anything that looks wrong: the step number, what you saw, and the tim
 - Have AFTERIMAGE on your Home Screen. Steps marked **(Safari)** are done in a Safari tab, the rest in the Home Screen app.
 - Wi-Fi is fine. Step 7 asks you to switch to mobile data for a moment.
 
+## 0. Starting again on the Sydney database
+
+The database moved to Sydney on 8 December 2026. The Tokyo project was deleted with everything in it, so AFTERIMAGE starts empty. Your playlists on Spotify were not touched.
+
+1. Sign in with Spotify again, from the Home Screen app. Confirm you're 16 or older when asked.
+   - Expect: you're signed in as the owner. Admin appears in the menu.
+2. Owner → Settings → Features.
+   - Expect: the defaults: guest mode, new accounts, scheduled refreshes and deleting inactive accounts on, "Curation engine v2" off. Switch on v2 again if you had it on (owner action 24).
+3. Admin → Invites: create a new invite for each friend. Old invite links don't work any more, and friends' accounts were deleted with the old database.
+4. Steps 2 and 5 below import your playlists again. Turn automatic refresh back on for the playlists that had it, once they're imported.
+
 ## 1. Opening
 
 1. Open the Home Screen app from cold: swipe it away first, then tap the icon.

@@ -1,8 +1,8 @@
 # Project status
 
-_Last updated: 7 December 2026._
+_Last updated: 8 December 2026._
 
-**Summary:** AFTERIMAGE runs end to end locally in demo mode (a fictional catalogue and a simulated Spotify library), and GitHub CI passes on pull request #1. The Spotify integration is written but **not verified against Spotify**, because no Spotify app credentials have been configured. Deployed privately at https://afterimage-phi.vercel.app (Vercel Hobby, Sydney) with a Supabase Free database (Sydney, since 8 December 2026): migrations applied, RLS on every table, no Data API access, scheduler running. Spotify sign-in waits for the owner's three Spotify settings in Vercel (docs/OWNER_ACTIONS.md, items 2–4). The GitHub repository is public by the owner's decision (owner action 1).
+**Summary:** Deployed privately at https://afterimage-phi.vercel.app (Vercel Hobby, functions in Sydney) with a Supabase Free database (Sydney, since 8 December 2026): migrations applied, RLS on every table, no Data API access, scheduler running. Spotify is configured: the owner signed in, imported playlists and ran automated refreshes on the first database (Tokyo, 7 December). That database was deleted with its data on 8 December when it was replaced, so accounts, invites, imported playlists and automations start again from empty (the playlists on Spotify are untouched). Locally, AFTERIMAGE runs end to end in demo mode (a fictional catalogue and a simulated Spotify library). The GitHub repository is public by the owner's decision (owner action 1).
 
 **7 December 2026, premium tier abandoned:** the owner abandoned the planned "Afterimage Pro" tier. AFTERIMAGE is a single free platform: every member has the same features, with guest and member usage limits that protect the service (docs/LIMITS.md). There is no billing and none is planned. Migration `0005_remove_premium_tier` drops the `entitlement_grants` table (it held no rows) and turns any stored plan limits into usage limits.
 
