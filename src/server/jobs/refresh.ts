@@ -202,7 +202,10 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
         const res = await library.replaceItems(base.providerPlaylistId, out.items.map((i) => i.track.id));
         await markSynced(db(), current.id, res.snapshotId);
       } catch (err) {
-        await finish("failed", `Saved in AFTERIMAGE, but writing to the music service failed: ${errorMessage(err)} It will be retried.`, { toVersion: version });
+        // Members read this in History: a provider's message is written for people; anything else
+        // (a database or network error) could carry technical text, so it gets a plain sentence.
+        const why = err instanceof ProviderError ? err.message : "the connection failed.";
+        await finish("failed", `Saved in AFTERIMAGE, but writing to the music service failed: ${why} It will be retried.`, { toVersion: version });
         if (err instanceof ProviderError && err.kind === "auth") throw err;
         return { status: "retry", message: "push", retryAfterSeconds: err instanceof ProviderError ? err.retryAfterSeconds : undefined, pushVersion: version };
       }

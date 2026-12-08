@@ -258,14 +258,22 @@ export interface Proposal {
   removedItems: PlaylistItem[];
   notes: string[];
   externalChange: boolean;
+  /**
+   * The music service's snapshot the proposal started from, when it started from the copy edited
+   * there. Applying it to this playlist stores that snapshot: those edits are now part of the
+   * version, so the next refresh mustn't take them for new outside edits (and replace the applied
+   * changes with them).
+   */
+  remoteSnapshotId?: string;
   /** v2 only: the track-to-recording map and rotation memory after this proposal, saved on apply. */
   curation?: { recordings: Record<string, string>; recentlyRemoved: string[] };
 }
 
 /** The tracks a proposal starts from: the latest version, or the music service's copy if it was edited there. */
-async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof getOwnedPlaylist>>): Promise<{ items: PlaylistItem[]; externalChange: boolean; notes: string[] }> {
+async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof getOwnedPlaylist>>): Promise<{ items: PlaylistItem[]; externalChange: boolean; notes: string[]; remoteSnapshotId?: string }> {
   let items = await currentItems(playlist);
   let externalChange = false;
+  let remoteSnapshotId: string | undefined;
   const notes: string[] = [];
   if (playlist.providerPlaylistId) {
     const library = await libraryFor(userId).catch(() => null);
@@ -273,12 +281,13 @@ async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof
       const remote = await readRemote(library, playlist);
       if (remote.externalChange && remote.remoteTracks) {
         externalChange = true;
+        remoteSnapshotId = remote.snapshotId ?? undefined;
         items = adoptRemote(items, remote.remoteTracks);
         notes.push("This playlist was edited outside AFTERIMAGE; the proposal starts from that latest version.");
       }
     }
   }
-  return { items, externalChange, notes };
+  return { items, externalChange, notes, ...(remoteSnapshotId ? { remoteSnapshotId } : {}) };
 }
 
 /**
@@ -291,7 +300,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
     await enforceRateLimit(LIMITS.generate, user.id);
     const data = z.object({ id: uuid, mode: z.enum(["preserve", "smart", "rebuild"]), rotationPercent: z.number().int().min(5).max(60).default(15) }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.id);
-    const { items, externalChange, notes } = await startingPoint(user.id, playlist);
+    const { items, externalChange, notes, remoteSnapshotId } = await startingPoint(user.id, playlist);
     const seed = hashString(`${playlist.id}:${Date.now()}`);
     const flags = await getFeatureFlags();
     const state = flags.curationV2 ? playlist.request?.curation : undefined;
@@ -340,6 +349,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       removedItems: items.filter((i) => removedKeys.has(trackKey(i.track))),
       notes,
       externalChange,
+      ...(remoteSnapshotId ? { remoteSnapshotId } : {}),
       ...(curation ? { curation } : {}),
     };
   });
@@ -359,7 +369,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
     const parsed = parseAnswer(data.answer);
     if (!parsed.ok) throw new GenerationInputError(parsed.error);
     const playlist = await getOwnedPlaylist(user.id, data.id);
-    const { items, externalChange, notes } = await startingPoint(user.id, playlist);
+    const { items, externalChange, notes, remoteSnapshotId } = await startingPoint(user.id, playlist);
     const swappable = items.map((it, i) => (it.locked || it.pinned ? -1 : i)).filter((i) => i >= 0);
     if (!swappable.length) throw new GenerationInputError("Every track in this playlist is locked or pinned, so there is nothing to swap.");
     const wanted = Math.max(1, Math.round((swappable.length * data.rotationPercent) / 100));
@@ -398,6 +408,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
       removedItems,
       notes,
       externalChange,
+      ...(remoteSnapshotId ? { remoteSnapshotId } : {}),
       ...(curation ? { curation } : {}),
     };
   });
@@ -407,7 +418,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
 export async function applyProposalAction(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
   return run("action.apply", async () => {
     const user = await member();
-    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional() }).parse(input);
+    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional(), remoteSnapshotId: z.string().min(1).max(200).optional() }).parse(input);
     // One press applies once: a lost answer retried must not add a second version or playlist.
     return once(user.id, data.idempotencyKey, "apply", async () => {
       const playlist = await getOwnedPlaylist(user.id, data.id);
@@ -423,7 +434,8 @@ export async function applyProposalAction(input: unknown): Promise<ActionResult<
         return { id: p.id, version: 1 };
       }
       if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
-      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(request !== playlist.request ? { patch: { request } } : {}) });
+      const patch = { ...(request !== playlist.request ? { request } : {}), ...(data.remoteSnapshotId ? { providerSnapshotId: data.remoteSnapshotId } : {}) };
+      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(Object.keys(patch).length ? { patch } : {}) });
       revalidatePath(`/playlists/${playlist.id}`);
       return { id: playlist.id, version };
     }, { request: asked(data) });

@@ -14,6 +14,7 @@ import { purgeExpiredRecords } from "../retention";
 import { reencryptStaleTokens } from "../spotify/tokens";
 import { processInactiveAccounts } from "../inactive-accounts";
 import { checkErrorSpike } from "../notifications";
+import { recordOp } from "../metrics";
 
 /*
   The scheduler tick, called every few minutes by an external scheduler (docs/DEPLOYMENT.md →
@@ -68,7 +69,10 @@ async function processJob(job: JobRow, workerId: string): Promise<"succeeded" | 
     return "failed";
   }
   const payload = job.payload as unknown as RefreshPayload;
+  const t0 = performance.now();
   const outcome = await runRefresh(payload);
+  // Outcome and duration per trigger (Admin → operations), with no ids.
+  recordOp(`job.refresh.${payload.trigger}`, outcome.status, performance.now() - t0);
   if (outcome.status === "succeeded" || outcome.status === "skipped") {
     await complete(job, workerId);
     return "succeeded";

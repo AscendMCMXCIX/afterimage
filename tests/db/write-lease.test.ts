@@ -5,7 +5,7 @@ import { runRefresh } from "@/server/jobs/refresh";
 import { DemoLibrary } from "@/server/demo/library";
 import { ProviderError } from "@/providers/types";
 import { addVersion, ConflictError } from "@/server/playlists";
-import { exportPlaylistAction, updatePlaylistAction } from "@/server/actions/playlists";
+import { applyProposalAction, exportPlaylistAction, proposeChangeAction, updatePlaylistAction } from "@/server/actions/playlists";
 import { saveAutomationAction } from "@/server/actions/automation";
 import { acquireWriteLease, LeaseLostError, releaseWriteLease, withWriteLease } from "@/server/write-lease";
 import { isDbTimeout } from "@/server/db/errors";
@@ -143,6 +143,9 @@ describe("resuming an unfinished refresh write", () => {
     const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
     spy.mockRestore();
     expect(out).toMatchObject({ status: "retry", pushVersion: 2 });
+    // History, which the member reads, shows a plain sentence, not the technical error.
+    const runs = await db().select({ message: schema.refreshRuns.message }).from(schema.refreshRuns).where(eq(schema.refreshRuns.playlistId, playlist.id));
+    expect(runs.map((r) => r.message).join(" ")).not.toMatch(/socket/);
     return 2;
   }
 
@@ -307,5 +310,34 @@ describe("a write to Spotify cut off partway", () => {
     await db().update(schema.demoRemotePlaylists).set({ trackIds: [v1[3]!.track.id, ...r.trackIds], snapshot: r.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r.id));
     const res = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
     expect(res).toMatchObject({ ok: false, code: "conflict" });
+  });
+});
+
+describe("applying a proposal that started from the copy edited on Spotify", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the applied changes at the next refresh, instead of taking those edits for new ones", async () => {
+    await setFlags({ automation: true });
+    const account = await seedDemoUser();
+    const playlist = await exportedPlaylist(account);
+    await automate(account, playlist);
+    // The person removes two tracks on Spotify, then asks for an optimised order in AFTERIMAGE.
+    const r = await remote(playlist.providerPlaylistId!);
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: r.trackIds.slice(2), snapshot: r.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r.id));
+    const proposal = await as(account.jar, () => proposeChangeAction({ id: playlist.id, mode: "preserve" }));
+    if (!proposal.ok) throw new Error(proposal.error);
+    expect(proposal.data.externalChange).toBe(true);
+    const applied = await as(account.jar, () =>
+      applyProposalAction({ idempotencyKey: key(), id: playlist.id, baseVersion: proposal.data.baseVersion, mode: "preserve", items: proposal.data.items, target: "this", remoteSnapshotId: proposal.data.remoteSnapshotId }),
+    );
+    expect(applied.ok, applied.ok ? "" : applied.error).toBe(true);
+    // Before, the next refresh saw the old snapshot, adopted Spotify's order over the applied one,
+    // and saved it as "edits made outside AFTERIMAGE".
+    const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
+    expect(out.status).toBe("succeeded");
+    const rows = await db().select({ reason: schema.playlistVersions.reason }).from(schema.playlistVersions).where(eq(schema.playlistVersions.playlistId, playlist.id));
+    expect(rows.map((x) => x.reason)).not.toContain("external");
   });
 });
