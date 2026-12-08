@@ -28,7 +28,8 @@ export function databaseTls(url: string): "require" | undefined {
   } catch {
     return "require";
   }
-  const local = resolved.host.length > 0 && resolved.host.every((h) => LOCAL_HOSTS.has(h.toLowerCase()) || h.toLowerCase().endsWith(".localhost"));
+  // Exact names only: a name such as db.localhost is looked up in DNS, which decides where it goes.
+  const local = resolved.host.length > 0 && resolved.host.every((h) => LOCAL_HOSTS.has(h.toLowerCase()));
   if (local) return undefined;
   return UNVERIFIED.has(resolved.ssl) ? "require" : undefined;
 }
