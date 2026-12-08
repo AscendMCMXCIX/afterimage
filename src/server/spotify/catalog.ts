@@ -51,7 +51,7 @@ export class SpotifyCatalog implements CatalogSource {
     return spotifyFetch<T>(path, { token: await this.currentToken(), operation, lane, onUnauthorized: this.onUnauthorized ? this.refreshToken : undefined });
   }
 
-  async search(query: string, types: ("track" | "artist" | "album")[], opts: { limit?: number; offset?: number } = {}): Promise<SearchResults> {
+  async search(query: string, types: ("track" | "artist" | "album")[], opts: { limit?: number; offset?: number; lane?: Lane } = {}): Promise<SearchResults> {
     const q = query.trim().slice(0, 200);
     const empty: SearchResults = { tracks: [], artists: [], albums: [], playlists: [] };
     if (!q) return empty;
@@ -61,7 +61,7 @@ export class SpotifyCatalog implements CatalogSource {
     const hit = searchCache.get(key);
     if (hit) return hit;
     const params = new URLSearchParams({ q, type: types.join(","), limit: String(limit), offset: String(offset) });
-    const json = await this.get<{ tracks?: { items: SpTrack[] }; artists?: { items: SpArtist[] }; albums?: { items: SpAlbum[] } }>(`/search?${params}`, "search");
+    const json = await this.get<{ tracks?: { items: SpTrack[] }; artists?: { items: SpArtist[] }; albums?: { items: SpAlbum[] } }>(`/search?${params}`, "search", opts.lane ?? "interactive");
     const res: SearchResults = {
       tracks: (json.tracks?.items ?? []).map((t) => mapTrack(t)).filter((t): t is Track => !!t),
       artists: (json.artists?.items ?? []).filter(Boolean).map(mapArtist),

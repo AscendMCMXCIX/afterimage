@@ -49,7 +49,11 @@ export interface SearchResults {
 /** Catalogue reads (no user data). Available to guests through an app token where the provider allows it. */
 export interface CatalogSource {
   readonly id: ProviderId;
-  search(query: string, types: ("track" | "artist" | "album")[], opts?: { limit?: number; offset?: number }): Promise<SearchResults>;
+  /**
+   * `lane: "bulk"` for the many searches a generation makes, so a person's own search, an import or
+   * a Sync is never queued behind them (src/server/spotify/http.ts, lanes). Default "interactive".
+   */
+  search(query: string, types: ("track" | "artist" | "album")[], opts?: { limit?: number; offset?: number; lane?: "interactive" | "bulk" }): Promise<SearchResults>;
   getTrack(id: string): Promise<Track | null>;
   getArtist(id: string): Promise<ArtistInfo | null>;
   getArtistAlbums(id: string, opts?: { limit?: number }): Promise<AlbumInfo[]>;
