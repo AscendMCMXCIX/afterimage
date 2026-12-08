@@ -202,3 +202,13 @@ body {
     content-visibility: visible;
   }
 }
+
+/*
+  Stands in for the rows of a long list not yet in the page (the editor adds them in steps after
+  hydration): exactly as tall as --rows of them, so the page has its full height from the first
+  paint. A row is its 40px content, 6px padding above and below and a 1px border, except the last
+  row, which has no border.
+*/
+@utility track-rows-pending {
+  height: calc(var(--rows) * (var(--spacing) * 13 + 1px) - 1px);
+}

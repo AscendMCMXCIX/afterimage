@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script, run with node, not bundled */
 /*
   Long-playlist measurements: opening, editing and saving a playlist of 400 and 1,000 tracks.
-  Not part of the test suite; run on purpose against a local production build in demo mode,
-  before and after a change, under the same conditions:
+  Not part of the test suite; run on purpose against local production builds in demo mode. To
+  compare two builds under the same conditions, start both (on different ports, same database) and
+  give both: their runs are interleaved, so load from anything else on the machine falls on both.
 
-    AFTERIMAGE_DEMO_MODE=1 APP_URL=http://127.0.0.1:3400 pnpm exec next start -H 127.0.0.1 -p 3400
-    node scripts/perf/long-playlist.cjs --base http://127.0.0.1:3400 --label after --sizes 400,1000
+    AFTERIMAGE_DEMO_MODE=1 APP_URL=http://127.0.0.1:3401 pnpm exec next start -H 127.0.0.1 -p 3401   # before
+    AFTERIMAGE_DEMO_MODE=1 APP_URL=http://127.0.0.1:3400 pnpm exec next start -H 127.0.0.1 -p 3400   # after
+    node scripts/perf/long-playlist.cjs --bases before=http://127.0.0.1:3401,after=http://127.0.0.1:3400 --sizes 400,1000
 
   Conditions (written into the results): iPhone 13 profile, this machine's CPU and network (no
   throttling), Chromium and WebKit (Safari's engine). Each open is a fresh browser context (cold
@@ -14,13 +16,15 @@
   account is written to the results.
 
   Open (median and range of RUNS loads):
-  - htmlKB: the page's HTML as sent; rscKB: the page's server-component payload (a client
-    navigation to it).
-  - blockedMs: main-thread time in tasks over 50 ms, from navigation until every row is in the page
-    and a second has passed (a 10 ms timer heartbeat; a gap over 50 ms counts whole).
-    longestMs: the longest such task.
-  - allRowsMs: when every row is in the page and React has attached to the last one (drag, menus
-    and find-in-page work on every row from then on).
+  - htmlKB: the page's HTML as sent; rscKB: its server-component payload (a client navigation).
+  - firstRowsMs: the first frame with track rows on screen; interactiveMs: React has attached to the
+    first row (its menu and drag handle work); allRowsMs: every row is in the page and React has
+    attached to the last one (drag, menus and find in page reach every row).
+  - frameGapMs: the time in frames over 50 ms apart (whole), from the first frame until a second
+    after allRowsMs: the page couldn't draw or answer a tap at once. longestFrameMs: the longest.
+    Work React splits into slices (a transition) lets frames through, so it doesn't count; a timer
+    heartbeat would count it, because the browser runs React's slices before timers.
+  - tbtMs (Chromium only, Long Tasks API): the sum of each task's time over 50 ms, same window.
   - fcp, lcp, cls where the engine reports them; dom: elements once every row is in.
   Edits (median of 3, ranges): click or key → the next painted frame (rAF, then a task), the same
   proxy vitals.cjs uses without Event Timing.
@@ -36,15 +40,18 @@ const arg = (name, dflt) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : dflt;
 };
-const BASE = arg("base", "http://127.0.0.1:3400");
-const LABEL = arg("label", "");
+// label=url pairs; --base URL --label X for one build.
+const BASES = (arg("bases", "") || `${arg("label", "run")}=${arg("base", "http://127.0.0.1:3400")}`).split(",").map((p) => {
+  const [label, url] = p.split("=");
+  return { label, url };
+});
 const RUNS = Number(arg("runs", "5"));
-const OUT = arg("out", `test-results/perf/long-playlist-${LABEL || "run"}.json`);
+const OUT = arg("out", `test-results/perf/long-playlist-${BASES.map((b) => b.label).join("-vs-")}.json`);
 const ENGINES = arg("browsers", "webkit,chromium").split(",");
 const SIZES = arg("sizes", "400,1000").split(",").map(Number);
 const SKIP = arg("skip", "").split(",");
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://afterimage:afterimage@127.0.0.1:5432/afterimage";
-if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(BASE)) throw new Error("local servers only: this script grows playlists in the local database");
+for (const b of BASES) if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b.url)) throw new Error("local servers only: this script grows playlists in the local database");
 
 const stats = (xs) => {
   const s = xs.filter((x) => typeof x === "number" && !Number.isNaN(x)).sort((a, b) => a - b);
@@ -52,18 +59,29 @@ const stats = (xs) => {
   return { median: Math.round(s[Math.floor(s.length / 2)] * 10) / 10, min: Math.round(s[0] * 10) / 10, max: Math.round(s[s.length - 1] * 10) / 10, n: s.length };
 };
 
-// Installed before any of the page's own scripts: a heartbeat for long tasks, paint entries, layout shifts.
+// Installed before any of the page's own scripts: frames, rows, long tasks, paint entries, layout shifts.
 const OBSERVE = () => {
   const w = window;
-  w.__p = { gaps: [], lcp: null, cls: 0, fcp: null, clicks: [] };
-  let last = performance.now();
-  const beat = () => {
+  w.__p = { frames: [], rows: [], lcp: null, cls: 0, fcp: null, clicks: [], longTasks: [], firstRows: null, interactive: null };
+  const fiber = (el) => !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber") || k.startsWith("__reactProps"));
+  let last = null;
+  const frame = () => {
     const now = performance.now();
-    if (now - last > 50) w.__p.gaps.push([last, now - last]);
+    if (last !== null && now - last > 50) w.__p.frames.push([last, now - last]);
     last = now;
-    w.__p.beatTimer = setTimeout(beat, 10);
+    if (w.__p.interactive === null) {
+      const first = document.querySelector('[data-testid="track-row"]');
+      if (first && w.__p.firstRows === null) w.__p.firstRows = now;
+      if (fiber(first?.querySelector("button"))) w.__p.interactive = now;
+    }
+    if (!w.__p.stop) requestAnimationFrame(frame);
   };
-  beat();
+  requestAnimationFrame(frame);
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) w.__p.longTasks.push([e.startTime, e.duration]);
+    }).observe({ type: "longtask", buffered: true });
+  } catch {}
   try {
     new PerformanceObserver((l) => {
       for (const e of l.getEntries()) w.__p.lcp = e.startTime;
@@ -88,25 +106,22 @@ const OBSERVE = () => {
   addEventListener("keydown", mark, true);
 };
 
-async function launch(engine) {
-  const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch();
-  return browser;
-}
-async function context(browser, who) {
+const launch = (engine) => (engine === "webkit" ? webkit.launch() : chromium.launch());
+async function context(browser, base, who) {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "en-AU", timezoneId: "Australia/Sydney", colorScheme: "dark" });
   await ctx.addInitScript(OBSERVE);
-  const r = await ctx.request.post(`${BASE}/api/auth/demo`, { form: { role: "owner", who, next: "/", age: "confirmed" }, headers: { Origin: BASE }, maxRedirects: 0 });
+  const r = await ctx.request.post(`${base}/api/auth/demo`, { form: { role: "owner", who, next: "/", age: "confirmed" }, headers: { Origin: base }, maxRedirects: 0 });
   if (r.status() !== 303) throw new Error(`demo sign-in answered ${r.status()}`);
   return ctx;
 }
 
 /** A saved playlist for `who`, made through the app, then grown to `n` tracks in the database. */
-async function longPlaylist(who, n) {
+async function longPlaylist(base, who, n) {
   const browser = await launch("chromium");
   try {
-    const ctx = await context(browser, who);
+    const ctx = await context(browser, base, who);
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/create`);
+    await page.goto(`${base}/create`);
     await page.waitForTimeout(1500);
     await page.locator("#genre").fill("melodic house");
     await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -151,42 +166,57 @@ async function waitAllRows(page, n) {
   );
 }
 
-async function measureOpen(engine, who, id, n) {
-  const runs = [];
-  for (let i = 0; i < RUNS; i++) {
-    const browser = await launch(engine);
-    try {
-      const ctx = await context(browser, who);
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
-      let htmlBytes = null;
-      page.on("response", (res) => {
-        if (res.request().resourceType() === "document") res.body().then((b) => (htmlBytes = b.length), () => undefined);
-      });
-      await page.goto(`${BASE}/playlists/${id}`, { waitUntil: "load", timeout: 90_000 });
-      const allRows = await waitAllRows(page, n);
-      await page.waitForTimeout(1000);
-      const p = await page.evaluate((until) => {
-        const w = window;
-        clearTimeout(w.__p.beatTimer);
-        const gaps = w.__p.gaps.filter(([at]) => at < until);
-        return { blocked: gaps.reduce((s, [, d]) => s + d, 0), longest: gaps.reduce((m, [, d]) => Math.max(m, d), 0), lcp: w.__p.lcp, cls: w.__p.cls, fcp: w.__p.fcp, dom: document.getElementsByTagName("*").length, rows: document.querySelectorAll('[data-testid="track-row"]').length };
-      }, allRows + 1000);
-      const rsc = await ctx.request.get(`${BASE}/playlists/${id}`, { headers: { RSC: "1" } });
-      const rscBytes = (await rsc.body()).length;
-      runs.push({ ...p, allRows, htmlBytes, rscBytes, errors });
-    } finally {
-      await browser.close();
-    }
+async function openOnce(engine, base, who, id, n) {
+  const browser = await launch(engine);
+  try {
+    const ctx = await context(browser, base, who);
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
+    let htmlBytes = null;
+    page.on("response", (res) => {
+      if (res.request().resourceType() === "document") res.body().then((b) => (htmlBytes = b.length), () => undefined);
+    });
+    await page.goto(`${base}/playlists/${id}`, { waitUntil: "load", timeout: 90_000 });
+    const allRows = await waitAllRows(page, n);
+    await page.waitForTimeout(1000);
+    const p = await page.evaluate((until) => {
+      const w = window;
+      w.__p.stop = true;
+      const frames = w.__p.frames.filter(([at]) => at < until);
+      const longTasks = w.__p.longTasks.filter(([at]) => at < until);
+      return {
+        frameGap: frames.reduce((s, [, d]) => s + d, 0),
+        longestFrame: frames.reduce((m, [, d]) => Math.max(m, d), 0),
+        tbt: PerformanceObserver.supportedEntryTypes?.includes("longtask") ? longTasks.reduce((s, [, d]) => s + Math.max(0, d - 50), 0) : null,
+        firstRows: w.__p.firstRows,
+        interactive: w.__p.interactive,
+        lcp: w.__p.lcp,
+        cls: w.__p.cls,
+        fcp: w.__p.fcp,
+        dom: document.getElementsByTagName("*").length,
+        rows: document.querySelectorAll('[data-testid="track-row"]').length,
+      };
+    }, allRows + 1000);
+    const rsc = await ctx.request.get(`${base}/playlists/${id}`, { headers: { RSC: "1" } });
+    const rscBytes = (await rsc.body()).length;
+    return { ...p, allRows, htmlBytes, rscBytes, errors };
+  } finally {
+    await browser.close();
   }
+}
+
+function summariseOpen(engine, runs) {
   const pick = (k) => stats(runs.map((r) => r[k]));
   return {
     htmlKB: Math.round((runs[0].htmlBytes ?? 0) / 1024),
     rscKB: Math.round(runs[0].rscBytes / 1024),
-    blockedMs: pick("blocked"),
-    longestMs: pick("longest"),
+    firstRowsMs: pick("firstRows"),
+    interactiveMs: pick("interactive"),
     allRowsMs: pick("allRows"),
+    frameGapMs: pick("frameGap"),
+    longestFrameMs: pick("longestFrame"),
+    tbtMs: engine === "webkit" ? null : pick("tbt"),
     fcp: pick("fcp"),
     lcp: pick("lcp"),
     cls: engine === "webkit" ? null : pick("cls"),
@@ -202,15 +232,15 @@ async function lastInput(page) {
   return page.evaluate(() => window.__p.clicks[window.__p.clicks.length - 1] ?? null);
 }
 
-async function measureEdits(engine, who, id, n) {
+async function measureEdits(engine, base, who, id, n) {
   const browser = await launch(engine);
   const out = { remove: [], undo: [], redo: [], optimise: [], moveToTop: [], keyboardMove: [], save: [] };
   try {
-    const ctx = await context(browser, who);
+    const ctx = await context(browser, base, who);
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
-    await page.goto(`${BASE}/playlists/${id}`, { waitUntil: "load" });
+    await page.goto(`${base}/playlists/${id}`, { waitUntil: "load" });
     await waitAllRows(page, n);
     await page.waitForTimeout(1500);
     const rows = page.getByTestId("track-row");
@@ -263,30 +293,34 @@ async function measureEdits(engine, who, id, n) {
 }
 
 (async () => {
-  const results = { open: {}, edits: {} };
+  const results = Object.fromEntries(BASES.map((b) => [b.label, { open: {}, edits: {} }]));
   for (const n of SIZES) {
-    // --reuse who:id measures a playlist made by an earlier run (printed below, not written to the results).
+    // --reuseN who:id measures a playlist made by an earlier run (printed below, not written to the results).
     const reuse = arg(`reuse${n}`, "");
     const who = reuse ? reuse.split(":")[0] : `perfl-${n}-${Date.now().toString(36)}`;
-    const id = reuse ? reuse.split(":")[1] : await longPlaylist(who, n);
+    const id = reuse ? reuse.split(":")[1] : await longPlaylist(BASES[0].url, who, n);
     console.log(`playlist of ${n}: --reuse${n} ${who}:${id}`);
     for (const engine of ENGINES) {
       if (!SKIP.includes("open")) {
-        process.stdout.write(`open ${engine} ${n} … `);
-        const r = await measureOpen(engine, who, id, n);
-        (results.open[engine] ??= {})[n] = r;
-        console.log(JSON.stringify(r));
+        const runs = Object.fromEntries(BASES.map((b) => [b.label, []]));
+        for (let i = 0; i < RUNS; i++) for (const b of i % 2 ? [...BASES].reverse() : BASES) runs[b.label].push(await openOnce(engine, b.url, who, id, n));
+        for (const b of BASES) {
+          const r = summariseOpen(engine, runs[b.label]);
+          (results[b.label].open[engine] ??= {})[n] = r;
+          console.log(`open ${b.label} ${engine} ${n}: ${JSON.stringify(r)}`);
+        }
       }
       if (!SKIP.includes("edits")) {
-        process.stdout.write(`edits ${engine} ${n} … `);
-        const r = await measureEdits(engine, who, id, n);
-        (results.edits[engine] ??= {})[n] = r;
-        console.log(JSON.stringify(r));
+        for (const b of BASES) {
+          const r = await measureEdits(engine, b.url, who, id, n);
+          (results[b.label].edits[engine] ??= {})[n] = r;
+          console.log(`edits ${b.label} ${engine} ${n}: ${JSON.stringify(r)}`);
+        }
       }
     }
   }
   mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), label: LABEL, runs: RUNS, conditions: "iPhone 13 profile, unthrottled, local production build in demo mode; Chromium and WebKit", results }, null, 2));
+  writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), builds: BASES.map((b) => b.label), runs: RUNS, conditions: "iPhone 13 profile, unthrottled, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit", results }, null, 2));
   console.log(`written ${OUT}`);
 })().catch((e) => {
   console.error(e);

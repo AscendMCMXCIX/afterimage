@@ -1084,7 +1084,20 @@ export function Editor(props: EditorProps) {
   The sortable track list. Memoised: its props change only when the list, the "why each track"
   switch or the highlighted row does, so typing in the name or description (and the status line
   coming and going) never re-renders the rows or changes dnd-kit's contexts.
+
+  Long lists are put in the page in steps. The server renders, and the page hydrates, only the first
+  FIRST_ROWS rows (several screens' worth); the rest follow once the page has hydrated, in growing
+  steps rendered as transitions (React yields to taps and keys while it works), until every row is
+  in the page, within about a second of opening a 1,000-track playlist. Meanwhile a spacer as tall
+  as the rows still to come (track-rows-pending in globals.css) keeps the list at its full height,
+  so nothing below it moves and a reload returns to where the page was scrolled. Rows are never
+  taken out again (no virtualisation): drag and drop, find in page and keyboard moves reach every
+  row. Opening a 400-track playlist in WebKit spent about a second parsing and hydrating every row.
 */
+const FIRST_ROWS = 60;
+// Few steps, each a fraction of what is left: every step re-renders the rows already in (dnd-kit's
+// contexts change), so 60 → 150 → 375 → 938 → all costs less than many equal ones.
+const nextLimit = (shown: number) => Math.ceil(shown * 2.5);
 const TrackList = React.memo(function TrackList({
   items,
   actions,
@@ -1104,6 +1117,21 @@ const TrackList = React.memo(function TrackList({
     useSensor(KeyboardSensor, KEYBOARD_SENSOR),
   );
   const ids = React.useMemo(() => rowKeys(items), [items]);
+  // Rows in the page so far (see FIRST_ROWS): all of them once the steps after hydration are done.
+  const [limit, setLimit] = React.useState(FIRST_ROWS);
+  const shown = Math.min(items.length, limit);
+  const shownIds = React.useMemo(() => (shown === ids.length ? ids : ids.slice(0, shown)), [ids, shown]);
+  const total = React.useRef(items.length);
+  React.useLayoutEffect(() => {
+    total.current = items.length;
+  }, [items.length]);
+  React.useEffect(() => {
+    if (limit === Infinity) return;
+    // After the browser has painted what is there: the next step, rendered in a transition so a
+    // tap or key in the meantime is handled first.
+    const t = setTimeout(() => React.startTransition(() => setLimit((l) => (nextLimit(l) >= total.current ? Infinity : nextLimit(l)))), 0);
+    return () => clearTimeout(t);
+  }, [limit]);
   // Announcements look the track up when they are spoken, so they stay one object.
   const itemsRef = React.useRef({ items, ids });
   React.useLayoutEffect(() => {
@@ -1135,11 +1163,11 @@ const TrackList = React.memo(function TrackList({
       modifiers={MODIFIERS}
       accessibility={accessibility}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <SortableContext items={shownIds} strategy={verticalListSortingStrategy}>
         <RowIconSprite />
         {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
         <ol className="panel p-0" aria-label="Tracks">
-          {items.map((item, i) => (
+          {(shown === items.length ? items : items.slice(0, shown)).map((item, i) => (
             <TrackRow
               key={ids[i]}
               rowKey={ids[i]!}
@@ -1151,6 +1179,7 @@ const TrackList = React.memo(function TrackList({
               highlight={recent === item.track.id}
             />
           ))}
+          {shown < items.length ? <li aria-hidden="true" className="track-rows-pending" style={{ "--rows": items.length - shown } as React.CSSProperties} /> : null}
         </ol>
       </SortableContext>
     </DndContext>
