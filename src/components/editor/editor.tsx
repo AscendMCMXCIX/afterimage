@@ -74,6 +74,7 @@ import { DURATION_PRESETS, durationOptions } from "./durations";
 import { useDeferredWrite } from "./use-deferred-write";
 import { rowKeys } from "./row-keys";
 import { cn } from "@/lib/cn";
+import { toItemRefs, type ItemOrRef } from "@/lib/item-refs";
 
 /*
   The playlist editor, used for fresh drafts (guest or signed in) and for saved playlists.
@@ -170,6 +171,14 @@ interface ListState {
   targetDurationMs: number;
 }
 
+/**
+ * The track list Replace and Fill send. For a saved playlist, tracks it already holds go as
+ * references to the version this editor has saved (src/lib/item-refs.ts); a draft sends them whole.
+ */
+function sentList(items: PlaylistItem[], at: { props: EditorProps; saved: { list: ListState }; version: number }): { items: ItemOrRef[]; baseVersion?: number } {
+  return at.props.mode === "saved" ? { items: toItemRefs(items, at.saved.list.items), baseVersion: at.version } : { items };
+}
+
 export function Editor(props: EditorProps) {
   const router = useRouter();
   const history = useHistory<ListState>({
@@ -212,9 +221,9 @@ export function Editor(props: EditorProps) {
   const kinds = React.useRef(new Set<string>());
   // The latest list and props, for the callbacks that keep their identity across renders. Updated
   // as each render commits, before any event can reach those callbacks.
-  const latest = React.useRef({ list: history.value, props });
+  const latest = React.useRef({ list: history.value, props, saved, version });
   React.useLayoutEffect(() => {
-    latest.current = { list: history.value, props };
+    latest.current = { list: history.value, props, saved, version };
   });
   const { commit: commitHistory, update: updateHistory, undo, redo } = history;
 
@@ -445,7 +454,7 @@ export function Editor(props: EditorProps) {
         const req = ++replaceSeq.current;
         setReplace({ index, loading: true, suggestions: [] });
         void callAction(() => suggestReplacementsAction({
-          items,
+          ...sentList(items, latest.current),
           index,
           identity: p.identity,
           targetDurationMs: list.targetDurationMs,
@@ -567,7 +576,7 @@ export function Editor(props: EditorProps) {
         const r = await callAction(
           () =>
             suggestReplacementsAction({
-              items: next,
+              ...sentList(next, latest.current),
               index: next.length - 1,
               identity: props.identity,
               targetDurationMs,
@@ -662,7 +671,8 @@ export function Editor(props: EditorProps) {
       description === saved.description
         ? "optimised"
         : "edited";
-    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items, reason };
+    // Tracks already in the saved version go as references to it (src/lib/item-refs.ts).
+    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items: toItemRefs(items, saved.list.items), reason };
     let idempotencyKey = saveKey.keyFor(update);
     let request: Record<string, unknown> = update;
     const lost = lostSave;
@@ -675,7 +685,8 @@ export function Editor(props: EditorProps) {
       const earlier = await updatePlaylistAction({ ...lost.update, idempotencyKey: lost.key });
       if (!earlier.ok || earlier.data.version === undefined) return res;
       followed = { version: earlier.data.version, sent: lost.sent };
-      request = { ...update, expectedVersion: earlier.data.version };
+      // The references now point into the version that save made, which holds what it sent.
+      request = { ...update, expectedVersion: earlier.data.version, items: toItemRefs(items, lost.sent.list.items) };
       idempotencyKey = saveKey.keyFor(request);
       return updatePlaylistAction({ idempotencyKey, ...request });
     }, {
@@ -1125,7 +1136,21 @@ export function Editor(props: EditorProps) {
   The sortable track list. Memoised: its props change only when the list, the "why each track"
   switch or the highlighted row does, so typing in the name or description (and the status line
   coming and going) never re-renders the rows or changes dnd-kit's contexts.
+
+  Long lists are put in the page in steps. The server renders, and the page hydrates, only the first
+  FIRST_ROWS rows (several screens' worth); the rest follow once the page has hydrated, in growing
+  steps rendered as transitions (React yields to taps and keys while it works), until every row is
+  in the page, within about a second of opening a 1,000-track playlist. Meanwhile a spacer as tall
+  as the rows still to come (track-rows-pending in globals.css) keeps the list at its full height,
+  so nothing below it moves and a reload returns to where the page was scrolled. Rows are never
+  taken out again (no virtualisation): drag and drop, find in page and keyboard moves reach every
+  row. Opening a 400-track playlist in WebKit spent about a second parsing and hydrating every row.
 */
+const FIRST_ROWS = 60;
+// Few steps, each a fraction of what is left: every step re-renders the rows already in (dnd-kit's
+// DndContext changes as the new rows register), so 60 → 150 → 375 → 938 → all costs less than many
+// equal ones.
+const nextLimit = (shown: number) => Math.ceil(shown * 2.5);
 const TrackList = React.memo(function TrackList({
   items,
   actions,
@@ -1145,6 +1170,20 @@ const TrackList = React.memo(function TrackList({
     useSensor(KeyboardSensor, KEYBOARD_SENSOR),
   );
   const ids = React.useMemo(() => rowKeys(items), [items]);
+  // Rows in the page so far (see FIRST_ROWS): all of them once the steps after hydration are done.
+  const [limit, setLimit] = React.useState(FIRST_ROWS);
+  const shown = Math.min(items.length, limit);
+  const total = React.useRef(items.length);
+  React.useLayoutEffect(() => {
+    total.current = items.length;
+  }, [items.length]);
+  React.useEffect(() => {
+    if (limit === Infinity) return;
+    // After the browser has painted what is there: the next step, rendered in a transition so a
+    // tap or key in the meantime is handled first.
+    const t = setTimeout(() => React.startTransition(() => setLimit((l) => (nextLimit(l) >= total.current ? Infinity : nextLimit(l)))), 0);
+    return () => clearTimeout(t);
+  }, [limit]);
   // Announcements look the track up when they are spoken, so they stay one object.
   const itemsRef = React.useRef({ items, ids });
   React.useLayoutEffect(() => {
@@ -1176,11 +1215,14 @@ const TrackList = React.memo(function TrackList({
       modifiers={MODIFIERS}
       accessibility={accessibility}
     >
+      {/* Every row's id, also those still to come: the context stays the same object while the steps
+          add rows, so the rows already in aren't re-rendered for it at each step. dnd-kit measures
+          only the rows in the page; a row still to come is a gap it skips. */}
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <RowIconSprite />
         {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
         <ol className="panel p-0" aria-label="Tracks">
-          {items.map((item, i) => (
+          {(shown === items.length ? items : items.slice(0, shown)).map((item, i) => (
             <TrackRow
               key={ids[i]}
               rowKey={ids[i]!}
@@ -1192,6 +1234,7 @@ const TrackList = React.memo(function TrackList({
               highlight={recent === item.track.id}
             />
           ))}
+          {shown < items.length ? <li aria-hidden="true" className="track-rows-pending" style={{ "--rows": items.length - shown } as React.CSSProperties} /> : null}
         </ol>
       </SortableContext>
     </DndContext>

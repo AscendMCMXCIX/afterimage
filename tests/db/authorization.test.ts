@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import * as playlistActions from "@/server/actions/playlists";
+import * as createActions from "@/server/actions/create";
+import { toItemRefs } from "@/lib/item-refs";
 import * as automationActions from "@/server/actions/automation";
 import * as accountActions from "@/server/actions/account";
 import { getOwnedPlaylist, listPlaylists, NotFoundError, type PlaylistRow } from "@/server/playlists";
@@ -15,6 +17,7 @@ import { as, exportedPlaylist, reload, seedDemoUser, truncateAll, versionItems, 
 */
 
 type Result = { ok: boolean; code?: string };
+const refsTo = (list: PlaylistItem[]) => toItemRefs(list, items);
 
 let a: DemoAccount;
 let b: DemoAccount;
@@ -36,6 +39,10 @@ async function snapshot() {
 
 const attempts: Record<string, () => Promise<Result>> = {
   updatePlaylistAction: () => playlistActions.updatePlaylistAction({ id: playlist.id, expectedVersion: 1, name: "Hijacked", description: "", targetDurationMs: playlist.targetDurationMs, items: items.slice(1), reason: "edited" }),
+  // The same writes with A's tracks sent as references to A's stored version (src/lib/item-refs.ts).
+  updateWithReferences: () => playlistActions.updatePlaylistAction({ id: playlist.id, expectedVersion: 1, name: "Hijacked", description: "", targetDurationMs: playlist.targetDurationMs, items: refsTo(items.slice(1)), reason: "edited" }),
+  applyWithReferences: () => playlistActions.applyProposalAction({ id: playlist.id, baseVersion: 1, mode: "preserve", items: refsTo(items), target: "new", name: "Copied" }),
+  replaceWithReferences: () => createActions.suggestReplacementsAction({ items: refsTo(items), index: 0, identity: playlist.identity, targetDurationMs: playlist.targetDurationMs, playlistId: playlist.id, baseVersion: 1 }),
   restoreVersionAction: () => playlistActions.restoreVersionAction({ id: playlist.id, version: 1 }),
   deletePlaylistAction: () => playlistActions.deletePlaylistAction({ id: playlist.id }),
   exportNew: () => playlistActions.exportPlaylistAction({ id: playlist.id, target: "new" }),
@@ -120,8 +127,11 @@ describe("signed-out callers", () => {
     playlist = p;
     items = await versionItems(p.id, 1);
     const jar = newJar();
+    // Replace also serves guests (for drafts); references are refused for anyone without the playlist.
+    const { replaceWithReferences, ...memberAttempts } = attempts;
+    expect(await as(jar, replaceWithReferences!)).toMatchObject({ ok: false, code: "invalid" });
     const memberOnly: Record<string, () => Promise<Result>> = {
-      ...attempts,
+      ...memberAttempts,
       saveDraftAction: () => playlistActions.saveDraftAction({ name: "x", description: "", targetDurationMs: 600_000, items, identity: p.identity }),
       importPlaylistAction: () => playlistActions.importPlaylistAction({ providerPlaylistId: p.providerPlaylistId }),
       removeFeedbackAction: () => playlistActions.removeFeedbackAction({ id: feedbackId }),

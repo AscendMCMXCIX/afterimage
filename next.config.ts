@@ -23,7 +23,9 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   experimental: {
-    // A save carries the whole track list: MAX_ITEMS (1,000) tracks at about 650 bytes each.
+    // A draft's first save carries the whole track list (MAX_ITEMS, 1,000, at about 500-800 bytes a
+    // track). Writes to a saved playlist send its stored tracks as references, about 60 bytes each
+    // (src/lib/item-refs.ts): a 1,000-track save is about 65 KB.
     serverActions: { bodySizeLimit: "1mb" },
   },
 };
