@@ -5,25 +5,30 @@ import { db, IDLE_RECYCLE_MS, rawSql, withDbRetry } from "@/server/db";
 import { resetEnvCache } from "@/server/env";
 
 /*
-  Regression (production, 8 December 2026): pages failed with "write CONNECTION_DESTROYED" after
-  hanging for about 30 seconds. Replacing the pool ended the old one with a 30-second cutoff, and
-  postgres-js never runs a query that is still waiting for a connection in a pool being ended: at
-  the cutoff it rejects it with CONNECTION_DESTROYED. A fresh pool queues every query beyond its
-  first few while its connections open, which takes the better part of a second when the database
-  is far away, so a page's queries could be stranded that way. A query sent at the moment the pool
-  was replaced failed at once with CONNECTION_ENDED.
+  Replacing the instance's pool (src/server/db/index.ts).
 
-  The database here is reached through a relay that takes 300 ms to open each connection, as a
-  distant pooler does.
+  Regression (production, 8 December 2026): ending the old pool at once refused a query that
+  another request had just started, which drizzle hands to the driver a few ticks after db()
+  returns (CONNECTION_ENDED). The last test failed on the old code.
+
+  The first two guard what must keep working: queries waiting for a connection, and a request whose
+  neighbour retries on a fresh pool. Both pass on the old code too: postgres-js reconnects for
+  queries still waiting in a pool being ended.
+
+  The database is reached through a relay that takes 300 ms to open each connection, as a distant
+  pooler does.
 */
 
 const g = globalThis as unknown as { __afterimageDbUsedAt?: number };
 const SAVED = { url: process.env.DATABASE_URL, max: process.env.DB_POOL_MAX };
 let relay: net.Server;
+const relayed = new Set<net.Socket>();
 
 beforeAll(async () => {
   const target = new URL(SAVED.url!);
   relay = net.createServer((client) => {
+    relayed.add(client);
+    client.on("close", () => relayed.delete(client));
     client.pause();
     setTimeout(() => {
       const upstream = net.connect(Number(target.port || 5432), target.hostname, () => {
@@ -55,6 +60,8 @@ afterAll(async () => {
   resetEnvCache();
   idleSpell();
   db(); // later files get a pool of the usual size on the direct address
+  // Closes what replaced pools still hold open, rather than waiting for their idle timeout.
+  for (const socket of relayed) socket.destroy();
   await new Promise((r) => relay.close(r));
 });
 

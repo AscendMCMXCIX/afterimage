@@ -22,9 +22,9 @@ describe("database pool after an idle spell", () => {
     expect(db()).toBe(fresh);
   });
 
-  it("retires the replaced pool: it ends it only after the statement limit, not at once", () => {
-    // Regression (production, 8 December 2026): ending the old pool at once refused a query another
-    // request had just handed it, and cut off whatever it was waiting on after 30 seconds.
+  it("ends the replaced pool shortly after, not at once", () => {
+    // Regression (production, 8 December 2026): ending the old pool at once refused a query that
+    // another request had just started, which drizzle hands to the driver a few ticks later.
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
     vi.advanceTimersByTime(IDLE_RECYCLE_MS + 1);
@@ -37,15 +37,16 @@ describe("database pool after an idle spell", () => {
     expect(end).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(end).toHaveBeenCalledWith({ timeout: 30 });
-    expect(RETIRE_AFTER_MS).toBeGreaterThan(20_000); // longer than the database's statement limit
+    // Short, so replaced pools don't pile up while an instance's timers stand still.
+    expect(RETIRE_AFTER_MS).toBeLessThanOrEqual(5_000);
   });
 
-  it("reports the pool's age and idle time in whole seconds", () => {
+  it("reports the pool's age in whole seconds and why it was started", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-08T13:00:00Z"));
     vi.advanceTimersByTime(IDLE_RECYCLE_MS + 1);
     db();
     vi.advanceTimersByTime(4_400);
-    expect(poolState()).toEqual({ poolAgeS: 4, idleS: 4 });
+    expect(poolState()).toEqual({ poolAgeS: 4, poolStartedFor: "idle" });
   });
 });

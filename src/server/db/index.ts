@@ -17,7 +17,16 @@ export async function lockFor(tx: Tx, key: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
 }
 
-const globalForDb = globalThis as unknown as { __afterimageSql?: postgres.Sql; __afterimageDb?: Db; __afterimageDbUsedAt?: number; __afterimagePoolStartedAt?: number };
+const globalForDb = globalThis as unknown as {
+  __afterimageSql?: postgres.Sql;
+  __afterimageDb?: Db;
+  __afterimageDbUsedAt?: number;
+  __afterimagePoolStartedAt?: number;
+  __afterimagePoolReason?: PoolReason;
+};
+
+/** Why the instance's current pool was started, for error records. */
+type PoolReason = "first" | "idle" | "lost-connection";
 
 /*
   Serverless instances are frozen between requests. A connection left open while frozen can be
@@ -25,27 +34,29 @@ const globalForDb = globalThis as unknown as { __afterimageSql?: postgres.Sql; _
   first query after waking then fails. So after IDLE_RECYCLE_MS without use the instance starts a
   fresh pool. Code calls db() for each query rather than keeping a handle across awaits.
 
-  The pool it replaces is retired, not ended at once. Another request may have just handed it a
-  query (drizzle sends one a few ticks after db() returns) or be waiting on one: ending the pool
-  then refused the first (CONNECTION_ENDED) and, after a 30-second cutoff, failed the rest
-  (CONNECTION_DESTROYED; production, 8 December 2026). A retired pool's idle connections close by
-  themselves (idle_timeout), and RETIRE_AFTER_MS later it is ended, which only cuts off a query
-  that has outlived the database's own statement limit (migration 0009: 20 s), such as one on a
-  connection that died without the instance noticing.
+  The pool it replaces is ended RETIRE_AFTER_MS later, not at once: drizzle hands a query to the
+  driver a few ticks after db() returns, so a query another request had just started was refused
+  (CONNECTION_ENDED) when the pool was ended in between. Ending lets running queries finish, and
+  postgres-js still runs queries that were waiting for a connection; after its 30-second cutoff it
+  fails what is still unanswered (CONNECTION_DESTROYED), which by then has outlived the database's
+  own statement limit (migration 0009: 20 s), such as a query on a connection that died unnoticed.
+  The delay is short so that replaced pools, whose idle connections are closed by ending them,
+  don't pile up on an instance whose timers stand still while it is frozen.
 */
 export const IDLE_RECYCLE_MS = 15_000;
-export const RETIRE_AFTER_MS = 25_000;
+export const RETIRE_AFTER_MS = 2_000;
 
 function retire(old: postgres.Sql): void {
   const timer = setTimeout(() => void old.end({ timeout: 30 }).catch(() => undefined), RETIRE_AFTER_MS);
-  // A retired pool must not keep a script or test process alive.
+  // A replaced pool must not keep a script or test process alive.
   timer.unref?.();
 }
 
-function connect(): Db {
+function connect(reason: PoolReason): Db {
   const old = globalForDb.__afterimageSql;
   if (old) retire(old);
   globalForDb.__afterimagePoolStartedAt = Date.now();
+  globalForDb.__afterimagePoolReason = reason;
   const url = env().DATABASE_URL;
   const sql = postgres(url, {
     max: Number(process.env.DB_POOL_MAX ?? 5),
@@ -65,21 +76,20 @@ export function db(): Db {
   const last = globalForDb.__afterimageDbUsedAt ?? now;
   globalForDb.__afterimageDbUsedAt = now;
   if (globalForDb.__afterimageDb && now - last < IDLE_RECYCLE_MS) return globalForDb.__afterimageDb;
-  return connect();
+  return connect(globalForDb.__afterimageDb ? "idle" : "first");
 }
 
 /** Errors that mean the connection was lost, not that the query was wrong. */
 const CONNECTION_ERRORS = new Set(["CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "ECONNRESET", "EPIPE", "ETIMEDOUT", "ECONNREFUSED", "57P01", "08000", "08003", "08006"]);
 
 /**
- * For error records only: how old the instance's pool is and how long since it was last used, in
- * whole seconds, so a lost connection can be told apart from a stall (no data, no addresses).
+ * For error records only: how old the instance's current pool is (whole seconds) and why it was
+ * started. A young pool after an idle spell or a lost connection means the failed query may have
+ * run on the pool it replaced. No data, no addresses.
  */
-export function poolState(): { poolAgeS: number | null; idleS: number | null } {
-  const now = Date.now();
+export function poolState(): { poolAgeS: number | null; poolStartedFor: PoolReason | null } {
   const age = globalForDb.__afterimagePoolStartedAt;
-  const used = globalForDb.__afterimageDbUsedAt;
-  return { poolAgeS: age === undefined ? null : Math.round((now - age) / 1000), idleS: used === undefined ? null : Math.round((now - used) / 1000) };
+  return { poolAgeS: age === undefined ? null : Math.round((Date.now() - age) / 1000), poolStartedFor: globalForDb.__afterimagePoolReason ?? null };
 }
 
 export function isConnectionError(err: unknown): boolean {
@@ -104,7 +114,7 @@ export async function withDbRetry<T>(read: () => Promise<T>): Promise<T> {
     if (!isConnectionError(err)) throw err;
     // Replace the pool only if it is still the one that failed: two requests retrying at once
     // must not end each other's fresh pool.
-    if (globalForDb.__afterimageSql === failedPool) connect();
+    if (globalForDb.__afterimageSql === failedPool) connect("lost-connection");
     return read();
   }
 }

@@ -72,13 +72,12 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
 - **`/api/health` reports `statementTimeout`**, so a deployment shows whether the limit reached it.
 - **Role settings apply to new connections.** The pooler's existing server connections pick them up as they are replaced.
 - **SQL run as the same role**, the Supabase dashboard included, is also limited to 20 seconds. For a longer one-off query, run `set statement_timeout = 0;` first in the same session.
-- **A replaced connection pool is retired, not cut off** (`src/server/db/index.ts`). On 8 December, before these limits reached production, four page loads failed with `CONNECTION_DESTROYED` (Admin → Errors: /playlists and /playlists/[id], two at 11:14 UTC and two at 11:16):
-  - When a server instance had been idle, or lost a connection, it started a new pool and ended the old one with a 30-second cutoff.
-  - Queries still running on the old pool at the cutoff failed with that error. A query handed to it at the moment it was replaced failed at once (`CONNECTION_ENDED`).
-  - Now the old pool keeps serving what it was given. Its idle connections close by themselves, and it is ended 25 seconds later, after the 20-second statement limit.
-  - What kept those queries waiting 30 seconds can't be told from the records. Page loads take no locks. Waiting for the pooler or for another session's transaction is now cut short by the limits above.
-  - A connection error now records the pool's age and idle time (whole seconds) with the error, so the next one can be told apart.
-  - Tests: `tests/db/db-recycle-queued.test.ts`, which reaches the database through a relay that takes 300 ms to open each connection, and `tests/unit/db-recycle.test.ts`.
+- **Queries that waited 30 seconds, then failed.** On 8 December, before these limits reached production, four page loads failed with `CONNECTION_DESTROYED` (Admin → Errors: /playlists and /playlists/[id], two at 11:14 UTC and two at 11:16).
+  - **What the error means:** when a server instance has been idle, or loses a connection, it starts a new pool and ends the old one. Ending lets running queries finish, and postgres-js still runs the ones waiting for a connection. After a 30-second cutoff it fails whatever is still unanswered with this error. So those queries had been waiting at least 30 seconds.
+  - **What kept them waiting can't be told from the records.** Page loads take no locks. Waiting on a statement, a lock or another session's open transaction is now cut short by the limits above (20 s, 10 s, 60 s). A query on a connection that died unnoticed still waits for the cutoff.
+  - **Fixed alongside** (`src/server/db/index.ts`): the old pool was ended at once, so a query that another request had just started was refused (`CONNECTION_ENDED`): drizzle hands a query to the driver a few ticks after `db()` returns. The old pool is now ended 2 seconds after it is replaced. The delay is short so replaced pools don't pile up on an instance whose timers stand still while it is frozen.
+  - **Diagnostics:** a connection error is recorded with the pool's age in whole seconds and why it was started (first use, after an idle spell, after a lost connection), so the next one shows whether the query may have run on a pool since replaced.
+  - **Tests:** `tests/db/db-recycle-queued.test.ts` reaches the database through a relay that takes 300 ms to open each connection. Its last test failed on the old code. `tests/unit/db-recycle.test.ts` covers the rest.
 
 ### Scheduled work
 
@@ -163,7 +162,7 @@ Release f564943 (this phase), deployed on 8 December 2026 at 11:50 UTC: producti
   - a callback with a forged state is refused;
   - the old address forwards the Spotify callback with its query;
   - the 3 failures were WebKit reporting link prefetches cancelled by the script's next navigation ("Load request cancelled"). With each page left to settle there were none.
-- **The owner's own use, 11:10–11:24 UTC** (records only): a real Spotify sign-in as the owner, an import, saves and two writes to Spotify (`replace_items`, `update_playlist`). Spotify calls: 50, with no errors and no 429s. Four page loads failed with `CONNECTION_DESTROYED` on the previous release; the cause and the change are under "Database time limits".
+- **The owner's own use, 11:10–11:24 UTC** (records only): a real Spotify sign-in as the owner, an import, saves and two writes to Spotify (`replace_items`, `update_playlist`). Spotify calls: 50, with no errors and no 429s. Four page loads failed with `CONNECTION_DESTROYED` on the previous release; what they mean and what changed are under "Database time limits".
 - **Scheduler:** the 11:00 UTC call returned 200 (`scheduled 0`). The 12:00 UTC call was refused (401): the owner had made the first address forward to a new one at 11:23, and the redirect drops the call's `Authorization` header. `APP_URL` now names the new address (docs/DEPLOYMENT.md, "Addresses").
 
 ## Not known, or not done
