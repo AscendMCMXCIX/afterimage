@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test, createDraft, createSavedPlaylist, openTab, saveToLibrary, signIn, trackRows, trackTitles } from "./helpers";
+import { expect, test, afterKeyboardPickup, createDraft, createSavedPlaylist, openTab, saveToLibrary, signIn, trackRows, trackTitles } from "./helpers";
 
 /*
   Accessibility: axe (WCAG 2.0 A/AA and 2.1 AA) on every main screen, with zero serious or
@@ -137,6 +137,7 @@ test.describe("keyboard", () => {
     await page.keyboard.press("Space");
     // "Picked up …" is followed at once by where it is over.
     await expect(announced).toContainText(`${before[0]} is over position 1`);
+    await afterKeyboardPickup(page);
     await page.keyboard.press("ArrowDown");
     await expect(announced).toContainText(`${before[0]} is over position 2`);
     await page.keyboard.press("Space");

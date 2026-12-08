@@ -29,7 +29,8 @@ Each fix has a regression test. Where practical, the test was run against the co
   - When the next save is refused, or a reload finds a newer version, the lost save is asked again with the same key. The server returns its first answer without saving twice. If the newer version is that save's own, the edits made since follow it.
   - An answer lost as the device goes offline counts too: on an iPhone changing networks, the request may already have left.
   - Several lost saves can be waiting. They all started from the same version, so at most one went through; asking the others again only refuses them. A save the server refused is never kept as lost, even when asking a lost one again fails.
-  - A reload whose check of the lost save gets no answer keeps the edits stored and says so. The next reload tries again.
+  - Only a definite refusal ("conflict") means a lost save never applied. Any other answer (no answer, busy, a server error) leaves it unknown: it is kept and asked again later, and the page doesn't say "changed elsewhere" about its own save. A retry of the same save takes one place, not one per try (`src/components/editor/lost-saves.ts`).
+  - A reload whose check of the lost save gets no answer keeps the edits stored and says so. The next reload tries again. A check that answers after new edits were made leaves those edits alone.
   - A follow-up whose own answer is lost isn't reported as "changed elsewhere": it becomes the lost save the next one follows.
   - File: `src/components/editor/editor.tsx`, `LostSave`.
 - **Stored work is tidied on every page load** (`src/lib/local-work-sweep.ts`). Removed:
@@ -112,7 +113,7 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
 | An unanswered action | `src/lib/call-action.test.ts`; `e2e/adverse.spec.ts` ("an answer that never comes…") |
 | Reload or killed app mid-import, second tab | `e2e/import.spec.ts` |
 | Reload or killed app mid-generation | `e2e/ios.spec.ts` ("a generation and the page going away") |
-| A lost save followed by more edits, with and without a reload; lost as the device goes offline; asking again fails; a follow-up's answer lost; a reload's check gets no answer | `e2e/adverse.spec.ts` ("…after a save whose answer was lost…" and the four after it) |
+| A lost save followed by more edits, with and without a reload; lost as the device goes offline; asking again fails; a follow-up's answer lost; a reload's check gets no answer | `e2e/adverse.spec.ts` ("…after a save whose answer was lost…" and the five after it); `src/components/editor/lost-saves.test.ts` |
 | Stored work tidied per account, owner tag on imports, stored links | `src/lib/local-work-sweep.test.ts`, `src/lib/import-queue-storage.test.ts`, `tests/db/import-concurrency.test.ts` |
 | Spotify requests refuse redirects | `tests/unit/spotify-http.test.ts`, `tests/unit/spotify-tokens.test.ts` |
 | Long playlists: rows added in steps, saves by reference | `src/lib/item-refs.test.ts`, `tests/db/compact-saves.test.ts`, `e2e/long-playlist.spec.ts` |

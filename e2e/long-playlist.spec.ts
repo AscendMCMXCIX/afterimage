@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import type { Page } from "@playwright/test";
-import { expect, test, createSavedPlaylist, rowMenu, trackRows, trackTitles } from "./helpers";
+import { expect, test, afterKeyboardPickup, createSavedPlaylist, rowMenu, trackRows, trackTitles } from "./helpers";
 
 /*
   Long playlists (up to 1,000 tracks; production holds one of 400+). The editor puts the first rows
@@ -114,6 +114,7 @@ test.describe("long playlists", () => {
     const announced = page.locator('[id^="DndLiveRegion"]');
     await page.keyboard.press("Space");
     await expect(announced).toContainText(`${before[398]} is over position 399`);
+    await afterKeyboardPickup(page);
     await page.keyboard.press("ArrowDown");
     await expect(announced).toContainText(`${before[398]} is over position 400`);
     await page.keyboard.press("Space");

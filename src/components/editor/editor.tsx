@@ -75,6 +75,7 @@ import { useDeferredWrite } from "./use-deferred-write";
 import { rowKeys } from "./row-keys";
 import { cn } from "@/lib/cn";
 import { toItemRefs, type ItemOrRef } from "@/lib/item-refs";
+import { addLostSave, LOST_ANSWER_CODES, reaskOutcome } from "./lost-saves";
 
 /*
   The playlist editor, used for fresh drafts (guest or signed in) and for saved playlists.
@@ -130,12 +131,10 @@ interface LostSave {
   update: Record<string, unknown>;
   sent: { list: ListState; name: string; description: string };
 }
-// Not "blocked": that request was never sent, and the earlier one it waited on is the lost save.
-// "offline" counts: the device lost its connection after the request may have left (an iPhone
-// changing networks), so the answer was lost, not the request.
-const LOST_ANSWER = new Set(["network", "timeout", "in_progress", "offline"]);
-/** Lost saves kept at most (all from the same version; only one of them can have gone through). */
-const MAX_LOST_SAVES = 4;
+// Answers that leave a save's outcome unknown (src/components/editor/lost-saves.ts). Not "blocked":
+// that request was never sent, and the earlier one it waited on is the lost save. "offline" counts:
+// the device lost its connection after the request may have left (an iPhone changing networks).
+const LOST_ANSWER = LOST_ANSWER_CODES;
 
 export const DRAFT_STORAGE_KEY = "afterimage:draft:v1";
 /** The Create form's inputs (src/components/create/create-flow.tsx); cleared once its draft is saved. */
@@ -296,13 +295,16 @@ export function Editor(props: EditorProps) {
           let unknown = false;
           for (const { key, update } of asks) {
             const res = await callAction(() => updatePlaylistAction({ ...update, idempotencyKey: key }), { timeoutMs: 20_000 });
-            if (res.ok) {
+            // Edited since the page opened: the new edits replace what was kept; leave them be.
+            if (!keepStored.current) return;
+            const outcome = reaskOutcome(res);
+            if (outcome === "went-through") {
               keepStored.current = false;
-              if (res.data.version === propVersion) restore(kept);
+              if (res.ok && res.data.version === propVersion) restore(kept);
               else sessionStorage.removeItem(editsKey(playlistId));
               return;
             }
-            if (LOST_ANSWER.has(res.code ?? "") || res.code === "blocked") unknown = true;
+            if (outcome === "unknown") unknown = true;
           }
           if (unknown) {
             // No answer: keep them for the next load rather than lose them.
@@ -726,16 +728,20 @@ export function Editor(props: EditorProps) {
       refused = true;
       // Refused as changed since: perhaps by one of this page's own saves whose answer was lost.
       // Newest first; one that didn't go through is refused again without saving anything.
+      let unanswered: typeof res | null = null;
       for (const l of [...lost].reverse()) {
         const earlier = await updatePlaylistAction({ ...l.update, idempotencyKey: l.key });
         if (abandoned) return res;
-        if (earlier.ok && earlier.data.version !== undefined) {
-          followed = { version: earlier.data.version, sent: l.sent };
+        const outcome = reaskOutcome(earlier);
+        if (outcome === "went-through" && earlier.ok) {
+          followed = { version: earlier.data.version!, sent: l.sent };
           break;
         }
+        if (outcome === "unknown" && !earlier.ok) unanswered ??= earlier;
       }
       const known = followed as { version: number; sent: LostSave["sent"] } | null;
-      if (!known) return res;
+      // A lost save whose outcome is still unknown: not "changed elsewhere" yet; try again later.
+      if (!known) return unanswered ?? res;
       // The references now point into the version that save made, which holds what it sent.
       request = { ...update, expectedVersion: known.version, items: toItemRefs(items, known.sent.list.items) };
       idempotencyKey = saveKey.keyFor(request);
@@ -744,6 +750,7 @@ export function Editor(props: EditorProps) {
         onSuccess: (data) => {
           saveKey.settle({ ok: true });
           setLostSaves([]);
+          setConflict(false);
           setVersion(data.version!);
           setSeenVersion(data.version!);
           setSaved(sent);
@@ -770,7 +777,7 @@ export function Editor(props: EditorProps) {
             setLostSaves(lostAnswer ? [{ key: idempotencyKey, update: request, sent }] : []);
           } else if (lostAnswer && !refused) {
             // This save's outcome is unknown; any earlier lost save is still unresolved too.
-            setLostSaves((prev) => [...prev, { key: idempotencyKey, update: request, sent }].slice(-MAX_LOST_SAVES));
+            setLostSaves((prev) => addLostSave(prev, { key: idempotencyKey, update: request, sent }));
           }
           // A refused save whose lost saves couldn't be asked again: they stay as they are.
           if (err.code === "conflict") setConflict(true);

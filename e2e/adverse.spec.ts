@@ -336,6 +336,32 @@ test("a save whose answer is lost as the device goes offline is recovered like a
   expect(await trackTitles(page)).toEqual(original.slice(1, -1));
 });
 
+test("retrying a save while offline doesn't push out the earlier lost save that went through", async ({ page }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const original = await trackTitles(page);
+  await rowMenu(page, 0, "Remove");
+  await planServerActions(page, ["lose"]);
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await rowMenu(page, original.length - 2, "Remove");
+  // Offline: the same save tried again and again (more times than lost saves are kept).
+  await page.context().setOffline(true);
+  for (let i = 0; i < 5; i++) {
+    await page.getByTestId("save-playlist").click();
+    await expect(page.getByRole("alert").filter({ hasText: "You're offline" })).toBeVisible();
+    await expect(page.getByTestId("save-playlist")).toBeEnabled();
+  }
+  await page.context().setOffline(false);
+  await page.getByTestId("save-playlist").click();
+  await expect(savedNote(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("This playlist changed elsewhere")).toHaveCount(0);
+  await page.reload();
+  await expect(trackRows(page)).toHaveCount(original.length - 2, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(1, -1));
+});
+
 test("when asking a lost save again gets no answer, the next try still finds it", async ({ page }) => {
   desktopOnly(page);
   await createSavedPlaylist(page);
