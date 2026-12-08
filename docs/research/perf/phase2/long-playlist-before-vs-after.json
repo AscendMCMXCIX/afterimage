@@ -1,0 +1,847 @@
+{
+  "at": "2026-12-08T10:03:49.745Z",
+  "builds": [
+    "before",
+    "after"
+  ],
+  "runs": 7,
+  "conditions": "iPhone 13 profile, unthrottled, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit",
+  "results": {
+    "before": {
+      "open": {
+        "webkit": {
+          "400": {
+            "htmlKB": 1215,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 396,
+              "min": 377,
+              "max": 512,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 799,
+              "min": 742,
+              "max": 995,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 979,
+              "min": 753,
+              "max": 1080,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 670,
+              "min": 625,
+              "max": 897,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 287,
+              "min": 226,
+              "max": 385,
+              "n": 7
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 404,
+              "min": 384,
+              "max": 523,
+              "n": 7
+            },
+            "lcp": {
+              "median": 404,
+              "min": 384,
+              "max": 523,
+              "n": 7
+            },
+            "cls": null,
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 2960,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 764,
+              "min": 647,
+              "max": 864,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 1439,
+              "min": 1348,
+              "max": 1800,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 1531,
+              "min": 1448,
+              "max": 1989,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 1330,
+              "min": 1066,
+              "max": 1771,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 428,
+              "min": 362,
+              "max": 694,
+              "n": 7
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 782,
+              "min": 663,
+              "max": 887,
+              "n": 7
+            },
+            "lcp": {
+              "median": 782,
+              "min": 663,
+              "max": 887,
+              "n": 7
+            },
+            "cls": null,
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "htmlKB": 1215,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 179,
+              "min": 139.7,
+              "max": 207.8,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 266.1,
+              "min": 232,
+              "max": 324,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 313.5,
+              "min": 275.6,
+              "max": 382.2,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 0,
+              "min": 0,
+              "max": 74.9,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 0,
+              "min": 0,
+              "max": 74.9,
+              "n": 7
+            },
+            "tbtMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "fcp": {
+              "median": 212,
+              "min": 168,
+              "max": 256,
+              "n": 7
+            },
+            "lcp": {
+              "median": 212,
+              "min": 168,
+              "max": 256,
+              "n": 7
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 2960,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 243.4,
+              "min": 216,
+              "max": 318,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 492,
+              "min": 434.1,
+              "max": 567.1,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 610.8,
+              "min": 538.1,
+              "max": 652.6,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 131.3,
+              "min": 105.5,
+              "max": 195.6,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 70.2,
+              "min": 54.8,
+              "max": 77,
+              "n": 7
+            },
+            "tbtMs": {
+              "median": 6,
+              "min": 0,
+              "max": 14,
+              "n": 7
+            },
+            "fcp": {
+              "median": 284,
+              "min": 240,
+              "max": 352,
+              "n": 7
+            },
+            "lcp": {
+              "median": 284,
+              "min": 240,
+              "max": 352,
+              "n": 7
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {
+        "webkit": {
+          "400": {
+            "remove": {
+              "median": 52,
+              "min": 47,
+              "max": 92,
+              "n": 3
+            },
+            "undo": {
+              "median": 67,
+              "min": 64,
+              "max": 90,
+              "n": 3
+            },
+            "redo": {
+              "median": 43,
+              "min": 41,
+              "max": 52,
+              "n": 3
+            },
+            "optimise": {
+              "median": 281,
+              "min": 249,
+              "max": 313,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 258,
+              "min": 248,
+              "max": 289,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 78,
+              "min": 64,
+              "max": 94,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 465,
+                "bodyKB": 192.6
+              }
+            ],
+            "errors": []
+          },
+          "1000": {
+            "remove": {
+              "median": 100,
+              "min": 87,
+              "max": 141,
+              "n": 3
+            },
+            "undo": {
+              "median": 144,
+              "min": 118,
+              "max": 235,
+              "n": 3
+            },
+            "redo": {
+              "median": 85,
+              "min": 79,
+              "max": 90,
+              "n": 3
+            },
+            "optimise": {
+              "median": 787,
+              "min": 671,
+              "max": 910,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 855,
+              "min": 701,
+              "max": 954,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 200,
+              "min": 180,
+              "max": 224,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 874,
+                "bodyKB": 482.2
+              }
+            ],
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "remove": {
+              "median": 57.9,
+              "min": 42.3,
+              "max": 91.9,
+              "n": 3
+            },
+            "undo": {
+              "median": 62.7,
+              "min": 61.5,
+              "max": 83.9,
+              "n": 3
+            },
+            "redo": {
+              "median": 67.7,
+              "min": 55,
+              "max": 76,
+              "n": 3
+            },
+            "optimise": {
+              "median": 121.7,
+              "min": 109.9,
+              "max": 122.6,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 73,
+              "min": 61.8,
+              "max": 116.1,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 81.1,
+              "min": 58.3,
+              "max": 93.1,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 345,
+                "bodyKB": 192.6
+              }
+            ],
+            "errors": []
+          },
+          "1000": {
+            "remove": {
+              "median": 129.9,
+              "min": 102,
+              "max": 180.1,
+              "n": 3
+            },
+            "undo": {
+              "median": 158.4,
+              "min": 125.5,
+              "max": 182.5,
+              "n": 3
+            },
+            "redo": {
+              "median": 116.8,
+              "min": 108.2,
+              "max": 117.8,
+              "n": 3
+            },
+            "optimise": {
+              "median": 238.9,
+              "min": 210.6,
+              "max": 255.8,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 183.1,
+              "min": 158,
+              "max": 184.7,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 147.4,
+              "min": 128.3,
+              "max": 153.1,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 379,
+                "bodyKB": 482.2
+              }
+            ],
+            "errors": []
+          }
+        }
+      }
+    },
+    "after": {
+      "open": {
+        "webkit": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 244,
+              "min": 240,
+              "max": 347,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 459,
+              "min": 417,
+              "max": 637,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 867,
+              "min": 735,
+              "max": 1126,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 490,
+              "min": 362,
+              "max": 630,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 182,
+              "min": 138,
+              "max": 193,
+              "n": 7
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 247,
+              "min": 243,
+              "max": 352,
+              "n": 7
+            },
+            "lcp": {
+              "median": 247,
+              "min": 243,
+              "max": 352,
+              "n": 7
+            },
+            "cls": null,
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 308,
+              "min": 244,
+              "max": 337,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 523,
+              "min": 464,
+              "max": 638,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 1604,
+              "min": 1234,
+              "max": 1877,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 1149,
+              "min": 802,
+              "max": 1421,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 303,
+              "min": 217,
+              "max": 437,
+              "n": 7
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 311,
+              "min": 247,
+              "max": 342,
+              "n": 7
+            },
+            "lcp": {
+              "median": 311,
+              "min": 247,
+              "max": 342,
+              "n": 7
+            },
+            "cls": null,
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 111.7,
+              "min": 93.4,
+              "max": 170.1,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 212.1,
+              "min": 181.7,
+              "max": 332.8,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 447,
+              "min": 329.9,
+              "max": 541.1,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "tbtMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "fcp": {
+              "median": 148,
+              "min": 108,
+              "max": 216,
+              "n": 7
+            },
+            "lcp": {
+              "median": 148,
+              "min": 108,
+              "max": 216,
+              "n": 7
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 742,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 152.6,
+              "min": 134.9,
+              "max": 174.7,
+              "n": 7
+            },
+            "interactiveMs": {
+              "median": 316.5,
+              "min": 246.8,
+              "max": 371.4,
+              "n": 7
+            },
+            "allRowsMs": {
+              "median": 861.3,
+              "min": 797,
+              "max": 972.1,
+              "n": 7
+            },
+            "frameGapMs": {
+              "median": 281.4,
+              "min": 138.9,
+              "max": 385.2,
+              "n": 7
+            },
+            "longestFrameMs": {
+              "median": 109.3,
+              "min": 72.4,
+              "max": 117,
+              "n": 7
+            },
+            "tbtMs": {
+              "median": 47,
+              "min": 13,
+              "max": 70,
+              "n": 7
+            },
+            "fcp": {
+              "median": 184,
+              "min": 168,
+              "max": 212,
+              "n": 7
+            },
+            "lcp": {
+              "median": 184,
+              "min": 168,
+              "max": 212,
+              "n": 7
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 7
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {
+        "webkit": {
+          "400": {
+            "remove": {
+              "median": 64,
+              "min": 40,
+              "max": 70,
+              "n": 3
+            },
+            "undo": {
+              "median": 61,
+              "min": 55,
+              "max": 63,
+              "n": 3
+            },
+            "redo": {
+              "median": 46,
+              "min": 34,
+              "max": 50,
+              "n": 3
+            },
+            "optimise": {
+              "median": 274,
+              "min": 273,
+              "max": 281,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 272,
+              "min": 220,
+              "max": 314,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 75,
+              "min": 72,
+              "max": 113,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 534,
+                "bodyKB": 25.6
+              }
+            ],
+            "errors": []
+          },
+          "1000": {
+            "remove": {
+              "median": 102,
+              "min": 94,
+              "max": 133,
+              "n": 3
+            },
+            "undo": {
+              "median": 162,
+              "min": 131,
+              "max": 237,
+              "n": 3
+            },
+            "redo": {
+              "median": 122,
+              "min": 104,
+              "max": 130,
+              "n": 3
+            },
+            "optimise": {
+              "median": 739,
+              "min": 631,
+              "max": 817,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 633,
+              "min": 585,
+              "max": 663,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 213,
+              "min": 177,
+              "max": 351,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 836,
+                "bodyKB": 63.8
+              }
+            ],
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "remove": {
+              "median": 51,
+              "min": 49.2,
+              "max": 84.1,
+              "n": 3
+            },
+            "undo": {
+              "median": 57.8,
+              "min": 56,
+              "max": 63,
+              "n": 3
+            },
+            "redo": {
+              "median": 52.2,
+              "min": 52,
+              "max": 86.2,
+              "n": 3
+            },
+            "optimise": {
+              "median": 104.1,
+              "min": 90.3,
+              "max": 118.6,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 86.8,
+              "min": 77.7,
+              "max": 94.2,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 66.5,
+              "min": 53.2,
+              "max": 93.3,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 200,
+                "bodyKB": 25.6
+              }
+            ],
+            "errors": []
+          },
+          "1000": {
+            "remove": {
+              "median": 116.6,
+              "min": 101.6,
+              "max": 164.8,
+              "n": 3
+            },
+            "undo": {
+              "median": 152.9,
+              "min": 128.5,
+              "max": 180.2,
+              "n": 3
+            },
+            "redo": {
+              "median": 149.2,
+              "min": 135.7,
+              "max": 149.8,
+              "n": 3
+            },
+            "optimise": {
+              "median": 314.4,
+              "min": 209.7,
+              "max": 332.9,
+              "n": 3
+            },
+            "moveToTop": {
+              "median": 226.3,
+              "min": 207.2,
+              "max": 244.8,
+              "n": 3
+            },
+            "keyboardMove": {
+              "median": 144.1,
+              "min": 123.8,
+              "max": 186.9,
+              "n": 3
+            },
+            "save": [
+              {
+                "ms": 574,
+                "bodyKB": 63.8
+              }
+            ],
+            "errors": []
+          }
+        }
+      }
+    }
+  }
+}

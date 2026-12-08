@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { IdentityProfile, PlaylistItem, Track } from "@/lib/playlist-types";
 import { trackKey } from "@/engine/track-text";
 import { diffPlaylists, type RotationMemory } from "@/engine/operations";
@@ -8,6 +8,7 @@ import { db, lockFor, schema, type Tx } from "./db";
 import { LimitError, savedPlaylistLimitError } from "./allowances";
 import { MAX_ITEMS } from "@/lib/validation";
 import { formatCount } from "@/lib/format";
+import { hasItemRefs, resolveItemRefs, StaleItemRefError, type ItemOrRef } from "@/lib/item-refs";
 
 /*
   Playlist storage. Every read and write is scoped by user id: a playlist id from the browser is
@@ -119,21 +120,33 @@ export async function addVersion(
   tx: Tx,
   playlist: PlaylistRow,
   items: PlaylistItem[],
-  opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert> },
+  opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert>; /** Also require this stored snapshot (null: none). */ expectSnapshot?: string | null; before?: PlaylistItem[] },
 ): Promise<number> {
-  const before = await currentItems(playlist);
+  // The current version's items, when the caller has already read them (resolveSentItems).
+  const before = opts.before ?? (await currentItems(playlist));
   const next = playlist.currentVersion + 1;
-  const updated = await tx
-    .update(schema.playlists)
-    .set({ currentVersion: next, updatedAt: new Date(), ...(opts.patch ?? {}) })
-    .where(and(eq(schema.playlists.id, playlist.id), eq(schema.playlists.currentVersion, playlist.currentVersion)))
-    .returning({ id: schema.playlists.id });
-  if (updated.length === 0) throw new ConflictError();
-  await tx.insert(schema.playlistVersions).values({ playlistId: playlist.id, version: next, items, reason: opts.reason, author: opts.author ?? "user", note: opts.note ?? null });
-  await recordTrackEvents(tx, playlist.id, before, items);
-  if (opts.keep > 0) {
-    await tx.delete(schema.playlistVersions).where(and(eq(schema.playlistVersions.playlistId, playlist.id), lt(schema.playlistVersions.version, next - opts.keep + 1)));
-  }
+  // All or nothing: a connection lost (or a time limit hit) between moving current_version and
+  // inserting that version would leave the playlist pointing at a version that doesn't exist.
+  // Inside a caller's transaction this is a savepoint.
+  await tx.transaction(async (t) => {
+    const updated = await t
+      .update(schema.playlists)
+      .set({ currentVersion: next, updatedAt: new Date(), ...(opts.patch ?? {}) })
+      .where(
+        and(
+          eq(schema.playlists.id, playlist.id),
+          eq(schema.playlists.currentVersion, playlist.currentVersion),
+          opts.expectSnapshot === undefined ? undefined : opts.expectSnapshot === null ? isNull(schema.playlists.providerSnapshotId) : eq(schema.playlists.providerSnapshotId, opts.expectSnapshot),
+        ),
+      )
+      .returning({ id: schema.playlists.id });
+    if (updated.length === 0) throw new ConflictError();
+    await t.insert(schema.playlistVersions).values({ playlistId: playlist.id, version: next, items, reason: opts.reason, author: opts.author ?? "user", note: opts.note ?? null });
+    await recordTrackEvents(t, playlist.id, before, items);
+    if (opts.keep > 0) {
+      await t.delete(schema.playlistVersions).where(and(eq(schema.playlistVersions.playlistId, playlist.id), lt(schema.playlistVersions.version, next - opts.keep + 1)));
+    }
+  });
   return next;
 }
 
@@ -156,6 +169,25 @@ export async function listVersions(playlistId: string) {
     .where(eq(schema.playlistVersions.playlistId, playlistId))
     .orderBy(desc(schema.playlistVersions.version))
     .limit(200);
+}
+
+/**
+ * The full track list a write sent, with its references (src/lib/item-refs.ts) resolved against
+ * version `version` of this playlist, which the caller has already checked is the user's own.
+ * Returns the base it read too (or null when the list held no references). A reference outside
+ * that version, or naming another track, or a version that is no longer kept, is refused as a
+ * conflict: the list was made from something the server doesn't hold.
+ */
+export async function resolveSentItems(playlist: PlaylistRow, version: number, sent: ItemOrRef[]): Promise<{ items: PlaylistItem[]; base: PlaylistItem[] | null }> {
+  if (!hasItemRefs(sent)) return { items: sent as PlaylistItem[], base: null };
+  const base = version === playlist.currentVersion ? await currentItems(playlist) : await getVersionItems(playlist.id, version);
+  if (!base) throw new ConflictError();
+  try {
+    return { items: resolveItemRefs(sent, base), base };
+  } catch (err) {
+    if (err instanceof StaleItemRefError) throw new ConflictError();
+    throw err;
+  }
 }
 
 export async function getVersionItems(playlistId: string, version: number): Promise<PlaylistItem[] | null> {
@@ -205,6 +237,8 @@ export interface SyncState {
   remoteMissing: boolean;
   remoteTracks: Track[] | null;
   snapshotId: string | null;
+  /** The playlist holds the start of the version we were writing when a write was cut off. */
+  unfinishedWrite?: boolean;
 }
 
 /** Reads the provider's current state for a linked playlist and reports whether it changed outside AFTERIMAGE. */
@@ -221,7 +255,27 @@ export async function readRemote(library: UserLibrary, playlist: PlaylistRow): P
   if (remoteTracks.length > MAX_ITEMS) throw tooLong();
   const local = await currentItems(playlist);
   const same = remoteTracks.length === local.length && remoteTracks.every((t, i) => t.id === local[i]!.track.id);
+  if (!same && playlist.pendingPushVersion) {
+    // Our own write was cut off partway (Spotify takes 100 tracks per request): the playlist holds
+    // the start of the version we were writing. That is not an edit made elsewhere: finishing the
+    // write puts it right, where adopting it would drop the rest of the tracks.
+    // A cut-off write leaves whole requests behind: a multiple of WRITE_CHUNK tracks, short of the
+    // version (or all of it, when only the confirmation was lost). Anything else, such as the
+    // person deleting a few tracks at the end on Spotify, is an edit made elsewhere.
+    const pending = await getVersionItems(playlist.id, playlist.pendingPushVersion);
+    const n = remoteTracks.length;
+    const cutOff = n > 0 && n % library.writeChunk === 0 && n < (pending?.length ?? 0);
+    const whole = n === pending?.length;
+    if (pending && (cutOff || whole) && remoteTracks.every((t, i) => t.id === pending[i]!.track.id)) {
+      return { linked: true, externalChange: false, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId, unfinishedWrite: true };
+    }
+  }
   return { linked: true, externalChange: !same, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId };
+}
+
+/** Notes the version about to be written to the music service; markSynced clears it once the write is confirmed. */
+export async function markPushing(tx: Tx, playlistId: string, version: number) {
+  await tx.update(schema.playlists).set({ pendingPushVersion: version }).where(eq(schema.playlists.id, playlistId));
 }
 
 /** Merges external edits into AFTERIMAGE's items, keeping our lock/pin flags for tracks that remain. */
@@ -236,7 +290,7 @@ export function adoptRemote(local: PlaylistItem[], remote: Track[]): PlaylistIte
 export async function markSynced(tx: Tx, playlistId: string, snapshotId: string, providerPlaylistId?: string, provider?: PlaylistRow["provider"]) {
   await tx
     .update(schema.playlists)
-    .set({ providerSnapshotId: snapshotId, lastSyncedAt: new Date(), ...(providerPlaylistId ? { providerPlaylistId, provider } : {}) })
+    .set({ providerSnapshotId: snapshotId, lastSyncedAt: new Date(), pendingPushVersion: null, ...(providerPlaylistId ? { providerPlaylistId, provider } : {}) })
     .where(eq(schema.playlists.id, playlistId));
 }
 

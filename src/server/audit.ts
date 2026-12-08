@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { db, schema } from "./db";
 import { hashIp } from "./crypto";
 import { devFallbackAllowed, trustProxyHeaders } from "./env";
-import { errorMessage, log } from "./log";
+import { errorMessage, errorOrigin, log } from "./log";
 
 /** The client's IP from the platform's proxy headers, when they can be trusted (env.trustProxyHeaders). */
 export function ipFromHeaders(h: Headers): string | null {
@@ -60,9 +60,12 @@ export async function recordAudit(actorUserId: string | null, action: string, ta
 
 export async function recordAppError(source: string, err: unknown, context: Record<string, unknown> = {}): Promise<void> {
   const message = errorMessage(err);
-  log.error(message, { source, ...context });
+  // The error's name and the first frame in src/ (no message text), so an error like "Cannot read
+  // properties of undefined" can be traced to its line.
+  const details = { ...context, ...errorOrigin(err) };
+  log.error(message, { source, ...details });
   try {
-    await db().insert(schema.appErrors).values({ source, message, context });
+    await db().insert(schema.appErrors).values({ source, message, context: details });
   } catch {
     // The log line above is the fallback.
   }

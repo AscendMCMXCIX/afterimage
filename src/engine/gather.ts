@@ -170,7 +170,7 @@ export async function gatherCandidates(source: CatalogSource, intent: Intent, op
 
   // 4. Unknown terms: plain track search, in parallel.
   const empty = { tracks: [], artists: [], albums: [], playlists: [] };
-  const searches = await Promise.all(intent.searchTerms.map((term) => budget.spend(() => source.search(term, ["track"], { limit: 10 }), empty)));
+  const searches = await Promise.all(intent.searchTerms.map((term) => budget.spend(() => source.search(term, ["track"], { limit: 10, lane: "bulk" }), empty)));
   for (const res of searches) add(res.tracks, "search");
 
   // Attach genres to anything still missing them (one artist lookup each, cached).

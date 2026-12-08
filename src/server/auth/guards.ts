@@ -4,8 +4,16 @@ import { getCurrentUser, type SessionUser } from "./session";
 import { recordSecurityEvent } from "../audit";
 
 export class AuthError extends Error {
-  constructor(public readonly code: "unauthenticated" | "forbidden" | "age") {
-    super(code === "unauthenticated" ? "Sign in to continue." : code === "age" ? "Please confirm you're 16 or older first (Account → confirm your age)." : "You don't have permission to do that.");
+  constructor(public readonly code: "unauthenticated" | "forbidden" | "age" | "session_changed") {
+    super(
+      code === "unauthenticated"
+        ? "Sign in to continue."
+        : code === "age"
+          ? "Please confirm you're 16 or older first (Account → confirm your age)."
+          : code === "session_changed"
+            ? "This page was opened by another account. Reload it to carry on as the account that's signed in now."
+            : "You don't have permission to do that.",
+    );
   }
 }
 

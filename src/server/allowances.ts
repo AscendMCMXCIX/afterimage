@@ -19,14 +19,26 @@ export interface Allowance {
   unlimited: boolean;
 }
 
-export class LimitError extends Error {}
+export class LimitError extends Error {
+  /**
+   * `allowance`: the account's own allowance ran out (today's uses, or saved playlists), not
+   * something about this request, so every other request of the kind is refused the same way
+   * until it frees up. The Import page's queue stops sending the rest when it sees one.
+   */
+  constructor(
+    message?: string,
+    readonly allowance = false,
+  ) {
+    super(message);
+  }
+}
 
 /** The longest playlist the owner may make: the top of the range the owner can set for members. */
 export const OWNER_MAX_DURATION_MINUTES = 600;
 
 /** The saved-playlist limit, in one wording wherever it is checked. */
 export function savedPlaylistLimitError(max: number): LimitError {
-  return new LimitError(`You can keep up to ${max} playlists. Delete one to save another.`);
+  return new LimitError(`You can keep up to ${max} playlists. Delete one to save another.`, true);
 }
 
 export async function usageLimits(): Promise<Record<Audience, UsageLimits>> {
@@ -56,8 +68,8 @@ const DAILY: Record<UsageKind, keyof UsageLimits | null> = { generate: "generati
 
 function limitMessage(allowance: Allowance, kind: UsageKind, max: number): LimitError {
   const what = kind === "generate" ? "playlist generations" : kind === "replace" ? "replacements" : "imports";
-  if (allowance.audience === "guest") return new LimitError(`You've used today's ${max} guest ${what}. Sign in to keep going and save your playlists.`);
-  return new LimitError(`You've used today's ${max} ${what}. The allowance resets over the next 24 hours.`);
+  if (allowance.audience === "guest") return new LimitError(`You've used today's ${max} guest ${what}. Sign in to keep going and save your playlists.`, true);
+  return new LimitError(`You've used today's ${max} ${what}. The allowance resets over the next 24 hours.`, true);
 }
 
 function usageRow(subject: { userId?: string; guestKey?: string }, kind: UsageKind) {

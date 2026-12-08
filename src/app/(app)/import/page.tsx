@@ -6,6 +6,7 @@ import { db, schema } from "@/server/db";
 import { libraryFor, ProviderUnavailableError } from "@/server/providers";
 import { ProviderError, type PlaylistInfo } from "@/providers/types";
 import { recordAppError } from "@/server/audit";
+import { localWorkOwner } from "@/server/crypto";
 import { plural } from "@/lib/format";
 import { Artwork, EmptyState, Notice, PageHeader } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       ) : (
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <ImportQueueSummary />
+            <ImportQueueSummary owner={localWorkOwner(user.id)} />
             <ul className="panel divide-y divide-border p-0" data-testid="import-list">
               {editable.map((p) => (
                 <Row key={p.id} p={p} existing={byRemote.get(p.id) ?? null} />

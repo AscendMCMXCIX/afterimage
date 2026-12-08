@@ -66,7 +66,7 @@ export async function matchSuggestions(ctx: MatchContext, suggestions: Suggestio
     calls++;
     let found: Track[];
     try {
-      found = (await ctx.source.search(q, ["track"], { limit: 5 })).tracks;
+      found = (await ctx.source.search(q, ["track"], { limit: 5, lane: "bulk" })).tracks;
     } catch (err) {
       if (err instanceof ProviderError && (err.kind === "rate_limited" || err.kind === "quota")) stopped = true;
       if (err instanceof ProviderError && err.kind === "auth") throw err;

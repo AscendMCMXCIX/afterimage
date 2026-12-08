@@ -7,7 +7,7 @@ import { parseText } from "@/engine/intent";
 import { useRouter } from "next/navigation";
 import type { SearchHit } from "@/server/actions/create";
 import { getResult } from "@/lib/api-client";
-import { cancelGeneration, generationRunning, getFinishedGeneration, getGenerationStage, runGeneration, subscribeGeneration, toStoredDraft } from "./generation-store";
+import { cancelGeneration, generationRunning, getFinishedGeneration, getGenerationStage, resumeGeneration, runGeneration, subscribeGeneration, toStoredDraft } from "./generation-store";
 import { buildBrief } from "@/lib/creative/brief";
 import { HandoffSteps } from "@/components/chatgpt/handoff-steps";
 import { STAGE_LABELS, STAGE_ORDER, type GenerationStage } from "@/lib/generation-stages";
@@ -50,6 +50,8 @@ const KIND_LABEL: Record<Reference["kind"], string> = { track: "Track", artist: 
 
 interface Props {
   signedIn: boolean;
+  /** The signed-in person's tag for work kept in this browser (src/server/crypto.ts → localWorkOwner). */
+  owner?: string;
   provider: ProviderId;
   maxDurationMinutes: number;
   genreLabels: string[];
@@ -58,7 +60,7 @@ interface Props {
   engineV2?: boolean;
 }
 
-export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels, generationsLeft, engineV2 = false }: Props) {
+export function CreateFlow({ signedIn, owner, provider, maxDurationMinutes, genreLabels, generationsLeft, engineV2 = false }: Props) {
   // In demo mode the fictional catalogue doubles as the open data; otherwise v2 searches MusicBrainz.
   const openSearch = engineV2 && provider !== "demo";
   const [name, setName] = React.useState("");
@@ -75,7 +77,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const finished = React.useSyncExternalStore(subscribeGeneration, getFinishedGeneration, getFinishedGeneration);
   // Generating only makes a draft (nothing is saved), so a timeout is reported as "try again", not "check first".
   // The store bounds each attempt (two minutes); this only stops the page waiting forever.
-  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 6 * 60_000 });
+  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 6 * 60_000, queued: false });
   const busy = op.busy;
   const router = useRouter();
   const [formLoaded, setFormLoaded] = React.useState(false);
@@ -183,7 +185,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
       (signal) => {
         // "Stop waiting" really stops it; leaving the page doesn't.
         signal.addEventListener("abort", cancelGeneration, { once: true });
-        return runGeneration(input, { signedIn });
+        return runGeneration(input, { signedIn, owner });
       },
       { onSuccess: openDraft },
     );
@@ -191,6 +193,12 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const seenFinished = React.useRef(finished.seq);
   React.useEffect(() => {
     if (generationRunning() && !draft) void follow(null);
+    // One an earlier load started (the page was reloaded, or iOS killed the app) is collected with
+    // its own key, and shown here as it is.
+    else if (!draft)
+      void resumeGeneration({ signedIn, owner }).then((resumed) => {
+        if (resumed && generationRunning()) void follow(null);
+      });
     // Once, on arrival: a later press of Generate starts its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -230,7 +238,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
       }
       return !v;
     });
-  const chatOp = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 15_000, timeoutMs: 95_000 });
+  const chatOp = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 15_000, timeoutMs: 95_000, queued: false });
   const brief = React.useMemo(() => buildBrief({ mode: "create", ...request, name: name.trim(), demo: provider === "demo" }), [request, name, provider]);
   const importAnswer = (answer: string) => {
     if (chatOp.busy || busy) return;

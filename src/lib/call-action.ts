@@ -15,18 +15,46 @@ import { markUpdateAvailable } from "./app-version";
     change data say so (src/lib/errors.ts), and important writes carry an idempotency key so that
     trying again can't do the work twice.
 
+  - Next.js sends a page's server actions one at a time: one that never answers holds up every
+    later one, which would each wait out its own timer and say "This took too long". So an action
+    still unanswered after its time limit is remembered until it settles, and while one is, a new
+    call answers at once with code "blocked" (reload the page to carry on). A navigation drops the
+    unanswered action from Next's queue, so the app shell calls `noteNavigation()` on every route
+    change.
+
   Browser-safe; no React.
 */
 
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; ref?: string; retryAfterSeconds?: number };
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; ref?: string; retryAfterSeconds?: number; allowance?: boolean };
 
 export const DEFAULT_TIMEOUT_MS = 45_000;
 
-export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeoutMs?: number } = {}): Promise<Result<T>> {
+/** Calls past their time limit that haven't settled yet (see above). */
+const unanswered = new Set<object>();
+
+/** A route change: Next has dropped any unanswered action from its queue. */
+export function noteNavigation(): void {
+  unanswered.clear();
+}
+
+export const BLOCKED: Result<never> = { ok: false, code: "blocked", error: "An earlier request on this page hasn't answered yet." };
+
+/**
+ * `queued: false` for work that isn't a server action (a plain fetch, such as a generation's
+ * stream): Next doesn't queue it, so it neither waits behind an unanswered action nor holds others up.
+ */
+export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeoutMs?: number; queued?: boolean } = {}): Promise<Result<T>> {
+  const queued = opts.queued ?? true;
+  if (queued && unanswered.size > 0) return BLOCKED;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const call = {};
+  let settled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<Result<T>>((resolve) => {
-    timer = setTimeout(() => resolve({ ok: false, code: "timeout", error: "No answer in time." }), timeoutMs);
+    timer = setTimeout(() => {
+      if (!settled && queued) unanswered.add(call);
+      resolve({ ok: false, code: "timeout", error: "No answer in time." });
+    }, timeoutMs);
   });
   try {
     const res = await Promise.race([
@@ -62,7 +90,11 @@ export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeou
           if (!offline) reportUnreachable();
           return { ok: false, code: offline ? "offline" : "network", error: offline ? "You're offline." : "Couldn't reach AFTERIMAGE." };
         },
-      ),
+      )
+        .finally(() => {
+          settled = true;
+          unanswered.delete(call);
+        }),
       timeout,
     ]);
     return res;

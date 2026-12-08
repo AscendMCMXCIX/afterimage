@@ -25,6 +25,53 @@ describe("collecting a generation with its key", () => {
     expect(await generations(a.user.id)).toBe(1);
   });
 
+  /*
+    A page reloaded, or killed by iOS, mid-generation collects with the key it kept
+    (src/components/create/generation-store.ts). Collecting never generates: a key nobody holds a
+    result under is "not_kept", and costs nothing.
+  */
+  it("collecting with the key of a generation collects its draft without generating again", async () => {
+    const a = await seedDemoUser("resume");
+    const body = { ...request("Resumed", 30), idempotencyKey: "gen-key-0004-abcd" };
+    const first = await as(a.jar, () => generateAction(body));
+    const collected = await as(a.jar, () => generateAction({ ...body, collect: true }));
+    expect(first.ok && collected.ok && collected.data.items.map((i) => i.track.id).join()).toBe(first.ok ? first.data.items.map((i) => i.track.id).join() : "");
+    expect(await generations(a.user.id)).toBe(1);
+  });
+
+  it("collecting waits for a generation still being made under the key, and uses one generation", async () => {
+    const a = await seedDemoUser("resume-wait");
+    const body = { ...request("Waited", 30), idempotencyKey: "gen-key-0005-abcd" };
+    const claimed = async () => {
+      for (let i = 0; i < 500; i++) {
+        if ((await db().select().from(schema.idempotencyKeys).where(eq(schema.idempotencyKeys.userId, a.user.id))).length) return;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    };
+    // Collect once the first request has claimed the key (it is then still generating, or just done).
+    const [first, collected] = await Promise.all([as(a.jar, () => generateAction(body)), claimed().then(() => as(a.jar, () => generateAction({ ...body, collect: true })))]);
+    expect(first.ok && collected.ok).toBe(true);
+    expect(await generations(a.user.id)).toBe(1);
+  });
+
+  it("collecting with a key nothing is kept under answers not_kept and generates nothing", async () => {
+    const a = await seedDemoUser("resume-unknown");
+    const res = await as(a.jar, () => generateAction({ ...request("Unknown", 30), idempotencyKey: "gen-key-0006-abcd", collect: true }));
+    expect(res).toMatchObject({ ok: false, code: "not_kept" });
+    expect(await generations(a.user.id)).toBe(0);
+    // Nothing was claimed either: the key isn't held.
+    expect(await db().select().from(schema.idempotencyKeys).where(eq(schema.idempotencyKeys.userId, a.user.id))).toHaveLength(0);
+  });
+
+  it("another person's key collects nothing", async () => {
+    const a = await seedDemoUser("resume-owner");
+    const b = await seedDemoUser("resume-other");
+    const body = { ...request("Theirs", 30), idempotencyKey: "gen-key-0007-abcd" };
+    expect((await as(a.jar, () => generateAction(body))).ok).toBe(true);
+    expect(await as(b.jar, () => generateAction({ ...body, collect: true }))).toMatchObject({ ok: false, code: "not_kept" });
+    expect(await generations(b.user.id)).toBe(0);
+  });
+
   it("a new key generates again", async () => {
     const a = await seedDemoUser("fresh");
     await as(a.jar, () => generateAction({ ...request("One", 30), idempotencyKey: "gen-key-0002-abcd" }));

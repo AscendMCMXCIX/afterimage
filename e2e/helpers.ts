@@ -166,6 +166,18 @@ export async function totalSeconds(page: Page): Promise<number> {
   }, 0);
 }
 
+/**
+ * Call after picking a track up with the keyboard, before the first arrow key. dnd-kit's keyboard
+ * sensor adds its key listener in a setTimeout after the pickup (KeyboardSensor.attach in
+ * @dnd-kit/core), and Chromium runs input events before timers, so an arrow key sent the moment the
+ * pickup is announced can arrive before the listener and be lost. A zero-delay timer queued now
+ * runs after dnd-kit's, so once it has run the listener is there. (A person never presses within a
+ * millisecond of picking up; a test does.)
+ */
+export async function afterKeyboardPickup(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+}
+
 /** Opens a row's action menu and picks an item. */
 export async function rowMenu(page: Page, index: number, item: string): Promise<void> {
   const row = trackRows(page).nth(index);

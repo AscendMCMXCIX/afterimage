@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { getOpening, getServerOpening, pathOf, settleOpening, subscribeOpening } from "./opening";
 import { PageLoading } from "@/components/shell/page-loading";
 import { toast } from "@/components/ui/toaster";
 import { getConnectivity } from "@/lib/connectivity";
 import { listenForSignOut } from "@/lib/local-work";
+import { noteNavigation } from "@/lib/call-action";
 
 /*
   Shows the target page's loading screen the moment a navigation or playlist link is pressed, in
@@ -28,6 +29,7 @@ export function OpeningBoundary({ children, giveUpMs = 20_000 }: { children: Rea
   React.useEffect(() => {
     if (opening && !opening.settled && opening.from !== here) settleOpening();
   }, [opening, here]);
+
 
   // Another tab signed out: this tab's unsaved work goes too (src/lib/local-work.ts).
   React.useEffect(() => listenForSignOut(), []);
@@ -53,10 +55,21 @@ export function OpeningBoundary({ children, giveUpMs = 20_000 }: { children: Rea
 
   return (
     <>
+      {/* A route change, query string included, drops an unanswered server action from Next's queue (src/lib/call-action.ts). */}
+      <React.Suspense fallback={null}>
+        <NavigationWatch />
+      </React.Suspense>
       {waiting && target ? <PageLoading path={target} known={opening.name ? { name: opening.name, summary: opening.summary } : undefined} /> : null}
       <div hidden={waiting}>
         {children}
       </div>
     </>
   );
+}
+
+function NavigationWatch() {
+  const path = usePathname();
+  const query = useSearchParams()?.toString() ?? "";
+  React.useEffect(() => noteNavigation(), [path, query]);
+  return null;
 }

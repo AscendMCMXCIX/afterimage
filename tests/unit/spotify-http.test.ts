@@ -7,6 +7,7 @@ vi.mock("@/server/db", () => {
   return { db: () => ({ insert: () => chain }), schema: { apiUsage: {}, appSettings: {} } };
 });
 
+const { ProviderError } = await import("@/providers/types");
 const { spotifyFetch, spotifyQueueState, MAX_CONCURRENT, resetSpotifyCooldown, spotifyCooldownLeftS } = await import("@/server/spotify/http");
 
 afterEach(() => {
@@ -37,6 +38,18 @@ describe("spotifyFetch concurrency", () => {
     const failures = await Promise.allSettled(Array.from({ length: MAX_CONCURRENT + 3 }, () => spotifyFetch("/missing", { token: "t", operation: "test" })));
     expect(failures.every((f) => f.status === "rejected")).toBe(true);
     expect(spotifyQueueState()).toEqual({ active: 0, waiting: 0 });
+  });
+});
+
+describe("spotifyFetch redirects", () => {
+  it("refuses to follow a redirect, so a request is never resent elsewhere (review regression)", async () => {
+    let redirect: RequestRedirect | undefined;
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      redirect = init.redirect;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    await spotifyFetch("/me", { token: "t", operation: "test" });
+    expect(redirect).toBe("error");
   });
 });
 
@@ -136,5 +149,94 @@ describe("spotifyFetch cooldown", () => {
     vi.stubGlobal("fetch", async () => (++calls === 1 ? new Response("", { status: 429, headers: { "retry-after": "0" } }) : new Response("{}", { status: 200 })));
     await spotifyFetch("/x", { token: "t", operation: "x" });
     expect(spotifyCooldownLeftS()).toBe(0);
+  });
+});
+
+describe("spotifyFetch Retry-After and inline retries", () => {
+  it("reads a Retry-After given as an HTTP date", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls++;
+      return new Response("", { status: 429, headers: { "retry-after": new Date(Date.now() + 600_000).toUTCString() } });
+    });
+    const err = await spotifyFetch("/x", { token: "t", operation: "x" }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ kind: "rate_limited" });
+    expect((err as { retryAfterSeconds: number }).retryAfterSeconds).toBeGreaterThan(590);
+    expect((err as { retryAfterSeconds: number }).retryAfterSeconds).toBeLessThanOrEqual(601);
+    expect(calls).toBe(1);
+    expect(spotifyCooldownLeftS()).toBeGreaterThan(590);
+  });
+
+  it("parses both Retry-After forms", async () => {
+    const { parseRetryAfter } = await import("@/server/spotify/http");
+    const now = Date.parse("2026-12-08T12:00:00Z");
+    expect(parseRetryAfter("7", now)).toBe(7);
+    expect(parseRetryAfter(" 0 ", now)).toBe(0);
+    expect(parseRetryAfter("Tue, 08 Dec 2026 12:02:00 GMT", now)).toBe(120);
+    // A date already past means no wait.
+    expect(parseRetryAfter("Tue, 08 Dec 2026 11:00:00 GMT", now)).toBe(0);
+    expect(parseRetryAfter(null, now)).toBeNull();
+    expect(parseRetryAfter("soon", now)).toBeNull();
+    expect(parseRetryAfter("-3", now)).toBeNull();
+  });
+
+  it("does not re-send after an inline wait when another call started a cooldown meanwhile", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = String(url).split("/v1")[1]!;
+      sent.push(path);
+      if (path === "/short") return new Response("", { status: 429, headers: { "retry-after": "1" } });
+      return new Response("", { status: 429, headers: { "retry-after": "600" } });
+    });
+    const short = spotifyFetch("/short", { token: "t", operation: "x" }).catch((e: unknown) => e);
+    await new Promise((r) => setTimeout(r, 50));
+    // While /short waits out its one second, another call is told to wait ten minutes.
+    await spotifyFetch("/long", { token: "t", operation: "x" }).catch(() => undefined);
+    const err = await short;
+    expect(err).toMatchObject({ kind: "rate_limited" });
+    expect((err as { retryAfterSeconds: number }).retryAfterSeconds).toBeGreaterThan(590);
+    expect(sent.filter((p) => p === "/short")).toHaveLength(1);
+  });
+
+  it("keeps inline retries bounded when Spotify keeps answering 429", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls++;
+      return new Response("", { status: 429, headers: { "retry-after": "0" } });
+    });
+    await expect(spotifyFetch("/x", { token: "t", operation: "x" })).rejects.toMatchObject({ kind: "rate_limited" });
+    expect(calls).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("spotifyFetch only sends the token to Spotify's API", () => {
+  it("refuses a next link to another host without calling it", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      seen.push(String(url));
+      return new Response("{}", { status: 200 });
+    });
+    for (const link of [
+      "https://evil.example/v1/playlists/x/tracks",
+      "https://api.spotify.com.evil.example/v1/x",
+      "https://api.spotify.com@evil.example/v1/x",
+      "http://api.spotify.com/v1/x",
+      "https://api.spotify.com:8443/v1/x",
+      "ftp://api.spotify.com/v1/x",
+    ]) {
+      await expect(spotifyFetch(link, { token: "secret-token", operation: "playlist_items" })).rejects.toBeInstanceOf(ProviderError);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it("follows a next link on api.spotify.com", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      seen.push(String(url));
+      return new Response("{}", { status: 200 });
+    });
+    await spotifyFetch("https://api.spotify.com/v1/playlists/x/tracks?offset=100&limit=100", { token: "t", operation: "playlist_items" });
+    await spotifyFetch("/me", { token: "t", operation: "me" });
+    expect(seen).toEqual(["https://api.spotify.com/v1/playlists/x/tracks?offset=100&limit=100", "https://api.spotify.com/v1/me"]);
   });
 });

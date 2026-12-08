@@ -3,26 +3,20 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { importPlaylistAction, libraryChangedAction } from "@/server/actions/playlists";
 import { Button, buttonClass, Spinner } from "@/components/ui/button";
 import { PlaylistLink } from "@/components/playlist/playlist-link";
-import { createImportQueue, EMPTY_IMPORT_QUEUE, summarize, type ImportQueueState } from "@/lib/import-queue";
-import { reportClientEvent } from "@/lib/client-events";
+import { importQueue as queue } from "@/components/playlist/import-queue-store";
+import { EMPTY_IMPORT_QUEUE, summarize, type ImportQueueState } from "@/lib/import-queue";
 import type { AppError } from "@/lib/errors";
 
 /*
   The Import page's rows and summary line, drawn from the page-wide import queue
   (src/lib/import-queue.ts). Pressing Import on several rows queues them; they import one at a time
   in the order pressed, and each row shows how its own import is going. Nothing navigates away:
-  each finished row offers Open. The queue lives in this module, so it keeps going, and is shown
-  again, after leaving the page and coming back.
+  each finished row offers Open. The queue lives outside the page (import-queue-store.ts), so it
+  keeps going, and is shown again, after leaving the page and coming back, after a reload, and
+  after iOS closed the app in the background; only one tab runs it at a time.
 */
-
-const queue = createImportQueue({
-  importPlaylist: (input) => importPlaylistAction(input),
-  libraryChanged: () => libraryChangedAction(),
-  onLostAnswer: (code) => reportClientEvent(code === "timeout" ? "action_timeout" : "action_network", { code }),
-});
 
 function useImportQueue(): ImportQueueState {
   return React.useSyncExternalStore(queue.subscribe, queue.getState, () => EMPTY_IMPORT_QUEUE);
@@ -135,7 +129,11 @@ function ImportError({ error, onRetry }: { error: AppError; onRetry: () => void 
 }
 
 /** The line above the list: a hint while idle, progress while the queue runs, the outcome when it's done. */
-export function ImportQueueSummary() {
+export function ImportQueueSummary({ owner }: { owner: string }) {
+  // Before the first paint: the rows show the restored queue straight away, not Import first.
+  React.useLayoutEffect(() => {
+    queue.attach(owner);
+  }, [owner]);
   const state = useImportQueue();
   const [now, setNow] = React.useState(() => Date.now());
   const paused = state.paused;

@@ -3,7 +3,8 @@
 import "server-only";
 import { z } from "zod";
 import type { PlaylistDraft, PlaylistItem, Reference } from "@/lib/playlist-types";
-import { generationRequestSchema, identitySchema, itemsSchema, MAX_ITEMS, targetDurationSchema } from "@/lib/validation";
+import { generationRequestSchema, identitySchema, itemsOrRefsSchema, MAX_ITEMS, targetDurationSchema } from "@/lib/validation";
+import { hasItemRefs, type ItemOrRef } from "@/lib/item-refs";
 import { GenerationInputError, generatePlaylist, replacementsFor } from "@/engine/pipeline";
 import { getCurrentUser } from "../auth/session";
 import { currentPreviewPass, passStillValid } from "../auth/preview";
@@ -13,11 +14,11 @@ import { enforceRateLimit, LIMITS, type Limit } from "../rate-limit";
 import { guestIpKey } from "../audit";
 import { allowanceFor, LimitError, withAllowance } from "../allowances";
 import { catalogFor, libraryFor, activeProvider } from "../providers";
-import { getOwnedPlaylist, userFeedback } from "../playlists";
+import { getOwnedPlaylist, resolveSentItems, userFeedback } from "../playlists";
 import { guestKey } from "../guest";
 import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
-import { once } from "../idempotency";
+import { NotKeptError, once } from "../idempotency";
 
 /** One press of Generate: a retry with the same key collects the first result (src/server/idempotency.ts). */
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional();
@@ -131,7 +132,11 @@ export async function generateAction(input: unknown, onStage?: unknown): Promise
       using another of the day's generations.
     */
     const key = idempotencyKey.safeParse((input as { idempotencyKey?: unknown } | null)?.idempotencyKey);
-    if (who.user && key.success && key.data) return once(who.user.id, key.data, "generate", () => generateOnce(who, allowance, request, report), { request, waitMs: 100_000 });
+    // `collect`: a page reloaded (or killed by iOS) mid-generation asks only for the result kept
+    // under its key, and never generates: nothing kept (or a guest, who has nothing kept) is "not_kept".
+    const collectOnly = (input as { collect?: unknown } | null)?.collect === true;
+    if (who.user && key.success && key.data) return once(who.user.id, key.data, "generate", () => generateOnce(who, allowance, request, report), { request, waitMs: 100_000, collectOnly });
+    if (collectOnly) throw new NotKeptError();
     return generateOnce(who, allowance, request, report);
   });
 }
@@ -177,7 +182,12 @@ export async function importChatGptAnswerAction(input: unknown): Promise<ActionR
   });
 }
 
-const replaceInput = z.object({ items: itemsSchema, index: z.number().int().min(0).max(MAX_ITEMS - 1), identity: identitySchema, targetDurationMs: targetDurationSchema, curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional() });
+/*
+  For a saved playlist, tracks already in version `baseVersion` may come as references to it
+  (src/lib/item-refs.ts); they are resolved against the member's own stored copy. A draft (or a
+  guest) has no stored version, so it always sends whole items.
+*/
+const replaceInput = z.object({ items: itemsOrRefsSchema, index: z.number().int().min(0).max(MAX_ITEMS - 1), identity: identitySchema, targetDurationMs: targetDurationSchema, curation: curationStateSchema.optional(), playlistId: z.string().uuid().optional(), baseVersion: z.number().int().min(1).optional() });
 
 export interface Suggestion {
   item: PlaylistItem;
@@ -189,18 +199,24 @@ export async function suggestReplacementsAction(input: unknown): Promise<ActionR
     await limitCaller(who, LIMITS.generate, LIMITS.guestReplaceDay);
     const parsed = replaceInput.parse(input);
     if (parsed.index >= parsed.items.length) throw new z.ZodError([]);
-    const allowance = await allowanceFor(who.user);
+    const sent = parsed.items as ItemOrRef[];
+    const refs = hasItemRefs(sent);
+    // References only point into a saved playlist of the caller's own, at a version it names.
+    if (refs && (!who.user || !parsed.playlistId || parsed.baseVersion === undefined)) throw new z.ZodError([]);
     const flags = await getFeatureFlags();
+    const owned = parsed.playlistId && who.user && (refs || flags.curationV2) ? await getOwnedPlaylist(who.user.id, parsed.playlistId) : null;
+    const items = owned && refs ? (await resolveSentItems(owned, parsed.baseVersion!, sent)).items : (sent as PlaylistItem[]);
+    const allowance = await allowanceFor(who.user);
     // A saved playlist's state is read from the database, never taken from the browser (review
     // finding 3). An unsaved draft has only the copy the server sent it, which replacementsV2
     // re-checks; it can only shape this person's own suggestions.
     let state = flags.curationV2 && !parsed.playlistId ? parsed.curation : undefined;
-    if (flags.curationV2 && parsed.playlistId && who.user) state = (await getOwnedPlaylist(who.user.id, parsed.playlistId)).request?.curation;
+    if (flags.curationV2 && owned) state = owned.request?.curation;
     const suggestions = await withAllowance(allowance, who.subject, "replace", async () => {
       const source = await catalogFor(who.user?.id ?? null);
-      if (state) return replacementsV2({ source, userId: who.user?.id ?? null, flags }, { items: parsed.items as PlaylistItem[], index: parsed.index, state, targetDurationMs: parsed.targetDurationMs });
+      if (state) return replacementsV2({ source, userId: who.user?.id ?? null, flags }, { items, index: parsed.index, state, targetDurationMs: parsed.targetDurationMs });
       const feedback = who.user ? await userFeedback(who.user.id) : undefined;
-      return replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items: parsed.items as PlaylistItem[], seed: Math.floor(Math.random() * 2 ** 31) });
+      return replacementsFor({ source, feedback, maxCalls: 24 }, { ...parsed, items, seed: Math.floor(Math.random() * 2 ** 31) });
     });
     return suggestions.map((s) => ({ item: { track: s.track, locked: false, pinned: false, reason: s.reason } }));
   });

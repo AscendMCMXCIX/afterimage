@@ -23,3 +23,12 @@ export function isUniqueViolation(err: unknown, constraint?: string): boolean {
   }
   return false;
 }
+
+/**
+ * The database ended a statement for taking too long (57014, statement_timeout), a lock wait
+ * (55P03, lock_timeout) or an idle transaction (25P03). Migration 0009 sets these limits.
+ */
+export function isDbTimeout(err: unknown): boolean {
+  const code = pgErrorCode(err);
+  return code === "57014" || code === "55P03" || code === "25P03";
+}

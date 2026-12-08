@@ -41,6 +41,8 @@ export interface FailedResult {
   code?: string;
   ref?: string;
   retryAfterSeconds?: number;
+  /** With code "limit": the account's allowance ran out, not something about this request. */
+  allowance?: boolean;
 }
 
 const here = () => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
@@ -51,7 +53,7 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
   const base = { code, reference: res.ref, retryAfterSeconds: res.retryAfterSeconds };
   switch (code) {
     case "offline":
-      return { ...base, kind: "offline", title: "You're offline", message: "Your device lost its internet connection. Nothing was sent; your changes are still here. Try again once you're back online.", retryable: true };
+      return { ...base, kind: "offline", title: "You're offline", message: opts.write ? "Your device lost its internet connection, so this may or may not have gone through. Your changes are still here: try again once you're back online." : "Your device lost its internet connection. Your changes are still here. Try again once you're back online.", retryable: true };
     case "network":
       return { ...base, kind: "unreachable", title: "Couldn't reach AFTERIMAGE", message: opts.write ? "The connection dropped before we heard back, so this may or may not have gone through. Check, then try again if it didn't." : "The connection dropped before an answer came back. Your changes are still here. Try again in a moment.", retryable: true };
     case "timeout":
@@ -64,6 +66,8 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
       return { ...base, kind: "session", title: "Confirm your age first", message: res.error, retryable: false, fix: { label: "Confirm", href: `/confirm-age?next=${encodeURIComponent(here())}` } };
     case "forbidden":
       return { ...base, kind: "service", title: "Not allowed", message: res.error, retryable: false };
+    case "session_changed":
+      return { ...base, kind: "session", title: "Signed in as someone else", message: "This page was opened by another account. Reload it to carry on as the account that's signed in now.", retryable: false, fix: { label: "Reload", href: here(), reload: true } };
     case "rate_limited":
       return { ...base, kind: "rate_limited", title: "Too many requests", message: res.error || "Please wait a moment before trying again.", retryable: true };
     case "limit":
@@ -73,6 +77,10 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
       return { ...base, kind: "invalid", title: "Check the details", message: res.error, retryable: false };
     case "stale_version":
       return { ...base, kind: "updated", title: "AFTERIMAGE was updated", message: "This page is from the previous version, so it can't save or fetch anything. Reload it to carry on; unsaved playlist edits are kept.", retryable: false, fix: { label: "Reload", href: here(), reload: true } };
+    case "blocked":
+      return { ...base, kind: "timeout", title: "Still waiting for an earlier answer", message: "Something sent from this page earlier hasn't answered yet, and nothing else can be sent until it does. Reload the page to carry on; unsaved playlist edits are kept.", retryable: false, fix: { label: "Reload", href: here(), reload: true } };
+    case "busy":
+      return { ...base, kind: "conflict", title: "Busy right now", message: res.error, retryable: true };
     case "conflict":
       return { ...base, kind: "conflict", title: "Changed somewhere else", message: res.error, retryable: false };
     case "not_found":
@@ -96,5 +104,5 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
 
 /** Codes worth retrying automatically for operations that change nothing. */
 export function isTransient(code: string | undefined): boolean {
-  return code === "network" || code === "timeout" || code === "offline" || code === "provider_unavailable" || code === "internal";
+  return code === "network" || code === "timeout" || code === "offline" || code === "provider_unavailable" || code === "internal" || code === "busy";
 }

@@ -1,0 +1,1083 @@
+{
+  "at": "2026-12-08T10:31:27.867Z",
+  "builds": [
+    "before",
+    "steps",
+    "after"
+  ],
+  "runs": 6,
+  "conditions": "iPhone 13 profile, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit unthrottled, chromium-x4 with the CPU slowed four times (CDP)",
+  "results": {
+    "before": {
+      "open": {
+        "webkit": {
+          "400": {
+            "htmlKB": 1215,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 510,
+              "min": 423,
+              "max": 551,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 970,
+              "min": 783,
+              "max": 1090,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1065,
+              "min": 839,
+              "max": 1171,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 854,
+              "min": 701,
+              "max": 930,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 279,
+              "min": 207,
+              "max": 297,
+              "n": 6
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 521,
+              "min": 431,
+              "max": 563,
+              "n": 6
+            },
+            "lcp": {
+              "median": 521,
+              "min": 431,
+              "max": 563,
+              "n": 6
+            },
+            "cls": null,
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 2961,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 733,
+              "min": 672,
+              "max": 833,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 1566,
+              "min": 1182,
+              "max": 1766,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1700,
+              "min": 1301,
+              "max": 1922,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 1444,
+              "min": 1088,
+              "max": 1576,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 485,
+              "min": 434,
+              "max": 648,
+              "n": 6
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 760,
+              "min": 691,
+              "max": 854,
+              "n": 6
+            },
+            "lcp": {
+              "median": 760,
+              "min": 691,
+              "max": 854,
+              "n": 6
+            },
+            "cls": null,
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "htmlKB": 1215,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 186.3,
+              "min": 166.7,
+              "max": 196.6,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 336.3,
+              "min": 274.2,
+              "max": 389.3,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 389.8,
+              "min": 323.9,
+              "max": 438.4,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 0,
+              "min": 0,
+              "max": 3,
+              "n": 6
+            },
+            "fcp": {
+              "median": 216,
+              "min": 196,
+              "max": 232,
+              "n": 6
+            },
+            "lcp": {
+              "median": 216,
+              "min": 196,
+              "max": 232,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 2961,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 259.6,
+              "min": 216,
+              "max": 269.7,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 501.2,
+              "min": 425.2,
+              "max": 568.2,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 617.1,
+              "min": 483.3,
+              "max": 684.5,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 113.2,
+              "min": 54.6,
+              "max": 142.6,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 67.3,
+              "min": 54.6,
+              "max": 75.2,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 5,
+              "min": 0,
+              "max": 9,
+              "n": 6
+            },
+            "fcp": {
+              "median": 292,
+              "min": 240,
+              "max": 308,
+              "n": 6
+            },
+            "lcp": {
+              "median": 292,
+              "min": 240,
+              "max": 308,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium-x4": {
+          "400": {
+            "htmlKB": 1215,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 255.4,
+              "min": 218.2,
+              "max": 316.5,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 1099.9,
+              "min": 973.3,
+              "max": 1250.9,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1337.9,
+              "min": 1221.2,
+              "max": 1545.2,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 687.6,
+              "min": 493.1,
+              "max": 815,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 176.3,
+              "min": 139.5,
+              "max": 197.6,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 179,
+              "min": 129,
+              "max": 223,
+              "n": 6
+            },
+            "fcp": {
+              "median": 320,
+              "min": 272,
+              "max": 416,
+              "n": 6
+            },
+            "lcp": {
+              "median": 320,
+              "min": 272,
+              "max": 416,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 2961,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 524.8,
+              "min": 323.4,
+              "max": 559.6,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 1756.4,
+              "min": 1581.6,
+              "max": 1994.9,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 2722.2,
+              "min": 2108.2,
+              "max": 3010.8,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 1342.4,
+              "min": 1224.2,
+              "max": 1382.1,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 355.8,
+              "min": 275.6,
+              "max": 411.8,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 651,
+              "min": 508,
+              "max": 677,
+              "n": 6
+            },
+            "fcp": {
+              "median": 532,
+              "min": 332,
+              "max": 668,
+              "n": 6
+            },
+            "lcp": {
+              "median": 556,
+              "min": 352,
+              "max": 668,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {}
+    },
+    "steps": {
+      "open": {
+        "webkit": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 322,
+              "min": 261,
+              "max": 390,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 591,
+              "min": 528,
+              "max": 657,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1024,
+              "min": 898,
+              "max": 1116,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 536,
+              "min": 460,
+              "max": 643,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 186,
+              "min": 146,
+              "max": 198,
+              "n": 6
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 327,
+              "min": 266,
+              "max": 393,
+              "n": 6
+            },
+            "lcp": {
+              "median": 327,
+              "min": 266,
+              "max": 393,
+              "n": 6
+            },
+            "cls": null,
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 324,
+              "min": 297,
+              "max": 337,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 591,
+              "min": 463,
+              "max": 666,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1683,
+              "min": 1381,
+              "max": 1920,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 1205,
+              "min": 945,
+              "max": 1375,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 312,
+              "min": 272,
+              "max": 449,
+              "n": 6
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 328,
+              "min": 301,
+              "max": 341,
+              "n": 6
+            },
+            "lcp": {
+              "median": 328,
+              "min": 301,
+              "max": 341,
+              "n": 6
+            },
+            "cls": null,
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 139.9,
+              "min": 104.5,
+              "max": 190.9,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 287.1,
+              "min": 205.3,
+              "max": 340.8,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 503.8,
+              "min": 438.7,
+              "max": 648.5,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 0,
+              "min": 0,
+              "max": 51.5,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 0,
+              "min": 0,
+              "max": 51.5,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 0,
+              "min": 0,
+              "max": 6,
+              "n": 6
+            },
+            "fcp": {
+              "median": 176,
+              "min": 140,
+              "max": 240,
+              "n": 6
+            },
+            "lcp": {
+              "median": 176,
+              "min": 140,
+              "max": 240,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 140.4,
+              "min": 123.6,
+              "max": 147.9,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 249.9,
+              "min": 202,
+              "max": 312.3,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 706.3,
+              "min": 602.1,
+              "max": 807.8,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 187.5,
+              "min": 152.7,
+              "max": 220.8,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 89,
+              "min": 69.2,
+              "max": 99.7,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 19,
+              "min": 0,
+              "max": 47,
+              "n": 6
+            },
+            "fcp": {
+              "median": 160,
+              "min": 140,
+              "max": 184,
+              "n": 6
+            },
+            "lcp": {
+              "median": 160,
+              "min": 140,
+              "max": 184,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium-x4": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 223.6,
+              "min": 192.8,
+              "max": 280.9,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 852.8,
+              "min": 741.8,
+              "max": 1049.3,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 2050.9,
+              "min": 1594,
+              "max": 2664.6,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 983.9,
+              "min": 764.9,
+              "max": 1241.7,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 168.2,
+              "min": 141.8,
+              "max": 292,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 280,
+              "min": 147,
+              "max": 451,
+              "n": 6
+            },
+            "fcp": {
+              "median": 300,
+              "min": 232,
+              "max": 340,
+              "n": 6
+            },
+            "lcp": {
+              "median": 300,
+              "min": 232,
+              "max": 340,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 208,
+              "min": 193.1,
+              "max": 312,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 792.3,
+              "min": 684.6,
+              "max": 1010.2,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 3037.4,
+              "min": 2617.9,
+              "max": 3424.1,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 1691.6,
+              "min": 1505.4,
+              "max": 1791.8,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 228.1,
+              "min": 202.3,
+              "max": 274.7,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 589,
+              "min": 527,
+              "max": 715,
+              "n": 6
+            },
+            "fcp": {
+              "median": 276,
+              "min": 248,
+              "max": 416,
+              "n": 6
+            },
+            "lcp": {
+              "median": 276,
+              "min": 248,
+              "max": 416,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {}
+    },
+    "after": {
+      "open": {
+        "webkit": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 294,
+              "min": 271,
+              "max": 309,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 553,
+              "min": 460,
+              "max": 608,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 944,
+              "min": 832,
+              "max": 967,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 573,
+              "min": 459,
+              "max": 586,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 182,
+              "min": 162,
+              "max": 197,
+              "n": 6
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 300,
+              "min": 275,
+              "max": 313,
+              "n": 6
+            },
+            "lcp": {
+              "median": 300,
+              "min": 275,
+              "max": 313,
+              "n": 6
+            },
+            "cls": null,
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 276,
+              "min": 251,
+              "max": 308,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 495,
+              "min": 419,
+              "max": 598,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1362,
+              "min": 1195,
+              "max": 1575,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 930,
+              "min": 715,
+              "max": 1086,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 312,
+              "min": 207,
+              "max": 347,
+              "n": 6
+            },
+            "tbtMs": null,
+            "fcp": {
+              "median": 280,
+              "min": 254,
+              "max": 314,
+              "n": 6
+            },
+            "lcp": {
+              "median": 280,
+              "min": 254,
+              "max": 314,
+              "n": 6
+            },
+            "cls": null,
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 128.9,
+              "min": 111,
+              "max": 144.9,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 258.4,
+              "min": 169.5,
+              "max": 270.5,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 424.6,
+              "min": 317.2,
+              "max": 461,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 0,
+              "min": 0,
+              "max": 66.3,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 0,
+              "min": 0,
+              "max": 66.3,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "fcp": {
+              "median": 164,
+              "min": 132,
+              "max": 188,
+              "n": 6
+            },
+            "lcp": {
+              "median": 164,
+              "min": 132,
+              "max": 188,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 146.2,
+              "min": 111.8,
+              "max": 224.7,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 251.9,
+              "min": 199.9,
+              "max": 370.2,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 603.6,
+              "min": 414.7,
+              "max": 686.1,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 59.9,
+              "min": 0,
+              "max": 108.7,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 56.6,
+              "min": 0,
+              "max": 75.6,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "fcp": {
+              "median": 172,
+              "min": 128,
+              "max": 256,
+              "n": 6
+            },
+            "lcp": {
+              "median": 172,
+              "min": 128,
+              "max": 256,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        },
+        "chromium-x4": {
+          "400": {
+            "htmlKB": 410,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 201.1,
+              "min": 164.2,
+              "max": 249.5,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 762.5,
+              "min": 588.6,
+              "max": 898.6,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 1714.5,
+              "min": 1311.1,
+              "max": 2075,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 500.9,
+              "min": 385.2,
+              "max": 724.4,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 146.3,
+              "min": 118.8,
+              "max": 150.1,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 102,
+              "min": 64,
+              "max": 183,
+              "n": 6
+            },
+            "fcp": {
+              "median": 260,
+              "min": 188,
+              "max": 284,
+              "n": 6
+            },
+            "lcp": {
+              "median": 284,
+              "min": 188,
+              "max": 312,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 245.6,
+              "min": 212.9,
+              "max": 276.5,
+              "n": 6
+            },
+            "interactiveMs": {
+              "median": 769.6,
+              "min": 722.4,
+              "max": 976.9,
+              "n": 6
+            },
+            "allRowsMs": {
+              "median": 2127.5,
+              "min": 1883.6,
+              "max": 3163.1,
+              "n": 6
+            },
+            "frameGapMs": {
+              "median": 850.5,
+              "min": 775.2,
+              "max": 1240.8,
+              "n": 6
+            },
+            "longestFrameMs": {
+              "median": 172.4,
+              "min": 148,
+              "max": 299.7,
+              "n": 6
+            },
+            "tbtMs": {
+              "median": 259,
+              "min": 192,
+              "max": 443,
+              "n": 6
+            },
+            "fcp": {
+              "median": 276,
+              "min": 188,
+              "max": 328,
+              "n": 6
+            },
+            "lcp": {
+              "median": 320,
+              "min": 276,
+              "max": 364,
+              "n": 6
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 6
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {}
+    }
+  }
+}

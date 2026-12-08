@@ -17,7 +17,7 @@ The detailed steps are in docs/DEPLOYMENT.md, "First deployment". Migrations, th
   - User Management: your own Spotify account, then each tester (Development Mode allows 5 people, you included).
 - [ ] **3. Keep the Client Secret out of chat, files and commits.** It goes only into Vercel → the project → Settings → Environment Variables, as `SPOTIFY_CLIENT_SECRET`, marked Sensitive, for Production. A development session never needs to see it.
 - [ ] **4. Your Spotify username** (spotify.com/account → Edit profile → Username) goes into Vercel as `OWNER_SPOTIFY_USER_IDS`, beside `SPOTIFY_CLIENT_ID`.
-- [x] **5. Supabase** (Free plan, no card; done 7 December 2026, project in Tokyo): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself). Revoke the token after the deployment works.
+- [x] **5. Supabase** (Free plan, no card; done 7 December 2026 in Tokyo; replaced 8 December 2026 by a project in Sydney): sign in with GitHub and generate an access token for the session's secure form (or create the project yourself). Revoke the token after the deployment works.
 - [x] **6. Vercel** (done 7 December 2026; the session set `DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET` and `APP_URL`): the `afterimage` project already exists, in the account that hosts UNIIVERSE (free allowances are shared: watch Vercel → Usage). Create a 7-day token for the session's secure form so it can set the generated secrets; revoke it straight after, since a Hobby token reaches every project on the account.
 - [ ] **7. Deploy:** merge pull request #1 yourself once CI is green (Hobby deploys only commits you authored, and the merge is yours), then check `/api/health`.
 - [ ] **8. Sign in** from the preview page ("Sign in with Spotify"), then invite testers from Owner → Invites and send each code privately.
@@ -146,6 +146,12 @@ ChatGPT, on your own ChatGPT Plus plan, is AFTERIMAGE's only creative AI. Detail
 - [ ] **44. Then set the variables in Vercel** (Settings → Environment Variables, Production): `CHATGPT_OAUTH_CLIENT_ID`, `CHATGPT_OAUTH_REDIRECT_URI` (the callback above), `CHATGPT_OAUTH_SCOPES` if OpenAI names specific scopes, `CHATGPT_OAUTH_CLIENT_SECRET` only for a confidential client (marked Sensitive), and `CHATGPT_PLAN_USAGE_APPROVED=1`. Never paste any of them into a chat, a file or a commit.
 - [ ] **45. Ask a session to finish the connection** (docs/CHATGPT.md, "Still to build after approval"): sign-in routes, encrypted token storage with a migration, the model picker and "Make with ChatGPT". It isn't working until a real request on the deployed site completes. The privacy policy is updated before it is switched on.
 - [ ] **46. Optional tidy-up:** if `ANTHROPIC_API_KEY` was ever added in Vercel, delete it. It is never used.
+
+## Reliability, Phase 2 (added 8 December 2026)
+
+Nothing here needs a credential or money. Details in docs/RELIABILITY.md.
+
+- [ ] **47. Run the owner acceptance test** (docs/OWNER_ACCEPTANCE.md) on your iPhone once the release is deployed. It takes about 25 minutes in one sitting. It writes only to one new playlist that the test itself creates, "AFTERIMAGE test". When you're done, send back "all as expected", or the step numbers that weren't.
 
 ## Approvals needed before any spending
 

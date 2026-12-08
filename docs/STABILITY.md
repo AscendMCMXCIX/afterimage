@@ -104,7 +104,123 @@ Differences under about 50 ms on the short pages are within run-to-run noise. Ev
 
 **Simultaneous use, local** (`scripts/perf/load.cjs`: 25 demo members × 4 rounds of pages, search, generation, saves and imports, all at once): 600 requests and 0 failures, before and after. Generation p50 was 1.8 s and p95 2.2–2.5 s; page p95 was 1.3–1.9 s. The differences are within noise: this checks that nothing fails or duplicates under concurrency, not speed.
 
-**Production before** (old build 5088d3e): Home (served as /preview) LCP 2,264 ms and TTFB 1,378 ms in throttled Chromium; privacy LCP 1,360 ms. WebKit: 485 and 941 ms. The after-deployment figures are in the pull request and the final report.
+**Production, public pages** (https://afterimage-phi.vercel.app; signed-out pages only, as the scripts have no sign-in; same conditions as above). Before: build 5088d3e. After: 95232d7, deployed 7 December 2026.
+
+| Page | Engine | LCP before → after | TTFB before → after | INP before → after | CLS |
+|---|---|---|---|---|---|
+| Home (served as /preview) | chromium-mobile | 2,264 → 1,008 ms | 1,378 → 466 ms | 64 → 40 ms | 0 |
+| Privacy | chromium-mobile | 1,360 → 960 ms | 306 → 293 ms | 96 → 24 ms | 0 |
+| Home | webkit | 485 → 436 ms | | 16 → 9 ms | n/a |
+| Privacy | webkit | 941 → 621 ms | | 16 → 9 ms | n/a |
+
+Five loads per page against a serverless deployment: a cold start in either run moves these figures by hundreds of milliseconds, so take them as "within target, and not slower", not as a measured speed-up. After the deployment, the public pages had no sideways scroll at 320 and 430 px in WebKit and no page errors.
+
+## Long playlists (second pass)
+
+A playlist holds up to 1,000 tracks, and one in production holds over 400. Opening one in WebKit still spent about a second parsing and hydrating every row. Every Save, Replace and Fill uploaded the whole list, at about 500 bytes a track: 482 KB for 1,000 tracks, against the 1 MB limit on a request. Nothing was removed or restyled.
+
+**What changed.**
+
+- **Opening** (`src/components/editor/editor.tsx`, TrackList):
+  - The server renders, and the page hydrates, the first 60 rows.
+  - The rest arrive after hydration in four growing steps (60 → 150 → 375 → 938 → all). The steps render as transitions, so a tap or key pressed meanwhile is handled first.
+  - Until then, a spacer exactly as tall as the missing rows (`track-rows-pending` in `src/app/globals.css`) keeps the list at its full height. Nothing moves (CLS 0), and a reload deep in the list returns to the same row.
+  - Nothing is virtualised: every row ends up in the page, so drag and drop, find in page, keyboard moves and the row menus reach every row.
+  - dnd-kit's sortable context gets every row's id from the start. This keeps the rows already in from being re-rendered at each step.
+- **Saving** (`src/lib/item-refs.ts`, `resolveSentItems` in `src/server/playlists.ts`):
+  - A track unchanged from the version the editor holds is sent as a reference: its position in that version and its id, with its lock and pin.
+  - The server reads that version of the member's own playlist, checks that each reference names the track at that position, and stores that stored track with the sent lock and pin.
+  - It refuses as a conflict, writing nothing:
+    - a reference past the end of the version;
+    - a reference naming another track;
+    - a reference into a version no longer kept.
+  - New or changed tracks still go whole.
+  - This covers Save, Replace, Fill and applying a Refresh or Rebuild preview. A draft's first save and a guest's Replace send whole lists, since there is no stored version to point to.
+  - Order, repeated tracks, durations, the length check, the 1,000-track limit, idempotency keys and version conflicts behave as before.
+- **Server-component payload:** each track appears once in the page's payload. It was left as it is.
+
+**Measurements** (`scripts/perf/long-playlist.cjs`; files in `docs/research/perf/phase2/`). Conditions:
+
+- local production builds in demo mode on the same 4-core VM, which other work was also using;
+- iPhone 13 profile;
+- each figure is the median of 6 opens, with the range across those opens;
+- the builds' runs were interleaved, so load from other work fell on all of them;
+- "before" is the branch before this pass;
+- Chromium and WebKit run unthrottled. "Chromium ×4" slows the CPU four times, closer to a phone.
+
+Columns:
+
+- **First rows:** time to the first rows painted.
+- **Usable:** time until the page has hydrated, so the first row's menu and drag handle work.
+- **All rows:** time until every row is in the page and hydrated.
+- **Main thread held:** the total length of the gaps over 50 ms between painted frames, from the first frame until a second after All rows. During those gaps the page could neither draw nor answer a tap.
+- **TBT:** Chromium's total blocking time over the same window.
+
+| 1,000 tracks | First rows | Usable | All rows | Main thread held | Longest frame |
+|---|---|---|---|---|---|
+| WebKit | 733 → **276 ms** | 1,566 → **495 ms** | 1,700 → 1,362 ms | 1,444 → 930 ms | 485 → 312 ms |
+| Chromium | 260 → 146 ms | 501 → 252 ms | 617 → 604 ms | 113 → 60 ms (TBT 5 → 0) | 67 → 57 ms |
+| Chromium ×4 | 525 → 246 ms | 1,756 → 770 ms | 2,722 → 2,128 ms | 1,342 → 850 ms (TBT 651 → 259) | 356 → 172 ms |
+
+| 400 tracks | First rows | Usable | All rows | Main thread held | Longest frame |
+|---|---|---|---|---|---|
+| WebKit | 510 → 294 ms | 970 → 553 ms | 1,065 → 944 ms | 854 → 573 ms | 279 → 182 ms |
+| Chromium | 186 → 129 ms | 336 → 258 ms | 390 → 425 ms | 0 → 0 ms | 0 → 0 ms |
+| Chromium ×4 | 255 → 201 ms | 1,100 → 762 ms | **1,338 → 1,714 ms** | 688 → 501 ms (TBT 179 → 102) | 176 → 146 ms |
+
+- **Ranges.** The ranges overlap little for First rows and Usable. They overlap a lot for All rows, apart from WebKit at 1,000.
+- **Steady state.** CLS was 0 in every Chromium run, and the page's element count once every row is in is unchanged.
+- **Extra work.** The steps add work after the page is usable: with the CPU ×4 a 400-track playlist takes about 0.4 s longer to have every row.
+- **An earlier stepped build.** A build that also changed the sortable context at each step did more work: Chromium ×4 at 1,000 tracks took 3,037 ms for All rows and 589 ms TBT, in the same run. It is kept in the file as "steps".
+- **The page's HTML:**
+  - 400 tracks: 1,215 → 410 KB.
+  - 1,000 tracks: 2,961 → 741 KB, or 78 → 30 KB compressed.
+
+Edits to a 1,000-track playlist, median of 6 rounds, click or key to the next paint:
+
+| 1,000 tracks | Remove | Undo | Optimise order | Move to top | Keyboard move |
+|---|---|---|---|---|---|
+| WebKit | 136 → 127 ms | 175 → 166 ms | 831 → 774 ms | 863 → 793 ms | 213 → 224 ms |
+| Chromium | 148 → 160 ms | 164 → 184 ms | 335 → 295 ms | 224 → 235 ms | 193 → 155 ms |
+
+These are within run-to-run noise either way: editing is unchanged once every row is in.
+
+Saves:
+
+| Tracks | Save request | Time to save, one sample |
+|---|---|---|
+| 1,000 | 482 → 64 KB | WebKit 1,003 → 981 ms, Chromium 681 → 467 ms |
+| 400 | 193 → 26 KB | |
+
+**Page vitals.** The 400-track page in `scripts/perf/vitals.cjs`, p75 of 5 loads. These runs are not interleaved; two before-and-after pairs were taken, the second on the final build:
+
+- chromium-mobile:
+  - LCP 796 → 688 ms and 780 → 768 ms. On a throttled network the list barely moves LCP.
+  - INP 72 → 48 ms and 72 → 56 ms.
+- WebKit: LCP 583 → 354 ms and 458 → 252 ms.
+
+Every page stayed inside the targets.
+
+**Tests.**
+
+- `src/lib/item-refs.test.ts`:
+  - references round-trip through removes, moves, lock changes and inserts;
+  - repeated copies;
+  - bad references are refused;
+  - a 1,000-track list is over 600 KB whole and under 80 KB as references.
+- `tests/db/compact-saves.test.ts`:
+  - a 1,000-track save with references stores the same list as the whole one, at under a fifth of the size;
+  - repeated copies keep their locks;
+  - idempotency keys and stale versions;
+  - the length check sees referenced durations;
+  - Replace and applying a preview;
+  - refusals, with nothing written: references past the end, at another track's position, to another member's track or to a version no longer kept; references in a draft save; another member's playlist.
+- `tests/db/authorization.test.ts`: the reference forms of update, apply and Replace on another member's playlist.
+- `e2e/long-playlist.spec.ts`, on phone, iPhone WebKit and desktop:
+  - a 400-track playlist's first HTML holds some rows at full height, and nothing moves;
+  - a reload at row 300 returns there;
+  - a keyboard move and a row menu at the end of the list;
+  - a 1,000-track save sends under 120 KB and keeps every track.
 
 ## Tests added
 
@@ -136,15 +252,20 @@ Each regression test was checked to fail on the code before its fix, where pract
 
 - **No real iPhone has run any of this.** Playwright's WebKit is Safari's engine, not an iPhone. Home Screen mode, real suspension, memory pressure, the keyboard and cellular networks are untested.
 - **Real Spotify flows are unverified.** Every test uses the demo provider. Spotify behaviour (matching, rate limits, imports from a real account) is shown only by production's own records, not by tests.
-- **WebKit still takes about 0.9 s of main-thread work to open a 400-track playlist.** Most of it is parsing and hydrating 400 rows. Rendering fewer rows at first (virtualisation) would change drag and drop and find-in-page, so it wasn't done.
+- **Long playlists arrive in steps.** For a while after a 1,000-track playlist becomes usable (median about 0.9 s in WebKit, and 1.4 s in Chromium with the CPU slowed four times):
+  - find in page and a screen reader's count of the list see only the rows already in;
+  - a drag reaches only those rows.
+
+  Drags started during the steps landed where expected in Chromium and WebKit, by keyboard and pointer.
+- **The spacer assumes the row height.** It assumes a row is 53 px (52 px for the last). A change to a row's height must change `track-rows-pending`; `e2e/long-playlist.spec.ts` fails if the list's first height differs from its final one.
+- **A reference into a pruned version is a conflict.** Replace or Fill in an editor whose version has been pruned since it opened is refused as a conflict. Saves already required the current version. A preview saved as a new playlist sends its tracks whole, so it still works after the original has moved on.
 - **Tracked for later:**
-  - a per-playlist lease on Spotify writes (Sync and a scheduled refresh are kept apart by snapshot checks, not a lock);
-  - a database statement timeout;
-  - Save, Replace and Fill upload the whole list;
+  - ~~a per-playlist lease on Spotify writes~~ and ~~a database statement timeout~~: done in Phase 2 (RELIABILITY.md);
+  - a draft's first save uploads the whole list (a saved playlist's later writes send references);
   - the share link's clipboard fallback;
   - the genre lexicon's bundle size;
   - unsaved edits are kept in the tab (sessionStorage), not across a closed tab;
-  - the import queue doesn't survive a reload, and a quota error doesn't pause it.
+  - ~~the import queue doesn't survive a reload, and a quota error doesn't pause it~~: done since; it is kept in localStorage per person, runs in one tab at a time, and an allowance refusal stops the rest (src/lib/import-queue-sync.ts).
 
 ## Checking a deployment
 

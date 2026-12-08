@@ -32,6 +32,7 @@ export function recordOp(operation: string, outcome: string, ms: number): void {
           slow: sql`${schema.opMetrics.slow} + ${slow}`,
         },
       }),
+    "op_metrics",
   );
 }
 

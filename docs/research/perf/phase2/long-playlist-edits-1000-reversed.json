@@ -1,0 +1,209 @@
+{
+  "at": "2026-12-08T10:08:19.705Z",
+  "builds": [
+    "after",
+    "before"
+  ],
+  "runs": 5,
+  "conditions": "iPhone 13 profile, unthrottled, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit",
+  "results": {
+    "after": {
+      "open": {},
+      "edits": {
+        "webkit": {
+          "1000": {
+            "remove": {
+              "median": 127,
+              "min": 90,
+              "max": 205,
+              "n": 6
+            },
+            "undo": {
+              "median": 166,
+              "min": 141,
+              "max": 219,
+              "n": 6
+            },
+            "redo": {
+              "median": 144,
+              "min": 90,
+              "max": 147,
+              "n": 6
+            },
+            "optimise": {
+              "median": 774,
+              "min": 732,
+              "max": 998,
+              "n": 6
+            },
+            "moveToTop": {
+              "median": 793,
+              "min": 672,
+              "max": 891,
+              "n": 6
+            },
+            "keyboardMove": {
+              "median": 224,
+              "min": 196,
+              "max": 278,
+              "n": 6
+            },
+            "save": [
+              {
+                "ms": 981,
+                "bodyKB": 63.8
+              }
+            ],
+            "errors": []
+          }
+        },
+        "chromium": {
+          "1000": {
+            "remove": {
+              "median": 159.7,
+              "min": 132.8,
+              "max": 197.9,
+              "n": 6
+            },
+            "undo": {
+              "median": 183.5,
+              "min": 171.1,
+              "max": 263.2,
+              "n": 6
+            },
+            "redo": {
+              "median": 166.6,
+              "min": 113.4,
+              "max": 228.6,
+              "n": 6
+            },
+            "optimise": {
+              "median": 294.7,
+              "min": 239.7,
+              "max": 331.1,
+              "n": 6
+            },
+            "moveToTop": {
+              "median": 234.7,
+              "min": 171.1,
+              "max": 282.8,
+              "n": 6
+            },
+            "keyboardMove": {
+              "median": 154.7,
+              "min": 110.8,
+              "max": 234.6,
+              "n": 6
+            },
+            "save": [
+              {
+                "ms": 467,
+                "bodyKB": 63.8
+              }
+            ],
+            "errors": []
+          }
+        }
+      }
+    },
+    "before": {
+      "open": {},
+      "edits": {
+        "webkit": {
+          "1000": {
+            "remove": {
+              "median": 136,
+              "min": 75,
+              "max": 209,
+              "n": 6
+            },
+            "undo": {
+              "median": 175,
+              "min": 125,
+              "max": 233,
+              "n": 6
+            },
+            "redo": {
+              "median": 117,
+              "min": 79,
+              "max": 155,
+              "n": 6
+            },
+            "optimise": {
+              "median": 831,
+              "min": 664,
+              "max": 914,
+              "n": 6
+            },
+            "moveToTop": {
+              "median": 863,
+              "min": 596,
+              "max": 907,
+              "n": 6
+            },
+            "keyboardMove": {
+              "median": 213,
+              "min": 172,
+              "max": 331,
+              "n": 6
+            },
+            "save": [
+              {
+                "ms": 1003,
+                "bodyKB": 482.2
+              }
+            ],
+            "errors": []
+          }
+        },
+        "chromium": {
+          "1000": {
+            "remove": {
+              "median": 148,
+              "min": 89.8,
+              "max": 155.9,
+              "n": 6
+            },
+            "undo": {
+              "median": 163.5,
+              "min": 133.9,
+              "max": 224.7,
+              "n": 6
+            },
+            "redo": {
+              "median": 160.3,
+              "min": 98.5,
+              "max": 195.8,
+              "n": 6
+            },
+            "optimise": {
+              "median": 335.3,
+              "min": 276.7,
+              "max": 436.1,
+              "n": 6
+            },
+            "moveToTop": {
+              "median": 224,
+              "min": 174.9,
+              "max": 231.4,
+              "n": 6
+            },
+            "keyboardMove": {
+              "median": 193.1,
+              "min": 120.3,
+              "max": 231.6,
+              "n": 6
+            },
+            "save": [
+              {
+                "ms": 681,
+                "bodyKB": 482.2
+              }
+            ],
+            "errors": []
+          }
+        }
+      }
+    }
+  }
+}

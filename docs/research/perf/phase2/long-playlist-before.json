@@ -1,0 +1,362 @@
+{
+  "at": "2026-12-08T09:28:55.366Z",
+  "label": "before",
+  "runs": 5,
+  "conditions": "iPhone 13 profile, unthrottled, local production build in demo mode; Chromium and WebKit",
+  "results": {
+    "open": {
+      "webkit": {
+        "400": {
+          "htmlKB": 1218,
+          "rscKB": 212,
+          "blockedMs": {
+            "median": 954,
+            "min": 712,
+            "max": 1075,
+            "n": 5
+          },
+          "longestMs": {
+            "median": 332,
+            "min": 286,
+            "max": 466,
+            "n": 5
+          },
+          "allRowsMs": {
+            "median": 989,
+            "min": 938,
+            "max": 1277,
+            "n": 5
+          },
+          "fcp": {
+            "median": 532,
+            "min": 459,
+            "max": 684,
+            "n": 5
+          },
+          "lcp": {
+            "median": 532,
+            "min": 459,
+            "max": 684,
+            "n": 5
+          },
+          "cls": null,
+          "dom": 9884,
+          "rows": 400,
+          "errors": []
+        },
+        "1000": {
+          "htmlKB": 2983,
+          "rscKB": 505,
+          "blockedMs": {
+            "median": 1943,
+            "min": 1566,
+            "max": 2102,
+            "n": 5
+          },
+          "longestMs": {
+            "median": 617,
+            "min": 534,
+            "max": 711,
+            "n": 5
+          },
+          "allRowsMs": {
+            "median": 1870,
+            "min": 1569,
+            "max": 2078,
+            "n": 5
+          },
+          "fcp": {
+            "median": 896,
+            "min": 749,
+            "max": 953,
+            "n": 5
+          },
+          "lcp": {
+            "median": 896,
+            "min": 749,
+            "max": 953,
+            "n": 5
+          },
+          "cls": null,
+          "dom": 24397,
+          "rows": 1000,
+          "errors": []
+        }
+      },
+      "chromium": {
+        "400": {
+          "htmlKB": 1218,
+          "rscKB": 212,
+          "blockedMs": {
+            "median": 202.4,
+            "min": 128.5,
+            "max": 229.3,
+            "n": 5
+          },
+          "longestMs": {
+            "median": 110.8,
+            "min": 69.7,
+            "max": 150.5,
+            "n": 5
+          },
+          "allRowsMs": {
+            "median": 466.8,
+            "min": 380.1,
+            "max": 511.8,
+            "n": 5
+          },
+          "fcp": {
+            "median": 264,
+            "min": 212,
+            "max": 280,
+            "n": 5
+          },
+          "lcp": {
+            "median": 264,
+            "min": 212,
+            "max": 280,
+            "n": 5
+          },
+          "cls": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "n": 5
+          },
+          "dom": 9884,
+          "rows": 400,
+          "errors": []
+        },
+        "1000": {
+          "htmlKB": 2983,
+          "rscKB": 505,
+          "blockedMs": {
+            "median": 304.3,
+            "min": 202.4,
+            "max": 394.3,
+            "n": 5
+          },
+          "longestMs": {
+            "median": 96.7,
+            "min": 71.4,
+            "max": 125.3,
+            "n": 5
+          },
+          "allRowsMs": {
+            "median": 651.3,
+            "min": 553.5,
+            "max": 714.3,
+            "n": 5
+          },
+          "fcp": {
+            "median": 296,
+            "min": 272,
+            "max": 336,
+            "n": 5
+          },
+          "lcp": {
+            "median": 296,
+            "min": 272,
+            "max": 336,
+            "n": 5
+          },
+          "cls": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "n": 5
+          },
+          "dom": 24397,
+          "rows": 1000,
+          "errors": []
+        }
+      }
+    },
+    "edits": {
+      "webkit": {
+        "400": {
+          "remove": {
+            "median": 70,
+            "min": 65,
+            "max": 85,
+            "n": 3
+          },
+          "undo": {
+            "median": 91,
+            "min": 67,
+            "max": 100,
+            "n": 3
+          },
+          "redo": {
+            "median": 48,
+            "min": 44,
+            "max": 57,
+            "n": 3
+          },
+          "optimise": {
+            "median": 323,
+            "min": 301,
+            "max": 429,
+            "n": 3
+          },
+          "moveToTop": {
+            "median": 334,
+            "min": 250,
+            "max": 358,
+            "n": 3
+          },
+          "keyboardMove": {
+            "median": 128,
+            "min": 117,
+            "max": 196,
+            "n": 3
+          },
+          "save": [
+            {
+              "ms": 458,
+              "bodyKB": 193.8
+            }
+          ],
+          "errors": []
+        },
+        "1000": {
+          "remove": {
+            "median": 111,
+            "min": 99,
+            "max": 134,
+            "n": 3
+          },
+          "undo": {
+            "median": 178,
+            "min": 137,
+            "max": 218,
+            "n": 3
+          },
+          "redo": {
+            "median": 91,
+            "min": 87,
+            "max": 127,
+            "n": 3
+          },
+          "optimise": {
+            "median": 788,
+            "min": 653,
+            "max": 866,
+            "n": 3
+          },
+          "moveToTop": {
+            "median": 626,
+            "min": 622,
+            "max": 630,
+            "n": 3
+          },
+          "keyboardMove": {
+            "median": 239,
+            "min": 184,
+            "max": 269,
+            "n": 3
+          },
+          "save": [
+            {
+              "ms": 1000,
+              "bodyKB": 486.7
+            }
+          ],
+          "errors": []
+        }
+      },
+      "chromium": {
+        "400": {
+          "remove": {
+            "median": 59.2,
+            "min": 40.6,
+            "max": 85,
+            "n": 3
+          },
+          "undo": {
+            "median": 83.1,
+            "min": 58,
+            "max": 109,
+            "n": 3
+          },
+          "redo": {
+            "median": 53.1,
+            "min": 49.8,
+            "max": 72.3,
+            "n": 3
+          },
+          "optimise": {
+            "median": 110.7,
+            "min": 106.5,
+            "max": 133.2,
+            "n": 3
+          },
+          "moveToTop": {
+            "median": 74.6,
+            "min": 68.7,
+            "max": 80.8,
+            "n": 3
+          },
+          "keyboardMove": {
+            "median": 74.4,
+            "min": 62.2,
+            "max": 94.7,
+            "n": 3
+          },
+          "save": [
+            {
+              "ms": 365,
+              "bodyKB": 193.8
+            }
+          ],
+          "errors": []
+        },
+        "1000": {
+          "remove": {
+            "median": 142.7,
+            "min": 100.5,
+            "max": 150.6,
+            "n": 3
+          },
+          "undo": {
+            "median": 144.5,
+            "min": 138.1,
+            "max": 166.5,
+            "n": 3
+          },
+          "redo": {
+            "median": 134.3,
+            "min": 113.4,
+            "max": 147.5,
+            "n": 3
+          },
+          "optimise": {
+            "median": 304.1,
+            "min": 263.7,
+            "max": 331.2,
+            "n": 3
+          },
+          "moveToTop": {
+            "median": 208.9,
+            "min": 203.9,
+            "max": 224.7,
+            "n": 3
+          },
+          "keyboardMove": {
+            "median": 173.8,
+            "min": 139.1,
+            "max": 213.8,
+            "n": 3
+          },
+          "save": [
+            {
+              "ms": 475,
+              "bodyKB": 486.7
+            }
+          ],
+          "errors": []
+        }
+      }
+    }
+  }
+}

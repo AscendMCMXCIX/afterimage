@@ -3,7 +3,7 @@
   configure before these pages are published to anyone outside the private preview
   (docs/COMPLIANCE.md → Launch checklist).
 */
-export const LAST_UPDATED = "7 December 2026";
+export const LAST_UPDATED = "8 December 2026";
 export const PRODUCT = "AFTERIMAGE";
 export const OWNER_NAME = "[Owner legal name]";
 export const CONTACT_EMAIL = "privacy@[your-domain]";

@@ -1,14 +1,58 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callAction } from "./call-action";
+import { callAction, noteNavigation } from "./call-action";
 import { getConnectivity, resetConnectivity } from "./connectivity";
 
 afterEach(() => {
+  noteNavigation();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   resetConnectivity();
 });
 
 describe("callAction", () => {
+  it("answers at once while an earlier action is still unanswered past its time limit (Next sends one at a time)", async () => {
+    vi.useFakeTimers();
+    let answer!: (r: { ok: true; data: number }) => void;
+    const first = callAction(() => new Promise<{ ok: true; data: number }>((r) => (answer = r)), { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await first).toMatchObject({ code: "timeout" });
+    // Before, this waited out its own 45 s behind the first and then said "This took too long".
+    const second = vi.fn(async () => ({ ok: true as const, data: 2 }));
+    expect(await callAction(second)).toMatchObject({ ok: false, code: "blocked" });
+    expect(second).not.toHaveBeenCalled();
+    // The first finally answers: the page works again.
+    answer({ ok: true, data: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await callAction(second)).toEqual({ ok: true, data: 2 });
+  });
+
+  it("forgets an unanswered action after a navigation, which drops it from Next's queue", async () => {
+    vi.useFakeTimers();
+    void callAction(() => new Promise<never>(() => {}), { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await callAction(async () => ({ ok: true as const, data: 1 }))).toMatchObject({ code: "blocked" });
+    noteNavigation();
+    expect(await callAction(async () => ({ ok: true as const, data: 1 }))).toEqual({ ok: true, data: 1 });
+  });
+
+  it("doesn't let fetch-based work (not queued by Next) block server actions, or be blocked", async () => {
+    vi.useFakeTimers();
+    void callAction(() => new Promise<never>(() => {}), { timeoutMs: 1000, queued: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await callAction(async () => ({ ok: true as const, data: 1 }))).toEqual({ ok: true, data: 1 });
+    void callAction(() => new Promise<never>(() => {}), { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await callAction(async () => ({ ok: true as const, data: 2 }), { queued: false })).toEqual({ ok: true, data: 2 });
+  });
+
+  it("doesn't count an action that answered after the race as unanswered", async () => {
+    vi.useFakeTimers();
+    const res = await callAction(async () => ({ ok: true as const, data: 1 }), { timeoutMs: 1000 });
+    expect(res.ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await callAction(async () => ({ ok: true as const, data: 3 }))).ok).toBe(true);
+  });
+
   it("passes a result through", async () => {
     expect(await callAction(async () => ({ ok: true as const, data: 1 }))).toEqual({ ok: true, data: 1 });
   });

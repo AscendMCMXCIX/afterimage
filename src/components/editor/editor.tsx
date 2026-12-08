@@ -74,6 +74,8 @@ import { DURATION_PRESETS, durationOptions } from "./durations";
 import { useDeferredWrite } from "./use-deferred-write";
 import { rowKeys } from "./row-keys";
 import { cn } from "@/lib/cn";
+import { toItemRefs, type ItemOrRef } from "@/lib/item-refs";
+import { addLostSave, LOST_ANSWER_CODES, reaskOutcome } from "./lost-saves";
 
 /*
   The playlist editor, used for fresh drafts (guest or signed in) and for saved playlists.
@@ -107,7 +109,32 @@ interface StoredEdits {
   name: string;
   description: string;
   list: { items: PlaylistItem[]; targetDurationMs: number };
+  /** Saves whose answer was lost, with their keys: asked again to learn whether one went through (LostSave). */
+  lostSaves?: { key: string; update: Record<string, unknown> }[];
 }
+
+/*
+  A save of a saved playlist whose answer was lost (a dropped connection, a timeout): it may have
+  gone through. Kept, with its idempotency key, until its outcome is known. Asking again with the
+  same key and request returns the first answer without saving twice (src/server/idempotency.ts),
+  so when the next save is refused as a conflict, or kept edits find a newer version after a
+  reload, the lost save is asked again: if that newer version is its own, the edits made since
+  follow it instead of being reported as "changed elsewhere" and thrown away.
+
+  Several can be waiting (a second save lost before the first was resolved). They all started from
+  the same version, so at most one went through: asking the others again only refuses them, as
+  the playlist has moved on since. A save is kept here only while its outcome is unknown: one the
+  server refused, or that was never sent, is not.
+*/
+interface LostSave {
+  key: string;
+  update: Record<string, unknown>;
+  sent: { list: ListState; name: string; description: string };
+}
+// Answers that leave a save's outcome unknown (src/components/editor/lost-saves.ts). Not "blocked":
+// that request was never sent, and the earlier one it waited on is the lost save. "offline" counts:
+// the device lost its connection after the request may have left (an iPhone changing networks).
+const LOST_ANSWER = LOST_ANSWER_CODES;
 
 export const DRAFT_STORAGE_KEY = "afterimage:draft:v1";
 /** The Create form's inputs (src/components/create/create-flow.tsx); cleared once its draft is saved. */
@@ -152,6 +179,14 @@ interface ListState {
   targetDurationMs: number;
 }
 
+/**
+ * The track list Replace and Fill send. For a saved playlist, tracks it already holds go as
+ * references to the version this editor has saved (src/lib/item-refs.ts); a draft sends them whole.
+ */
+function sentList(items: PlaylistItem[], at: { props: EditorProps; saved: { list: ListState }; version: number }): { items: ItemOrRef[]; baseVersion?: number } {
+  return at.props.mode === "saved" ? { items: toItemRefs(items, at.saved.list.items), baseVersion: at.version } : { items };
+}
+
 export function Editor(props: EditorProps) {
   const router = useRouter();
   const history = useHistory<ListState>({
@@ -179,6 +214,9 @@ export function Editor(props: EditorProps) {
   // One key per intent: pressing Save again after a lost answer, with nothing changed, sends the
   // same key; any change to what is saved is a new intent.
   const saveKey = useIntentKey();
+  const [lostSaves, setLostSaves] = React.useState<LostSave[]>([]);
+  // Kept edits waiting for (or kept after) a check that couldn't finish: not removed while the editor is clean.
+  const keepStored = React.useRef(false);
   const [restoredEdits, setRestoredEdits] = React.useState(false);
   const [showReasons, setShowReasons] = React.useState(false);
   const [detailsOpen, setDetailsOpen] = React.useState(props.mode === "draft");
@@ -193,9 +231,9 @@ export function Editor(props: EditorProps) {
   const kinds = React.useRef(new Set<string>());
   // The latest list and props, for the callbacks that keep their identity across renders. Updated
   // as each render commits, before any event can reach those callbacks.
-  const latest = React.useRef({ list: history.value, props });
+  const latest = React.useRef({ list: history.value, props, saved, version });
   React.useLayoutEffect(() => {
-    latest.current = { list: history.value, props };
+    latest.current = { list: history.value, props, saved, version };
   });
   const { commit: commitHistory, update: updateHistory, undo, redo } = history;
 
@@ -218,14 +256,17 @@ export function Editor(props: EditorProps) {
   if (propVersion !== seenVersion) {
     setSeenVersion(propVersion);
     if (propVersion !== version) {
-      if (dirty) setConflict(true);
-      else {
+      // With a lost save waiting, the newer version may be its own: the next save finds out (save()).
+      if (dirty) {
+        if (lostSaves.length === 0) setConflict(true);
+      } else {
         const list = { items: props.items, targetDurationMs: props.targetDurationMs };
         history.reset(list);
         setSaved({ list, name: props.name, description: props.description });
         setName(props.name);
         setDescription(props.description);
         setVersion(propVersion);
+        if (lostSaves.length) setLostSaves([]);
       }
     }
   }
@@ -236,14 +277,43 @@ export function Editor(props: EditorProps) {
     try {
       const raw = sessionStorage.getItem(editsKey(playlistId));
       const kept = raw ? (JSON.parse(raw) as StoredEdits) : null;
+      const restore = (k: StoredEdits) => {
+        history.commit(k.list, "unsaved edits");
+        setName(k.name);
+        setDescription(k.description);
+        setRestoredEdits(true);
+      };
       if (kept && kept.version === propVersion && Array.isArray(kept.list?.items)) {
         // sessionStorage exists only in the browser, so kept edits come back once after hydration.
-        /* eslint-disable react-hooks/set-state-in-effect */
-        history.commit(kept.list, "unsaved edits");
-        setName(kept.name);
-        setDescription(kept.description);
-        setRestoredEdits(true);
-        /* eslint-enable react-hooks/set-state-in-effect */
+        restore(kept);
+      } else if (kept && kept.lostSaves?.length && kept.version < propVersion && Array.isArray(kept.list?.items)) {
+        // A newer version than the edits started from: if it is one of their own lost saves, they
+        // follow it. Until that is known, the kept edits stay stored.
+        keepStored.current = true;
+        const asks = [...kept.lostSaves].reverse();
+        void (async () => {
+          let unknown = false;
+          for (const { key, update } of asks) {
+            const res = await callAction(() => updatePlaylistAction({ ...update, idempotencyKey: key }), { timeoutMs: 20_000 });
+            // Edited since the page opened: the new edits replace what was kept; leave them be.
+            if (!keepStored.current) return;
+            const outcome = reaskOutcome(res);
+            if (outcome === "went-through") {
+              keepStored.current = false;
+              if (res.ok && res.data.version === propVersion) restore(kept);
+              else sessionStorage.removeItem(editsKey(playlistId));
+              return;
+            }
+            if (outcome === "unknown") unknown = true;
+          }
+          if (unknown) {
+            // No answer: keep them for the next load rather than lose them.
+            setStatus({ tone: "info", text: "Your unsaved changes couldn't be checked against the saved playlist just now. They're kept in this tab: reload to try again." });
+            return;
+          }
+          keepStored.current = false;
+          sessionStorage.removeItem(editsKey(playlistId));
+        })().catch(() => undefined);
       } else if (kept) sessionStorage.removeItem(editsKey(playlistId));
     } catch {
       // Unreadable: start from the saved version.
@@ -254,7 +324,7 @@ export function Editor(props: EditorProps) {
   // Written when edits pause (the whole list is serialised), and at once when the page is left.
   const editsWrite = React.useMemo(() => {
     if (!playlistId || !dirty) return null;
-    const kept: StoredEdits = { version, name, description, list: history.value };
+    const kept: StoredEdits = { version, name, description, list: history.value, ...(lostSaves.length ? { lostSaves: lostSaves.map(({ key, update }) => ({ key, update })) } : {}) };
     return () => {
       try {
         sessionStorage.setItem(editsKey(playlistId), JSON.stringify(kept));
@@ -262,10 +332,16 @@ export function Editor(props: EditorProps) {
         // Storage full or blocked: edits are only kept on this page.
       }
     };
-  }, [playlistId, dirty, version, name, description, history.value]);
+  }, [playlistId, dirty, version, name, description, history.value, lostSaves]);
   useDeferredWrite(editsWrite);
   React.useEffect(() => {
-    if (!playlistId || dirty) return;
+    if (!playlistId) return;
+    if (dirty) {
+      // New edits replace whatever was kept.
+      keepStored.current = false;
+      return;
+    }
+    if (keepStored.current) return;
     try {
       sessionStorage.removeItem(editsKey(playlistId));
     } catch {
@@ -418,7 +494,7 @@ export function Editor(props: EditorProps) {
         const req = ++replaceSeq.current;
         setReplace({ index, loading: true, suggestions: [] });
         void callAction(() => suggestReplacementsAction({
-          items,
+          ...sentList(items, latest.current),
           index,
           identity: p.identity,
           targetDurationMs: list.targetDurationMs,
@@ -540,7 +616,7 @@ export function Editor(props: EditorProps) {
         const r = await callAction(
           () =>
             suggestReplacementsAction({
-              items: next,
+              ...sentList(next, latest.current),
               index: next.length - 1,
               identity: props.identity,
               targetDurationMs,
@@ -635,11 +711,46 @@ export function Editor(props: EditorProps) {
       description === saved.description
         ? "optimised"
         : "edited";
-    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items, reason };
-    const idempotencyKey = saveKey.keyFor(update);
-    await saveOp.run(() => updatePlaylistAction({ idempotencyKey, ...update }), {
+    // Tracks already in the saved version go as references to it (src/lib/item-refs.ts).
+    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items: toItemRefs(items, saved.list.items), reason };
+    let idempotencyKey = saveKey.keyFor(update);
+    let request: Record<string, unknown> = update;
+    const lost = lostSaves;
+    // A lost save that asking again showed went through: its version, and what it saved.
+    let followed: { version: number; sent: LostSave["sent"] } | null = null;
+    // This save was answered "conflict": refused, so it isn't one whose outcome is unknown.
+    let refused = false;
+    // The run ended (a time limit) while a call was still out: don't send the next one.
+    let abandoned = false;
+    await saveOp.run(async () => {
+      const res = await updatePlaylistAction({ idempotencyKey, ...update });
+      if (abandoned || res.ok || res.code !== "conflict" || lost.length === 0) return res;
+      refused = true;
+      // Refused as changed since: perhaps by one of this page's own saves whose answer was lost.
+      // Newest first; one that didn't go through is refused again without saving anything.
+      let unanswered: typeof res | null = null;
+      for (const l of [...lost].reverse()) {
+        const earlier = await updatePlaylistAction({ ...l.update, idempotencyKey: l.key });
+        if (abandoned) return res;
+        const outcome = reaskOutcome(earlier);
+        if (outcome === "went-through" && earlier.ok) {
+          followed = { version: earlier.data.version!, sent: l.sent };
+          break;
+        }
+        if (outcome === "unknown" && !earlier.ok) unanswered ??= earlier;
+      }
+      const known = followed as { version: number; sent: LostSave["sent"] } | null;
+      // A lost save whose outcome is still unknown: not "changed elsewhere" yet; try again later.
+      if (!known) return unanswered ?? res;
+      // The references now point into the version that save made, which holds what it sent.
+      request = { ...update, expectedVersion: known.version, items: toItemRefs(items, known.sent.list.items) };
+      idempotencyKey = saveKey.keyFor(request);
+      return updatePlaylistAction({ idempotencyKey, ...request });
+    }, {
         onSuccess: (data) => {
           saveKey.settle({ ok: true });
+          setLostSaves([]);
+          setConflict(false);
           setVersion(data.version!);
           setSeenVersion(data.version!);
           setSaved(sent);
@@ -652,7 +763,23 @@ export function Editor(props: EditorProps) {
           router.refresh();
         },
         onError: (err) => {
+          abandoned = true;
           saveKey.settle({ ok: false, code: err.code });
+          const known = followed as { version: number; sent: LostSave["sent"] } | null;
+          const lostAnswer = LOST_ANSWER.has(err.code);
+          if (known) {
+            // The earlier save is known to have gone through, whatever happened to the follow-up.
+            // The page's version moves to it; the props stay where they were until the next
+            // navigation (seenVersion is left alone, so they aren't taken for a change elsewhere).
+            setVersion(known.version);
+            setSaved(known.sent);
+            // The follow-up, if its answer was lost, is now the one save whose outcome is unknown.
+            setLostSaves(lostAnswer ? [{ key: idempotencyKey, update: request, sent }] : []);
+          } else if (lostAnswer && !refused) {
+            // This save's outcome is unknown; any earlier lost save is still unresolved too.
+            setLostSaves((prev) => addLostSave(prev, { key: idempotencyKey, update: request, sent }));
+          }
+          // A refused save whose lost saves couldn't be asked again: they stay as they are.
           if (err.code === "conflict") setConflict(true);
         },
       });
@@ -1074,7 +1201,21 @@ export function Editor(props: EditorProps) {
   The sortable track list. Memoised: its props change only when the list, the "why each track"
   switch or the highlighted row does, so typing in the name or description (and the status line
   coming and going) never re-renders the rows or changes dnd-kit's contexts.
+
+  Long lists are put in the page in steps. The server renders, and the page hydrates, only the first
+  FIRST_ROWS rows (several screens' worth); the rest follow once the page has hydrated, in growing
+  steps rendered as transitions (React yields to taps and keys while it works), until every row is
+  in the page, within about a second of opening a 1,000-track playlist. Meanwhile a spacer as tall
+  as the rows still to come (track-rows-pending in globals.css) keeps the list at its full height,
+  so nothing below it moves and a reload returns to where the page was scrolled. Rows are never
+  taken out again (no virtualisation): drag and drop, find in page and keyboard moves reach every
+  row. Opening a 400-track playlist in WebKit spent about a second parsing and hydrating every row.
 */
+const FIRST_ROWS = 60;
+// Few steps, each a fraction of what is left: every step re-renders the rows already in (dnd-kit's
+// DndContext changes as the new rows register), so 60 → 150 → 375 → 938 → all costs less than many
+// equal ones.
+const nextLimit = (shown: number) => Math.ceil(shown * 2.5);
 const TrackList = React.memo(function TrackList({
   items,
   actions,
@@ -1094,6 +1235,20 @@ const TrackList = React.memo(function TrackList({
     useSensor(KeyboardSensor, KEYBOARD_SENSOR),
   );
   const ids = React.useMemo(() => rowKeys(items), [items]);
+  // Rows in the page so far (see FIRST_ROWS): all of them once the steps after hydration are done.
+  const [limit, setLimit] = React.useState(FIRST_ROWS);
+  const shown = Math.min(items.length, limit);
+  const total = React.useRef(items.length);
+  React.useLayoutEffect(() => {
+    total.current = items.length;
+  }, [items.length]);
+  React.useEffect(() => {
+    if (limit === Infinity) return;
+    // After the browser has painted what is there: the next step, rendered in a transition so a
+    // tap or key in the meantime is handled first.
+    const t = setTimeout(() => React.startTransition(() => setLimit((l) => (nextLimit(l) >= total.current ? Infinity : nextLimit(l)))), 0);
+    return () => clearTimeout(t);
+  }, [limit]);
   // Announcements look the track up when they are spoken, so they stay one object.
   const itemsRef = React.useRef({ items, ids });
   React.useLayoutEffect(() => {
@@ -1125,11 +1280,14 @@ const TrackList = React.memo(function TrackList({
       modifiers={MODIFIERS}
       accessibility={accessibility}
     >
+      {/* Every row's id, also those still to come: the context stays the same object while the steps
+          add rows, so the rows already in aren't re-rendered for it at each step. dnd-kit measures
+          only the rows in the page; a row still to come is a gap it skips. */}
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <RowIconSprite />
         {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
         <ol className="panel p-0" aria-label="Tracks">
-          {items.map((item, i) => (
+          {(shown === items.length ? items : items.slice(0, shown)).map((item, i) => (
             <TrackRow
               key={ids[i]}
               rowKey={ids[i]!}
@@ -1141,6 +1299,7 @@ const TrackList = React.memo(function TrackList({
               highlight={recent === item.track.id}
             />
           ))}
+          {shown < items.length ? <li aria-hidden="true" className="track-rows-pending" style={{ "--rows": items.length - shown } as React.CSSProperties} /> : null}
         </ol>
       </SortableContext>
     </DndContext>

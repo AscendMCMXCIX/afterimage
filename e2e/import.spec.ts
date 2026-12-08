@@ -172,3 +172,92 @@ test("a Spotify rate limit pauses the rest; carrying on retries with the same ke
   await page.goto("/playlists");
   await expect(page.getByTestId("playlist-list").getByRole("listitem")).toHaveCount(3);
 });
+
+/** The idempotency key an import request carries. */
+const keyOf = (route: Route) => /"idempotencyKey":"([A-Za-z0-9-]+)"/.exec(route.request().postData() ?? "")?.[1] ?? "";
+
+test("a reload while the queue runs carries it on with the same keys, so nothing is imported twice", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/import");
+  await expect(page.getByTestId("import-list").getByRole("listitem")).toHaveCount(3);
+  // The first import reaches the server and finishes there, but the page is reloaded before its
+  // answer comes back (as when iOS closes a Home Screen app mid-import). The rest go through slowly.
+  const sent: { id: string; key: string }[] = [];
+  let held: Route | null = null;
+  let reachedServer: () => void = () => {};
+  const firstDone = new Promise<void>((r) => (reachedServer = r));
+  let reloaded = false;
+  const afterReload: string[] = [];
+  await page.route("**/import", async (route) => {
+    const id = importedId(route);
+    const isAction = route.request().method() === "POST" && !!route.request().headers()["next-action"];
+    if (isAction && reloaded) afterReload.push(id ?? "other");
+    if (!id) return route.continue();
+    sent.push({ id, key: keyOf(route) });
+    if (sent.length === 1) {
+      held = route;
+      await route.fetch();
+      reachedServer();
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue().catch(() => {});
+  });
+
+  for (const name of NAMES) await page.getByRole("button", { name: `Import ${name}` }).click();
+  await firstDone;
+  await expect(row(page, NAMES[0])).toContainText("Importing…");
+  await expect(row(page, NAMES[1])).toContainText("Queued");
+  await expect(row(page, NAMES[2])).toContainText("Queued");
+
+  reloaded = true;
+  await page.reload();
+  await (held as Route | null)?.abort().catch(() => {});
+  // The restored queue carries on by itself and finishes.
+  for (const name of NAMES) await expect(row(page, name)).toContainText("Imported · Open", { timeout: 30_000 });
+  // "Imported", not "Already in your library": the first import was sent again with its own key
+  // and got its own answer back.
+  await expect(page.getByTestId("import-summary").getByRole("status")).toHaveText("3 imported");
+
+  expect(sent).toHaveLength(4);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(new Set(sent.map((s) => s.id)).size).toBe(3);
+  expect(new Set(sent.map((s) => s.key)).size).toBe(3);
+  // One revalidation of the library after the resumed run, besides the imports.
+  await expect.poll(() => afterReload.filter((id) => id === "other").length).toBe(1);
+
+  await page.goto("/playlists");
+  await expect(page.getByTestId("playlist-list").getByRole("listitem")).toHaveCount(3);
+});
+
+test("a second tab shows the queue and passes its presses to the tab running it; each playlist is sent once", async ({ page, context }) => {
+  await signIn(page);
+  await page.goto("/import");
+  await expect(page.getByTestId("import-list").getByRole("listitem")).toHaveCount(3);
+  const sentFrom: { id: string; tab: "first" | "second" }[] = [];
+  await context.route("**/import", async (route) => {
+    const id = importedId(route);
+    if (id) {
+      sentFrom.push({ id, tab: route.request().frame().page() === page ? "first" : "second" });
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await route.continue().catch(() => {});
+  });
+
+  await page.getByRole("button", { name: `Import ${NAMES[0]}` }).click();
+  await page.getByRole("button", { name: `Import ${NAMES[1]}` }).click();
+  const second = await context.newPage();
+  await second.goto("/import");
+  // The second tab shows where the first has got to.
+  await expect(row(second, NAMES[0])).toContainText(/Importing…|Imported · Open/);
+  await expect(row(second, NAMES[1])).toContainText(/Queued|Importing…/);
+  // A press there joins the same queue, run by the first tab.
+  await second.getByRole("button", { name: `Import ${NAMES[2]}` }).click();
+  await expect(row(page, NAMES[2])).toContainText(/Queued|Importing…/);
+
+  for (const p of [page, second]) for (const name of NAMES) await expect(row(p, name)).toContainText("Imported · Open", { timeout: 30_000 });
+  await expect(second.getByTestId("import-summary").getByRole("status")).toHaveText("3 imported");
+  expect(sentFrom).toHaveLength(3);
+  expect(new Set(sentFrom.map((s) => s.id)).size).toBe(3);
+  expect(sentFrom.every((s) => s.tab === "first")).toBe(true);
+});

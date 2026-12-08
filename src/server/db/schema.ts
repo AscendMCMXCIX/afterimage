@@ -118,6 +118,13 @@ export const playlists = pgTable(
     request: jsonb("request").$type<GenerationRequest>(),
     identity: jsonb("identity").$type<IdentityProfile>(),
     currentVersion: integer("current_version").notNull().default(0),
+    /**
+     * The version being written to the music service, until the write is confirmed (markSynced).
+     * A write cut off partway (a rate limit after the first 100 tracks) leaves the Spotify playlist
+     * holding the start of this version under a new snapshot; readRemote then knows it as our own
+     * unfinished write, not edits made elsewhere.
+     */
+    pendingPushVersion: integer("pending_push_version"),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -434,3 +441,18 @@ export const idempotencyKeys = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] }), index("idempotency_keys_created").on(t.createdAt)],
 );
+
+/**
+ * Who may write a playlist to the music service right now (src/server/write-lease.ts): one writer
+ * per playlist at a time, so a Sync and a scheduled refresh never interleave their reads and
+ * writes. A lease ends when its holder releases it, or at expires_at if the holder died (a
+ * serverless function cut off at its time limit).
+ */
+export const playlistWriteLeases = pgTable("playlist_write_leases", {
+  playlistId: uuid("playlist_id")
+    .primaryKey()
+    .references(() => playlists.id, { onDelete: "cascade" }),
+  holder: text("holder").notNull(),
+  operation: text("operation").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+});

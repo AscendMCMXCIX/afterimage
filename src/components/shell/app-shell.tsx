@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
 import { OpeningBoundary } from "@/components/playlist/opening-boundary";
 import { ConnectionStatus } from "./connection-status";
+import { ResumeGeneration } from "@/components/create/resume-generation";
 
 export interface ShellUser {
   displayName: string;
@@ -15,7 +16,7 @@ export interface ShellUser {
   role: string;
 }
 
-export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, children }: { user: ShellUser | null; provider: "spotify" | "demo" | null; unseenRuns?: number; ownerNotices?: number; children: React.ReactNode }) {
+export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, localOwner = null, children }: { user: ShellUser | null; provider: "spotify" | "demo" | null; unseenRuns?: number; ownerNotices?: number; /** The tag work kept in this browser is stored under (src/server/crypto.ts → localWorkOwner); null when signed out. */ localOwner?: string | null; children: React.ReactNode }) {
   const items: NavItem[] = [
     { href: "/", label: "Home", icon: "home" },
     { href: "/create", label: "Create", icon: "create" },
@@ -31,6 +32,7 @@ export function AppShell({ user, provider, unseenRuns = 0, ownerNotices = 0, chi
     <div className="min-h-dvh lg:grid lg:grid-cols-[var(--nav-width)_1fr]">
       <ConnectionStatus />
       <Toaster />
+      <ResumeGeneration owner={user ? localOwner : null} />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface-2 focus:px-3 focus:py-2">
         Skip to content
       </a>
