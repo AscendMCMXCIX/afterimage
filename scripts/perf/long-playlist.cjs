@@ -1,0 +1,294 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script, run with node, not bundled */
+/*
+  Long-playlist measurements: opening, editing and saving a playlist of 400 and 1,000 tracks.
+  Not part of the test suite; run on purpose against a local production build in demo mode,
+  before and after a change, under the same conditions:
+
+    AFTERIMAGE_DEMO_MODE=1 APP_URL=http://127.0.0.1:3400 pnpm exec next start -H 127.0.0.1 -p 3400
+    node scripts/perf/long-playlist.cjs --base http://127.0.0.1:3400 --label after --sizes 400,1000
+
+  Conditions (written into the results): iPhone 13 profile, this machine's CPU and network (no
+  throttling), Chromium and WebKit (Safari's engine). Each open is a fresh browser context (cold
+  cache, signed in again). The playlist is made through the app (Create → Generate → Save), then
+  grown to N tracks in the local demo database (as scripts/perf/vitals.cjs does). Nothing about any
+  account is written to the results.
+
+  Open (median and range of RUNS loads):
+  - htmlKB: the page's HTML as sent; rscKB: the page's server-component payload (a client
+    navigation to it).
+  - blockedMs: main-thread time in tasks over 50 ms, from navigation until every row is in the page
+    and a second has passed (a 10 ms timer heartbeat; a gap over 50 ms counts whole).
+    longestMs: the longest such task.
+  - allRowsMs: when every row is in the page and React has attached to the last one (drag, menus
+    and find-in-page work on every row from then on).
+  - fcp, lcp, cls where the engine reports them; dom: elements once every row is in.
+  Edits (median of 3, ranges): click or key → the next painted frame (rAF, then a task), the same
+  proxy vitals.cjs uses without Event Timing.
+  Save: the bytes of the save request's body and the time from the click to "Saved."
+*/
+const { chromium, webkit, devices } = require("playwright");
+const { execFileSync } = require("node:child_process");
+const { mkdirSync, writeFileSync } = require("node:fs");
+const { dirname } = require("node:path");
+
+const args = process.argv.slice(2);
+const arg = (name, dflt) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : dflt;
+};
+const BASE = arg("base", "http://127.0.0.1:3400");
+const LABEL = arg("label", "");
+const RUNS = Number(arg("runs", "5"));
+const OUT = arg("out", `test-results/perf/long-playlist-${LABEL || "run"}.json`);
+const ENGINES = arg("browsers", "webkit,chromium").split(",");
+const SIZES = arg("sizes", "400,1000").split(",").map(Number);
+const SKIP = arg("skip", "").split(",");
+const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://afterimage:afterimage@127.0.0.1:5432/afterimage";
+if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(BASE)) throw new Error("local servers only: this script grows playlists in the local database");
+
+const stats = (xs) => {
+  const s = xs.filter((x) => typeof x === "number" && !Number.isNaN(x)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  return { median: Math.round(s[Math.floor(s.length / 2)] * 10) / 10, min: Math.round(s[0] * 10) / 10, max: Math.round(s[s.length - 1] * 10) / 10, n: s.length };
+};
+
+// Installed before any of the page's own scripts: a heartbeat for long tasks, paint entries, layout shifts.
+const OBSERVE = () => {
+  const w = window;
+  w.__p = { gaps: [], lcp: null, cls: 0, fcp: null, clicks: [] };
+  let last = performance.now();
+  const beat = () => {
+    const now = performance.now();
+    if (now - last > 50) w.__p.gaps.push([last, now - last]);
+    last = now;
+    w.__p.beatTimer = setTimeout(beat, 10);
+  };
+  beat();
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) w.__p.lcp = e.startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  } catch {}
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) if (!e.hadRecentInput) w.__p.cls += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  } catch {}
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) if (e.name === "first-contentful-paint") w.__p.fcp = e.startTime;
+    }).observe({ type: "paint", buffered: true });
+  } catch {}
+  // Input → next paint: rAF after the event, then a task (the frame has been produced by then).
+  const mark = (ev) => {
+    const t0 = ev.timeStamp || performance.now();
+    requestAnimationFrame(() => setTimeout(() => w.__p.clicks.push(performance.now() - t0), 0));
+  };
+  addEventListener("click", mark, true);
+  addEventListener("keydown", mark, true);
+};
+
+async function launch(engine) {
+  const browser = engine === "webkit" ? await webkit.launch() : await chromium.launch();
+  return browser;
+}
+async function context(browser, who) {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "en-AU", timezoneId: "Australia/Sydney", colorScheme: "dark" });
+  await ctx.addInitScript(OBSERVE);
+  const r = await ctx.request.post(`${BASE}/api/auth/demo`, { form: { role: "owner", who, next: "/", age: "confirmed" }, headers: { Origin: BASE }, maxRedirects: 0 });
+  if (r.status() !== 303) throw new Error(`demo sign-in answered ${r.status()}`);
+  return ctx;
+}
+
+/** A saved playlist for `who`, made through the app, then grown to `n` tracks in the database. */
+async function longPlaylist(who, n) {
+  const browser = await launch("chromium");
+  try {
+    const ctx = await context(browser, who);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/create`);
+    await page.waitForTimeout(1500);
+    await page.locator("#genre").fill("melodic house");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByTestId("generate").click();
+    await page.getByTestId("save-playlist").waitFor({ timeout: 60_000 });
+    await page.getByTestId("save-playlist").click();
+    await page.waitForURL(/\/playlists\/[0-9a-f-]{36}/, { timeout: 30_000 });
+    const id = new URL(page.url()).pathname.split("/")[2];
+    const sql = `
+      with v as (select pv.items from playlist_versions pv join playlists p on p.id = pv.playlist_id and pv.version = p.current_version where p.id = '${id}'),
+      grown as (
+        select jsonb_agg(jsonb_set(jsonb_set(e.item, '{track,id}', to_jsonb((e.item->'track'->>'id') || '_x' || g.n)), '{track,title}', to_jsonb((e.item->'track'->>'title') || ' ' || g.n)) order by g.n, e.ord) as items
+        from v, generate_series(1, 400) g(n), jsonb_array_elements(v.items) with ordinality e(item, ord)
+      )
+      update playlist_versions pv set items = (select jsonb_path_query_array(items, '$[0 to ${n - 1}]') from grown)
+      from playlists p where p.id = pv.playlist_id and pv.version = p.current_version and p.id = '${id}'
+      returning jsonb_array_length(pv.items);`;
+    const count = Number(execFileSync("psql", [DATABASE_URL, "-tAc", sql]).toString().trim().split("\n")[0]);
+    // The page's target length follows the tracks, as an imported playlist's does.
+    execFileSync("psql", [DATABASE_URL, "-tAc", `update playlists p set target_duration_ms = (select sum((e->'track'->>'durationMs')::bigint) from playlist_versions pv, jsonb_array_elements(pv.items) e where pv.playlist_id = p.id and pv.version = p.current_version) where p.id = '${id}'`]);
+    if (count !== n) throw new Error(`grew to ${count}, wanted ${n}`);
+    return id;
+  } finally {
+    await browser.close();
+  }
+}
+
+/** Waits until every row is in the page and React has attached to the last one. */
+async function waitAllRows(page, n) {
+  return page.evaluate(
+    (n) =>
+      new Promise((resolve) => {
+        const check = () => {
+          const rows = document.querySelectorAll('[data-testid="track-row"]');
+          const lastButton = rows.length === n ? rows[n - 1].querySelector("button") : null;
+          if (lastButton && Object.keys(lastButton).some((k) => k.startsWith("__reactFiber") || k.startsWith("__reactProps"))) resolve(performance.now());
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+    n,
+  );
+}
+
+async function measureOpen(engine, who, id, n) {
+  const runs = [];
+  for (let i = 0; i < RUNS; i++) {
+    const browser = await launch(engine);
+    try {
+      const ctx = await context(browser, who);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
+      let htmlBytes = null;
+      page.on("response", (res) => {
+        if (res.request().resourceType() === "document") res.body().then((b) => (htmlBytes = b.length), () => undefined);
+      });
+      await page.goto(`${BASE}/playlists/${id}`, { waitUntil: "load", timeout: 90_000 });
+      const allRows = await waitAllRows(page, n);
+      await page.waitForTimeout(1000);
+      const p = await page.evaluate((until) => {
+        const w = window;
+        clearTimeout(w.__p.beatTimer);
+        const gaps = w.__p.gaps.filter(([at]) => at < until);
+        return { blocked: gaps.reduce((s, [, d]) => s + d, 0), longest: gaps.reduce((m, [, d]) => Math.max(m, d), 0), lcp: w.__p.lcp, cls: w.__p.cls, fcp: w.__p.fcp, dom: document.getElementsByTagName("*").length, rows: document.querySelectorAll('[data-testid="track-row"]').length };
+      }, allRows + 1000);
+      const rsc = await ctx.request.get(`${BASE}/playlists/${id}`, { headers: { RSC: "1" } });
+      const rscBytes = (await rsc.body()).length;
+      runs.push({ ...p, allRows, htmlBytes, rscBytes, errors });
+    } finally {
+      await browser.close();
+    }
+  }
+  const pick = (k) => stats(runs.map((r) => r[k]));
+  return {
+    htmlKB: Math.round((runs[0].htmlBytes ?? 0) / 1024),
+    rscKB: Math.round(runs[0].rscBytes / 1024),
+    blockedMs: pick("blocked"),
+    longestMs: pick("longest"),
+    allRowsMs: pick("allRows"),
+    fcp: pick("fcp"),
+    lcp: pick("lcp"),
+    cls: engine === "webkit" ? null : pick("cls"),
+    dom: runs[0].dom,
+    rows: runs[0].rows,
+    errors: [...new Set(runs.flatMap((r) => r.errors))],
+  };
+}
+
+/** Click or key → next paint, for the last input. */
+async function lastInput(page) {
+  await page.waitForTimeout(400);
+  return page.evaluate(() => window.__p.clicks[window.__p.clicks.length - 1] ?? null);
+}
+
+async function measureEdits(engine, who, id, n) {
+  const browser = await launch(engine);
+  const out = { remove: [], undo: [], redo: [], optimise: [], moveToTop: [], keyboardMove: [], save: [] };
+  try {
+    const ctx = await context(browser, who);
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
+    await page.goto(`${BASE}/playlists/${id}`, { waitUntil: "load" });
+    await waitAllRows(page, n);
+    await page.waitForTimeout(1500);
+    const rows = page.getByTestId("track-row");
+    for (let k = 0; k < 3; k++) {
+      // Remove the second row (menu → Remove), then undo and redo it, then undo again.
+      await rows.nth(1).getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Remove" }).click();
+      out.remove.push(await lastInput(page));
+      await page.getByRole("button", { name: /^Undo/ }).first().click();
+      out.undo.push(await lastInput(page));
+      await page.getByRole("button", { name: /^Redo/ }).first().click();
+      out.redo.push(await lastInput(page));
+      await page.getByRole("button", { name: /^Undo/ }).first().click();
+      await page.waitForTimeout(300);
+      // Optimise order.
+      await page.getByRole("button", { name: "Optimise order", exact: true }).click();
+      out.optimise.push(await lastInput(page));
+      // A row far down to the top (menu → Move to top).
+      await rows.nth(n - 5).getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Move to top" }).click();
+      out.moveToTop.push(await lastInput(page));
+      // Keyboard reorder: pick up the third row's handle, move it down one, drop it.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const handle = rows.nth(2).getByRole("button", { name: /^Reorder / });
+      await handle.focus();
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      await page.keyboard.press("ArrowDown");
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Space");
+      out.keyboardMove.push(await lastInput(page));
+      await page.waitForTimeout(300);
+    }
+    // Save (the edits above), measuring the request body and the time to "Saved."
+    let body = 0;
+    page.on("request", (req) => {
+      if (req.method() === "POST" && req.headers()["next-action"]) body = Math.max(body, (req.postDataBuffer() ?? Buffer.alloc(0)).length);
+    });
+    const t0 = Date.now();
+    await page.getByTestId("save-playlist").click();
+    await page.getByText(/^Saved/).first().waitFor({ timeout: 60_000 });
+    out.save.push({ ms: Date.now() - t0, bodyKB: Math.round(body / 102.4) / 10 });
+    out.errors = errors;
+  } finally {
+    await browser.close();
+  }
+  const result = {};
+  for (const [k, v] of Object.entries(out)) result[k] = k === "save" || k === "errors" ? v : stats(v);
+  return result;
+}
+
+(async () => {
+  const results = { open: {}, edits: {} };
+  for (const n of SIZES) {
+    // --reuse who:id measures a playlist made by an earlier run (printed below, not written to the results).
+    const reuse = arg(`reuse${n}`, "");
+    const who = reuse ? reuse.split(":")[0] : `perfl-${n}-${Date.now().toString(36)}`;
+    const id = reuse ? reuse.split(":")[1] : await longPlaylist(who, n);
+    console.log(`playlist of ${n}: --reuse${n} ${who}:${id}`);
+    for (const engine of ENGINES) {
+      if (!SKIP.includes("open")) {
+        process.stdout.write(`open ${engine} ${n} … `);
+        const r = await measureOpen(engine, who, id, n);
+        (results.open[engine] ??= {})[n] = r;
+        console.log(JSON.stringify(r));
+      }
+      if (!SKIP.includes("edits")) {
+        process.stdout.write(`edits ${engine} ${n} … `);
+        const r = await measureEdits(engine, who, id, n);
+        (results.edits[engine] ??= {})[n] = r;
+        console.log(JSON.stringify(r));
+      }
+    }
+  }
+  mkdirSync(dirname(OUT), { recursive: true });
+  writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), label: LABEL, runs: RUNS, conditions: "iPhone 13 profile, unthrottled, local production build in demo mode; Chromium and WebKit", results }, null, 2));
+  console.log(`written ${OUT}`);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
