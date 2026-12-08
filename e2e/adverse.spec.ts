@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, test, createDraft, createSavedPlaylist, fillCreateForm, escapeRegex, isDesktop, rowMenu, signIn, trackRows } from "./helpers";
+import { expect, test, createDraft, createSavedPlaylist, fillCreateForm, escapeRegex, isDesktop, rowMenu, signIn, trackRows, trackTitles } from "./helpers";
 
 /*
   Adverse conditions: slow answers, lost connections, server errors, rate limits, an expired
@@ -250,31 +250,36 @@ async function loseNextSaveAnswer(page: Page) {
 test("more edits after a save whose answer was lost save normally, not as a conflict with that save", async ({ page }) => {
   desktopOnly(page);
   await createSavedPlaylist(page);
-  const before = await trackRows(page).count();
-  await rowMenu(page, before - 1, "Remove");
+  const original = await trackTitles(page);
+  const before = original.length;
+  // The lost save removes the first track, so every later track moves up one place in the version
+  // it makes: the next save's references must point into that version, not the one the page opened.
+  await rowMenu(page, 0, "Remove");
   await loseNextSaveAnswer(page);
   await page.getByTestId("save-playlist").click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   // Another edit, then Save: the lost save is found to have gone through, and this one follows it.
-  await rowMenu(page, 0, "Remove");
+  await rowMenu(page, before - 2, "Remove");
   await page.getByTestId("save-playlist").click();
   await expect(page.locator("span").filter({ hasText: /^Saved(\.| in AFTERIMAGE)/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("This playlist changed elsewhere")).toHaveCount(0);
   await page.reload();
   await expect(trackRows(page)).toHaveCount(before - 2, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(1, -1));
 });
 
 test("edits made after a save whose answer was lost come back after a reload", async ({ page }) => {
   desktopOnly(page);
   await createSavedPlaylist(page);
-  const before = await trackRows(page).count();
-  await rowMenu(page, before - 1, "Remove");
+  const original = await trackTitles(page);
+  const before = original.length;
+  await rowMenu(page, 0, "Remove");
   await loseNextSaveAnswer(page);
   await page.getByTestId("save-playlist").click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
   await page.unrouteAll({ behavior: "ignoreErrors" });
-  await rowMenu(page, 0, "Remove");
+  await rowMenu(page, before - 2, "Remove");
   await expect(trackRows(page)).toHaveCount(before - 2);
   // The page goes away (a reload, or iOS closing it) before anything else is saved.
   await page.reload();
@@ -284,6 +289,7 @@ test("edits made after a save whose answer was lost come back after a reload", a
   await expect(page.locator("span").filter({ hasText: /^Saved(\.| in AFTERIMAGE)/ })).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await expect(trackRows(page)).toHaveCount(before - 2, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(1, -1));
 });
 
 test("an expired session says so and offers to sign in again, keeping the edits", async ({ page, context }) => {
