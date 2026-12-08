@@ -111,12 +111,24 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
 | A lost save followed by more edits, with and without a reload | `e2e/adverse.spec.ts` ("…after a save whose answer was lost…") |
 | Stored work tidied per account, owner tag on imports, stored links | `src/lib/local-work-sweep.test.ts`, `src/lib/import-queue-storage.test.ts`, `tests/db/import-concurrency.test.ts` |
 | Spotify requests refuse redirects | `tests/unit/spotify-http.test.ts`, `tests/unit/spotify-tokens.test.ts` |
+| Long playlists: rows added in steps, saves by reference | `src/lib/item-refs.test.ts`, `tests/db/compact-saves.test.ts`, `e2e/long-playlist.spec.ts` |
 
 Each of these was run on Chromium and WebKit (iPhone sizes) where it is a browser test. CI runs the full suite on both.
 
 ## Long playlists
 
-(Measurements and changes from the long-playlist work are added when it is merged.)
+The measurements, their conditions and the full runs are in STABILITY.md, "Long playlists (second pass)". In short:
+
+- **Opening:** the first 60 rows are rendered on the server. The rest are added in four steps, with a spacer that keeps the list at its full height, so nothing jumps and scroll position is restored. Nothing is virtualised: drag and drop, find in page, keyboard moves and row menus reach every row once all are in (about 0.9 s after a 1,000-track playlist becomes usable in WebKit).
+  - 1,000 tracks, WebKit at an iPhone's size: usable after 495 ms instead of 1,566 ms (median of six interleaved runs).
+  - Page HTML: 741 KB instead of 2,961 KB.
+- **Saving:** tracks unchanged from the version the editor holds are sent as references (`src/lib/item-refs.ts`). The server rebuilds the list from its own copy of that version of the member's playlist (`resolveSentItems`) and refuses a reference that doesn't match, writing nothing.
+  - A 1,000-track save is 64 KB instead of 482 KB. This covers Save, Replace, Fill and applying a refresh.
+  - A save that follows a lost save (above) points its references into the version that save made.
+- **Trade-offs:**
+  - With the CPU slowed four times, Chromium takes longer for every row of a 400-track playlist to be in (1.7 s instead of 1.3 s), in exchange for being usable sooner.
+  - Replace, Fill, or applying a preview as a new playlist is refused as a conflict when its version has since been pruned (more versions saved than are kept).
+- **Tests:** `src/lib/item-refs.test.ts`, `tests/db/compact-saves.test.ts` (references to another member's playlist, another track, a pruned version and malformed references are all refused with nothing written), `tests/db/authorization.test.ts`, `e2e/long-playlist.spec.ts`.
 
 ## Production verification
 
