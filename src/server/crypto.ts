@@ -114,3 +114,13 @@ export function hashIp(ip: string | null | undefined): string | null {
   if (!ip) return null;
   return hmac(ip, "ip").slice(0, 16);
 }
+
+/**
+ * A tag for the work this person's browser keeps between visits (the Import page's queue,
+ * src/lib/import-queue-storage.ts): the same for every page they open, different for every
+ * account, and not reversible to the account id. Only used to keep one person's work from being
+ * shown to another in the same browser.
+ */
+export function localWorkOwner(userId: string): string {
+  return hmac(userId, "local-work").slice(0, 24);
+}
