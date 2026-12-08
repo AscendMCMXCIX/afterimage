@@ -28,7 +28,8 @@ describe("describeError", () => {
     const e = describeError({ ok: false, error: "This playlist is being updated on Spotify by an automatic refresh right now. Try again in a minute.", code: "busy", retryAfterSeconds: 30 });
     expect(e).toMatchObject({ title: "Busy right now", retryable: true });
     expect(e.message).toMatch(/automatic refresh/);
-    expect(isTransient("busy")).toBe(false);
+    // A database time limit or a Sync holding the playlist passes: worth one automatic retry.
+    expect(isTransient("busy")).toBe(true);
   });
 
   it("treats only transient failures as worth an automatic retry", () => {

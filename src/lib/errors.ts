@@ -102,5 +102,5 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
 
 /** Codes worth retrying automatically for operations that change nothing. */
 export function isTransient(code: string | undefined): boolean {
-  return code === "network" || code === "timeout" || code === "offline" || code === "provider_unavailable" || code === "internal";
+  return code === "network" || code === "timeout" || code === "offline" || code === "provider_unavailable" || code === "internal" || code === "busy";
 }

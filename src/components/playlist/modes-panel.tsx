@@ -137,10 +137,10 @@ export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId
   const apply = (target: "this" | "new") => {
     if (!proposal || proposeOp.busy || applyOp.busy) return;
     // One key per press of one choice on one preview; "Try again" after a lost answer reuses it.
-    const key = intent.keyFor({ baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, curation: proposal.curation, remoteSnapshotId: proposal.remoteSnapshotId, target });
+    const key = intent.keyFor({ baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, curation: proposal.curation, remoteSnapshotId: proposal.remoteSnapshotId, baseSnapshotId: proposal.baseSnapshotId, target });
     setApplying(target);
     setApplied(null);
-    void applyOp.run(() => applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation, remoteSnapshotId: proposal.remoteSnapshotId, idempotencyKey: key }), {
+    void applyOp.run(() => applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation, remoteSnapshotId: proposal.remoteSnapshotId, baseSnapshotId: proposal.baseSnapshotId, idempotencyKey: key }), {
       onSuccess: (data) => {
         intent.settle({ ok: true });
         if (target === "new") {

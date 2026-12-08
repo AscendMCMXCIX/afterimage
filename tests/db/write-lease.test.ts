@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { runRefresh } from "@/server/jobs/refresh";
+import { enqueue } from "@/server/jobs/queue";
+import { processJobs } from "@/server/jobs/tick";
 import { DemoLibrary } from "@/server/demo/library";
 import { ProviderError } from "@/providers/types";
 import { addVersion, ConflictError } from "@/server/playlists";
@@ -97,7 +99,7 @@ describe("the playlist write lease", () => {
     release();
     const synced = await sync;
     expect(synced.ok, synced.ok ? "" : synced.error).toBe(true);
-    expect(refresh).toMatchObject({ status: "retry" });
+    expect(refresh).toMatchObject({ status: "defer" });
     expect(writes).toEqual(["sync"]);
     // The refresh saved no version it couldn't write.
     expect((await reload(playlist.id)).currentVersion).toBe(1);
@@ -242,7 +244,7 @@ describe("a write to Spotify cut off partway", () => {
   beforeEach(async () => {
     await setFlags({ automation: true });
     account = await seedDemoUser();
-    playlist = await exportedPlaylist(account);
+    playlist = await exportedPlaylist(account, (items) => Array.from({ length: 250 }, (_, i) => items[i % items.length]!));
     await automate(account, playlist);
   });
 
@@ -265,7 +267,7 @@ describe("a write to Spotify cut off partway", () => {
   }
 
   it("is finished by the resumed refresh, not adopted as edits made elsewhere", async () => {
-    cutOffAfter(3);
+    cutOffAfter(100);
     const first = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
     expect(first).toMatchObject({ status: "retry", pushVersion: 2 });
     const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual", pushVersion: 2 });
@@ -280,7 +282,7 @@ describe("a write to Spotify cut off partway", () => {
     const edited = (await versionItems(playlist.id, 1)).slice(1);
     const saved = await as(account.jar, () => updatePlaylistAction({ idempotencyKey: key(), id: playlist.id, expectedVersion: now.currentVersion, name: now.name, description: now.description, targetDurationMs: now.targetDurationMs, items: edited, reason: "edited" }));
     expect(saved.ok, saved.ok ? "" : saved.error).toBe(true);
-    cutOffAfter(2);
+    cutOffAfter(200);
     const sync = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
     expect(sync).toMatchObject({ ok: false, code: "provider_rate_limited" });
 
@@ -291,7 +293,7 @@ describe("a write to Spotify cut off partway", () => {
   });
 
   it("left by a Sync is finished by the next refresh, which keeps every track", async () => {
-    cutOffAfter(2);
+    cutOffAfter(200);
     const sync = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
     expect(sync.ok).toBe(false);
     const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
@@ -301,8 +303,23 @@ describe("a write to Spotify cut off partway", () => {
     expect((await versionItems(playlist.id, latest.currentVersion)).length).toBe((await versionItems(playlist.id, 1)).length);
   });
 
+  it("treats tracks deleted at the end on Spotify as an edit, even with a write still marked unfinished", async () => {
+    // Our whole write landed but its confirmation was lost, so the marker stayed; then the person
+    // deleted the last three tracks on Spotify. That is the start of our version, but not a
+    // cut-off write (Spotify takes whole requests of 100), so it is theirs.
+    const spy = vi.spyOn(DemoLibrary.prototype, "updateDetails").mockRejectedValueOnce(new ProviderError("Spotify is limiting requests right now.", "rate_limited", 30));
+    await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    spy.mockRestore();
+    expect((await reload(playlist.id)).pendingPushVersion).not.toBeNull();
+    const r = await remote(playlist.providerPlaylistId!);
+    expect(r.trackIds).toHaveLength(250);
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: r.trackIds.slice(0, 247), snapshot: r.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r.id));
+    const res = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    expect(res).toMatchObject({ ok: false, code: "conflict" });
+  });
+
   it("still treats real edits on Spotify as edits", async () => {
-    cutOffAfter(2);
+    cutOffAfter(200);
     await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
     const r = await remote(playlist.providerPlaylistId!);
     const v1 = await versionItems(playlist.id, 1);
@@ -330,7 +347,7 @@ describe("applying a proposal that started from the copy edited on Spotify", () 
     if (!proposal.ok) throw new Error(proposal.error);
     expect(proposal.data.externalChange).toBe(true);
     const applied = await as(account.jar, () =>
-      applyProposalAction({ idempotencyKey: key(), id: playlist.id, baseVersion: proposal.data.baseVersion, mode: "preserve", items: proposal.data.items, target: "this", remoteSnapshotId: proposal.data.remoteSnapshotId }),
+      applyProposalAction({ idempotencyKey: key(), id: playlist.id, baseVersion: proposal.data.baseVersion, mode: "preserve", items: proposal.data.items, target: "this", remoteSnapshotId: proposal.data.remoteSnapshotId, baseSnapshotId: proposal.data.baseSnapshotId }),
     );
     expect(applied.ok, applied.ok ? "" : applied.error).toBe(true);
     // Before, the next refresh saw the old snapshot, adopted Spotify's order over the applied one,
@@ -339,5 +356,67 @@ describe("applying a proposal that started from the copy edited on Spotify", () 
     expect(out.status).toBe("succeeded");
     const rows = await db().select({ reason: schema.playlistVersions.reason }).from(schema.playlistVersions).where(eq(schema.playlistVersions.playlistId, playlist.id));
     expect(rows.map((x) => x.reason)).not.toContain("external");
+  });
+});
+
+describe("follow-ups from review", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("doesn't store an old Spotify snapshot when a Sync overwrote Spotify between proposing and applying", async () => {
+    await setFlags({ automation: true });
+    const account = await seedDemoUser();
+    const playlist = await exportedPlaylist(account);
+    await automate(account, playlist);
+    const r = await remote(playlist.providerPlaylistId!);
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: r.trackIds.slice(2), snapshot: r.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r.id));
+    const proposal = await as(account.jar, () => proposeChangeAction({ id: playlist.id, mode: "preserve" }));
+    if (!proposal.ok) throw new Error(proposal.error);
+    // Sync with overwrite: Spotify now holds AFTERIMAGE's version under a newer snapshot.
+    const synced = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked", overwrite: true }));
+    expect(synced.ok, synced.ok ? "" : synced.error).toBe(true);
+    const applied = await as(account.jar, () =>
+      applyProposalAction({ idempotencyKey: key(), id: playlist.id, baseVersion: proposal.data.baseVersion, mode: "preserve", items: proposal.data.items, target: "this", remoteSnapshotId: proposal.data.remoteSnapshotId, baseSnapshotId: proposal.data.baseSnapshotId }),
+    );
+    expect(applied.ok, applied.ok ? "" : applied.error).toBe(true);
+    // The snapshot the Sync stored stays, so the next refresh sees no outside edit.
+    expect((await reload(playlist.id)).providerSnapshotId).toBe(String((await remote(r.id)).snapshot));
+    const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
+    expect(out.status).toBe("succeeded");
+    const rows = await db().select({ reason: schema.playlistVersions.reason }).from(schema.playlistVersions).where(eq(schema.playlistVersions.playlistId, playlist.id));
+    expect(rows.map((x) => x.reason)).not.toContain("external");
+  });
+
+  it("puts a refresh back without counting it when a Sync holds the playlist", async () => {
+    await setFlags({ automation: true });
+    const account = await seedDemoUser();
+    const playlist = await exportedPlaylist(account);
+    await automate(account, playlist);
+    const held = await acquireWriteLease(playlist.id, "sync");
+    const { id } = await enqueue("refresh", { playlistId: playlist.id, userId: account.user.id, trigger: "schedule" }, { runAt: new Date(Date.now() - 1000) });
+    await processJobs(5000, "w-defer", { onlyJobId: id });
+    const [job] = await db().select().from(schema.jobs).where(eq(schema.jobs.id, id));
+    expect(job).toMatchObject({ status: "queued", attempts: 0 });
+    expect(job!.runAt.getTime()).toBeGreaterThan(Date.now() + 30_000);
+    const [a] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id));
+    expect(a!.consecutiveFailures).toBe(0);
+    if (held.ok) await releaseWriteLease(playlist.id, held.lease.holder);
+  });
+
+  it("turns automation off when the Spotify playlist was deleted before a saved refresh could be written", async () => {
+    await setFlags({ automation: true });
+    const account = await seedDemoUser();
+    const playlist = await exportedPlaylist(account);
+    await automate(account, playlist);
+    const spy = vi.spyOn(DemoLibrary.prototype, "replaceItems").mockRejectedValueOnce(new Error("socket hang up"));
+    const first = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
+    spy.mockRestore();
+    expect(first).toMatchObject({ pushVersion: 2 });
+    await db().delete(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.id, playlist.providerPlaylistId!));
+    const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual", pushVersion: 2 });
+    expect(out.status).toBe("failed");
+    const [a] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id));
+    expect(a!.enabled).toBe(false);
   });
 });

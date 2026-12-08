@@ -45,6 +45,17 @@ export async function claim(workerId: string, limit: number, leaseSeconds = 120,
   return db().select().from(schema.jobs).where(inArray(schema.jobs.id, rows.map((r) => r.id as string)));
 }
 
+/**
+ * Puts a job back for later without counting this try (the claim counted it): for a run that
+ * couldn't start because something else held the playlist, which says nothing about the job.
+ */
+export async function defer(job: JobRow, workerId: string, seconds: number, message: string): Promise<void> {
+  await db()
+    .update(schema.jobs)
+    .set({ status: "queued", lockedBy: null, lockedUntil: null, attempts: sql`greatest(0, ${schema.jobs.attempts} - 1)`, lastError: message.slice(0, 500), runAt: new Date(Date.now() + seconds * 1000), updatedAt: new Date() })
+    .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.lockedBy, workerId)));
+}
+
 export async function complete(job: JobRow, workerId: string): Promise<void> {
   await db()
     .update(schema.jobs)

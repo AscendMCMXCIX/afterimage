@@ -75,7 +75,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const finished = React.useSyncExternalStore(subscribeGeneration, getFinishedGeneration, getFinishedGeneration);
   // Generating only makes a draft (nothing is saved), so a timeout is reported as "try again", not "check first".
   // The store bounds each attempt (two minutes); this only stops the page waiting forever.
-  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 6 * 60_000 });
+  const op = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 20_000, timeoutMs: 6 * 60_000, queued: false });
   const busy = op.busy;
   const router = useRouter();
   const [formLoaded, setFormLoaded] = React.useState(false);
@@ -236,7 +236,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
       }
       return !v;
     });
-  const chatOp = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 15_000, timeoutMs: 95_000 });
+  const chatOp = useOperation<PlaylistDraft>({ write: false, slowAfterMs: 15_000, timeoutMs: 95_000, queued: false });
   const brief = React.useMemo(() => buildBrief({ mode: "create", ...request, name: name.trim(), demo: provider === "demo" }), [request, name, provider]);
   const importAnswer = (answer: string) => {
     if (chatOp.busy || busy) return;

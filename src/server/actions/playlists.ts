@@ -265,6 +265,8 @@ export interface Proposal {
    * changes with them).
    */
   remoteSnapshotId?: string;
+  /** The snapshot AFTERIMAGE had stored when the proposal was made: the remote one is stored on apply only if it still is. */
+  baseSnapshotId?: string | null;
   /** v2 only: the track-to-recording map and rotation memory after this proposal, saved on apply. */
   curation?: { recordings: Record<string, string>; recentlyRemoved: string[] };
 }
@@ -349,7 +351,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       removedItems: items.filter((i) => removedKeys.has(trackKey(i.track))),
       notes,
       externalChange,
-      ...(remoteSnapshotId ? { remoteSnapshotId } : {}),
+      ...(remoteSnapshotId ? { remoteSnapshotId, baseSnapshotId: playlist.providerSnapshotId } : {}),
       ...(curation ? { curation } : {}),
     };
   });
@@ -408,7 +410,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
       removedItems,
       notes,
       externalChange,
-      ...(remoteSnapshotId ? { remoteSnapshotId } : {}),
+      ...(remoteSnapshotId ? { remoteSnapshotId, baseSnapshotId: playlist.providerSnapshotId } : {}),
       ...(curation ? { curation } : {}),
     };
   });
@@ -418,7 +420,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
 export async function applyProposalAction(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
   return run("action.apply", async () => {
     const user = await member();
-    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional(), remoteSnapshotId: z.string().min(1).max(200).optional() }).parse(input);
+    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional(), remoteSnapshotId: z.string().min(1).max(200).optional(), baseSnapshotId: z.string().max(200).nullable().optional() }).parse(input);
     // One press applies once: a lost answer retried must not add a second version or playlist.
     return once(user.id, data.idempotencyKey, "apply", async () => {
       const playlist = await getOwnedPlaylist(user.id, data.id);
@@ -434,8 +436,11 @@ export async function applyProposalAction(input: unknown): Promise<ActionResult<
         return { id: p.id, version: 1 };
       }
       if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
-      const patch = { ...(request !== playlist.request ? { request } : {}), ...(data.remoteSnapshotId ? { providerSnapshotId: data.remoteSnapshotId } : {}) };
-      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(Object.keys(patch).length ? { patch } : {}) });
+      // Spotify's snapshot is stored only if the one stored when the proposal was made still is: a
+      // Sync since then wrote over Spotify and stored a newer one, which must stay.
+      const adopt = !!data.remoteSnapshotId && data.baseSnapshotId !== undefined && playlist.providerSnapshotId === data.baseSnapshotId;
+      const patch = { ...(request !== playlist.request ? { request } : {}), ...(adopt ? { providerSnapshotId: data.remoteSnapshotId } : {}) };
+      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(Object.keys(patch).length ? { patch } : {}), ...(adopt ? { expectSnapshot: playlist.providerSnapshotId } : {}) });
       revalidatePath(`/playlists/${playlist.id}`);
       return { id: playlist.id, version };
     }, { request: asked(data) });

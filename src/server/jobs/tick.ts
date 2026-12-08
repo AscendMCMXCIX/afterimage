@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNotNull, lt, lte, sql } from "drizzle-orm";
 import { db, schema } from "../db";
-import { claim, complete, enqueue, fail, type JobRow } from "./queue";
+import { claim, complete, defer, enqueue, fail, type JobRow } from "./queue";
 import { recordAutomationFailure, runRefresh, type RefreshPayload } from "./refresh";
 import { nextRun } from "@/lib/schedule";
 import { purgeExpiredSessions } from "../auth/session";
@@ -76,6 +76,11 @@ async function processJob(job: JobRow, workerId: string): Promise<"succeeded" | 
   if (outcome.status === "succeeded" || outcome.status === "skipped") {
     await complete(job, workerId);
     return "succeeded";
+  }
+  if (outcome.status === "defer") {
+    // The playlist was busy (a Sync held it): not a failure of this job or its automation.
+    await defer(job, workerId, outcome.retryAfterSeconds, outcome.message);
+    return "retry";
   }
   if (outcome.status === "retry") {
     if (outcome.pushVersion) await db().update(schema.jobs).set({ payload: { ...payload, pushVersion: outcome.pushVersion } }).where(eq(schema.jobs.id, job.id));

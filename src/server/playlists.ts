@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { IdentityProfile, PlaylistItem, Track } from "@/lib/playlist-types";
 import { trackKey } from "@/engine/track-text";
 import { diffPlaylists, type RotationMemory } from "@/engine/operations";
@@ -119,7 +119,7 @@ export async function addVersion(
   tx: Tx,
   playlist: PlaylistRow,
   items: PlaylistItem[],
-  opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert> },
+  opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert>; /** Also require this stored snapshot (null: none). */ expectSnapshot?: string | null },
 ): Promise<number> {
   const before = await currentItems(playlist);
   const next = playlist.currentVersion + 1;
@@ -130,7 +130,13 @@ export async function addVersion(
     const updated = await t
       .update(schema.playlists)
       .set({ currentVersion: next, updatedAt: new Date(), ...(opts.patch ?? {}) })
-      .where(and(eq(schema.playlists.id, playlist.id), eq(schema.playlists.currentVersion, playlist.currentVersion)))
+      .where(
+        and(
+          eq(schema.playlists.id, playlist.id),
+          eq(schema.playlists.currentVersion, playlist.currentVersion),
+          opts.expectSnapshot === undefined ? undefined : opts.expectSnapshot === null ? isNull(schema.playlists.providerSnapshotId) : eq(schema.playlists.providerSnapshotId, opts.expectSnapshot),
+        ),
+      )
       .returning({ id: schema.playlists.id });
     if (updated.length === 0) throw new ConflictError();
     await t.insert(schema.playlistVersions).values({ playlistId: playlist.id, version: next, items, reason: opts.reason, author: opts.author ?? "user", note: opts.note ?? null });
@@ -232,8 +238,14 @@ export async function readRemote(library: UserLibrary, playlist: PlaylistRow): P
     // Our own write was cut off partway (Spotify takes 100 tracks per request): the playlist holds
     // the start of the version we were writing. That is not an edit made elsewhere: finishing the
     // write puts it right, where adopting it would drop the rest of the tracks.
+    // A cut-off write leaves whole requests behind: a multiple of WRITE_CHUNK tracks, short of the
+    // version (or all of it, when only the confirmation was lost). Anything else, such as the
+    // person deleting a few tracks at the end on Spotify, is an edit made elsewhere.
     const pending = await getVersionItems(playlist.id, playlist.pendingPushVersion);
-    if (pending && remoteTracks.length > 0 && remoteTracks.length <= pending.length && remoteTracks.every((t, i) => t.id === pending[i]!.track.id)) {
+    const n = remoteTracks.length;
+    const cutOff = n > 0 && n % library.writeChunk === 0 && n < (pending?.length ?? 0);
+    const whole = n === pending?.length;
+    if (pending && (cutOff || whole) && remoteTracks.every((t, i) => t.id === pending[i]!.track.id)) {
       return { linked: true, externalChange: false, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId, unfinishedWrite: true };
     }
   }

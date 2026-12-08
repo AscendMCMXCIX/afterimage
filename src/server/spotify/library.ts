@@ -20,6 +20,8 @@ const playlistListCache = new TtlCache<Promise<{ items: PlaylistInfo[]; total: n
 
 export class SpotifyLibrary implements UserLibrary {
   readonly id = "spotify" as const;
+  /** Spotify takes at most 100 tracks per request. */
+  readonly writeChunk = 100;
   constructor(private readonly token: () => Promise<string>, private readonly onUnauthorized: () => Promise<string>, private readonly spotifyUserId: string) {}
 
   private async call<T>(path: string, operation: string, method: "GET" | "POST" | "PUT" = "GET", body?: unknown): Promise<T> {
@@ -75,10 +77,11 @@ export class SpotifyLibrary implements UserLibrary {
 
   async replaceItems(playlistId: string, trackIds: string[]): Promise<WriteResult> {
     const uris = trackIds.map((id) => `spotify:track:${id}`);
-    const first = uris.slice(0, 100);
+    const n = this.writeChunk;
+    const first = uris.slice(0, n);
     let res = await this.call<{ snapshot_id: string }>(`/playlists/${encodeURIComponent(playlistId)}/items`, "replace_items", "PUT", { uris: first });
-    for (let i = 100; i < uris.length; i += 100) {
-      res = await this.call<{ snapshot_id: string }>(`/playlists/${encodeURIComponent(playlistId)}/items`, "add_items", "POST", { uris: uris.slice(i, i + 100) });
+    for (let i = n; i < uris.length; i += n) {
+      res = await this.call<{ snapshot_id: string }>(`/playlists/${encodeURIComponent(playlistId)}/items`, "add_items", "POST", { uris: uris.slice(i, i + n) });
     }
     return { snapshotId: res.snapshot_id };
   }

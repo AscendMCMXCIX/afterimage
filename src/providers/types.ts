@@ -78,6 +78,8 @@ export interface UserLibrary {
   getPlaylist(id: string): Promise<PlaylistInfo | null>;
   getPlaylistTracks(id: string): Promise<Track[]>;
   createPlaylist(input: { name: string; description: string; isPublic: boolean }): Promise<PlaylistInfo>;
+  /** Tracks per write request: a write cut off partway leaves a multiple of this behind. */
+  readonly writeChunk: number;
   /** Replaces all items (chunked); returns the final snapshot. */
   replaceItems(playlistId: string, trackIds: string[]): Promise<WriteResult>;
   updateDetails(playlistId: string, input: { name?: string; description?: string }): Promise<void>;

@@ -32,6 +32,8 @@ export interface OperationOptions {
   write?: boolean;
   slowAfterMs?: number;
   timeoutMs?: number;
+  /** false when the work is a plain fetch, not a server action (src/lib/call-action.ts). */
+  queued?: boolean;
   /** Automatic retries after a transient failure; only for operations that change nothing. */
   retries?: number;
 }
@@ -52,7 +54,7 @@ export interface Operation<T> {
 }
 
 export function useOperation<T = unknown>(opts: OperationOptions = {}): Operation<T> {
-  const { write = true, slowAfterMs = 6000, timeoutMs = DEFAULT_TIMEOUT_MS, retries = 0 } = opts;
+  const { write = true, slowAfterMs = 6000, timeoutMs = DEFAULT_TIMEOUT_MS, retries = 0, queued = true } = opts;
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [error, setError] = React.useState<AppError | null>(null);
   const [data, setData] = React.useState<T | undefined>(undefined);
@@ -92,13 +94,13 @@ export function useOperation<T = unknown>(opts: OperationOptions = {}): Operatio
         if (live()) setPhase((p) => (p === "pending" ? "slow" : p));
       }, slowAfterMs);
       try {
-        let res: Result<T> = await callAction(() => fn(ac.signal), { timeoutMs });
+        let res: Result<T> = await callAction(() => fn(ac.signal), { timeoutMs, queued });
         for (let i = 0; i < retries && !res.ok && isTransient(res.code) && live(); i++) {
           setAttempt(i + 1);
           setPhase("retrying");
           await new Promise((r) => setTimeout(r, backoffMs(i, 800, 8000)));
           if (!live()) break;
-          res = await callAction(() => fn(ac.signal), { timeoutMs });
+          res = await callAction(() => fn(ac.signal), { timeoutMs, queued });
         }
         if (!live()) return res;
         if (!res.ok && res.code === "cancelled") {
@@ -138,7 +140,7 @@ export function useOperation<T = unknown>(opts: OperationOptions = {}): Operatio
         if (mine === generation.current) inFlight.current = false;
       }
     },
-    [retries, slowAfterMs, timeoutMs, write],
+    [retries, slowAfterMs, timeoutMs, write, queued],
   );
 
   const retry = React.useCallback(() => {

@@ -39,7 +39,7 @@ export interface RefreshPayload {
   pushVersion?: number;
 }
 
-export type RefreshOutcome = { status: "succeeded" | "skipped"; message: string } | { status: "retry"; message: string; retryAfterSeconds?: number; pushVersion?: number; dropPush?: boolean } | { status: "failed"; message: string };
+export type RefreshOutcome = { status: "succeeded" | "skipped"; message: string } | { status: "retry"; message: string; retryAfterSeconds?: number; pushVersion?: number; dropPush?: boolean } | { status: "defer"; message: string; retryAfterSeconds: number } | { status: "failed"; message: string };
 
 export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcome> {
   // 1. Run slot.
@@ -97,7 +97,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     const got = await acquireWriteLease(playlist.id, "refresh");
     if (!got.ok) {
       await finish("skipped", "The playlist was being updated on Spotify by a Sync, so this refresh will try again shortly.");
-      return { status: "retry", message: "A Sync was running; trying again shortly", retryAfterSeconds: Math.max(60, got.retryAfterSeconds) };
+      return { status: "defer", message: "A Sync was running; trying again shortly", retryAfterSeconds: Math.max(60, got.retryAfterSeconds) };
     }
     lease = got.lease;
     // Read again under the lease: a Sync or a save that finished just before may have changed it.
@@ -111,6 +111,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       // Only while that version is still the current one and nobody changed the Spotify playlist
       // since: otherwise the resume would write an older version over newer changes.
       if (current.currentVersion !== payload.pushVersion) {
+        await clearPending(current.id);
         await finish("skipped", "A newer version was saved since this refresh, so it was not written again.");
         await afterSuccess(automation?.id, "Skipped: newer version saved");
         return { status: "skipped", message: "Superseded" };
@@ -118,8 +119,14 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       const items = await getVersionItems(current.id, payload.pushVersion);
       if (!items || !current.providerPlaylistId) throw new Error("Nothing to resume.");
       const before = await readRemote(library, current);
-      if (before.remoteMissing) throw new NotFoundError();
+      if (before.remoteMissing) {
+        // As in a normal run: the Spotify playlist was deleted, so automation stops.
+        if (automation) await db().update(schema.automations).set({ enabled: false, lastStatus: "Playlist was deleted on the music service", updatedAt: new Date() }).where(eq(schema.automations.id, automation.id));
+        await finish("failed", "The playlist no longer exists on the music service, so automation was turned off.");
+        return { status: "failed", message: "Remote missing" };
+      }
       if (before.externalChange) {
+        await clearPending(current.id);
         // Changed on Spotify since: a normal refresh (no pushVersion) applies the playlist's own
         // setting for outside edits (keep them, or skip).
         await finish("failed", "The playlist was edited on Spotify before the saved refresh could be written; it will be refreshed again.", { externalChangeDetected: true });
@@ -250,7 +257,11 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
   }
 }
 
-/** The SQLSTATE of a Postgres error, whether thrown directly or wrapped by drizzle (as its cause). */
+/** The version that was being written will not be finished: stop treating the remote's start of it as ours. */
+async function clearPending(playlistId: string) {
+  await db().update(schema.playlists).set({ pendingPushVersion: null }).where(eq(schema.playlists.id, playlistId));
+}
+
 async function afterSuccess(automationId: string | undefined, status = "Refreshed") {
   if (!automationId) return;
   await db()

@@ -104,7 +104,7 @@ export const MAX_AUTO_RETRIES = 2;
 export const DEFAULT_PAUSE_SECONDS = 30;
 
 /** Failures worth trying again by themselves, with the same key: the answer was lost or the service hiccuped. */
-const AUTO_RETRY = new Set(["network", "internal", "provider_unavailable", "in_progress"]);
+const AUTO_RETRY = new Set(["network", "internal", "provider_unavailable", "in_progress", "busy"]);
 const RATE_LIMITED = new Set(["provider_rate_limited", "rate_limited"]);
 /** Refusals made in the browser, before sending, that a reload fixes (src/lib/call-action.ts). */
 const RELOAD_FIXES = new Set(["blocked", "stale_version"]);

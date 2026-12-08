@@ -23,14 +23,16 @@ END $$;--> statement-breakpoint
 -- lock longer than 10 s, or a transaction left idle for 60 s is ended by the database, so a stuck
 -- query fails clearly instead of holding a connection until the function's time limit.
 -- scripts/deploy-setup.ts lifts them for its own session, so migrations are not cut off.
--- Where the role may not change its own settings, the migration carries on without them.
+-- Where the role may not change its own settings, the migration carries on without them
+-- (/api/health then reports statementTimeout "0").
 DO $$
 BEGIN
   EXECUTE format('ALTER ROLE %I SET statement_timeout = %L', current_user, '20s');
   EXECUTE format('ALTER ROLE %I SET lock_timeout = %L', current_user, '10s');
   EXECUTE format('ALTER ROLE %I SET idle_in_transaction_session_timeout = %L', current_user, '60s');
-EXCEPTION WHEN insufficient_privilege THEN
-  RAISE NOTICE 'Database time limits not set: this role may not change its own settings.';
+EXCEPTION WHEN OTHERS THEN
+  -- insufficient_privilege, or a hosting guard on reserved roles: never block the deployment for it.
+  RAISE NOTICE 'Database time limits not set: %', SQLSTATE;
 END $$;
 -- Reversal: DROP TABLE "playlist_write_leases"; and for the role the app connects as:
 -- ALTER ROLE <role> RESET statement_timeout; ALTER ROLE <role> RESET lock_timeout;

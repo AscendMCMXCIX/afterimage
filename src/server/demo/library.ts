@@ -14,6 +14,8 @@ import { randomToken } from "../crypto";
 */
 export class DemoLibrary implements UserLibrary {
   readonly id = "demo" as const;
+  /** As Spotify, so a cut-off write looks the same (the demo writes all at once). */
+  readonly writeChunk = 100;
   constructor(private readonly demoUserId: string) {}
 
   private info(p: typeof schema.demoRemotePlaylists.$inferSelect): PlaylistInfo {

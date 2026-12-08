@@ -32,7 +32,7 @@ export class BusyError extends Error {
     public readonly operation: string,
     public readonly retryAfterSeconds: number,
   ) {
-    super(`This playlist is being updated on Spotify by ${LABEL[operation] ?? "another change"} right now. Try again in a minute.`);
+    super(`This playlist is being updated on Spotify by ${LABEL[operation] ?? "another change"} right now. Try again ${retryAfterSeconds > 90 ? "in a few minutes" : "in a minute"}.`);
   }
 }
 

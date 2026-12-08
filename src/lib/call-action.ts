@@ -39,15 +39,20 @@ export function noteNavigation(): void {
 
 export const BLOCKED: Result<never> = { ok: false, code: "blocked", error: "An earlier request on this page hasn't answered yet." };
 
-export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeoutMs?: number } = {}): Promise<Result<T>> {
-  if (unanswered.size > 0) return BLOCKED;
+/**
+ * `queued: false` for work that isn't a server action (a plain fetch, such as a generation's
+ * stream): Next doesn't queue it, so it neither waits behind an unanswered action nor holds others up.
+ */
+export async function callAction<T>(fn: () => Promise<Result<T>>, opts: { timeoutMs?: number; queued?: boolean } = {}): Promise<Result<T>> {
+  const queued = opts.queued ?? true;
+  if (queued && unanswered.size > 0) return BLOCKED;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const call = {};
   let settled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<Result<T>>((resolve) => {
     timer = setTimeout(() => {
-      if (!settled) unanswered.add(call);
+      if (!settled && queued) unanswered.add(call);
       resolve({ ok: false, code: "timeout", error: "No answer in time." });
     }, timeoutMs);
   });

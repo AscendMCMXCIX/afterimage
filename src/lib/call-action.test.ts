@@ -35,6 +35,16 @@ describe("callAction", () => {
     expect(await callAction(async () => ({ ok: true as const, data: 1 }))).toEqual({ ok: true, data: 1 });
   });
 
+  it("doesn't let fetch-based work (not queued by Next) block server actions, or be blocked", async () => {
+    vi.useFakeTimers();
+    void callAction(() => new Promise<never>(() => {}), { timeoutMs: 1000, queued: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await callAction(async () => ({ ok: true as const, data: 1 }))).toEqual({ ok: true, data: 1 });
+    void callAction(() => new Promise<never>(() => {}), { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await callAction(async () => ({ ok: true as const, data: 2 }), { queued: false })).toEqual({ ok: true, data: 2 });
+  });
+
   it("doesn't count an action that answered after the race as unanswered", async () => {
     vi.useFakeTimers();
     const res = await callAction(async () => ({ ok: true as const, data: 1 }), { timeoutMs: 1000 });
