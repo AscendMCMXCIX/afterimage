@@ -7,8 +7,12 @@ import { isDemoMode, isProductionDeployment, missingProductionSettings, previewI
 /** Liveness and readiness. Reports names of missing settings only, never values. */
 export async function GET() {
   let database = "ok";
+  // The statement time limit the app's connections run with (migration 0009), so a deployment's
+  // check can see it is in force. A setting, not data.
+  let statementTimeout: string | null = null;
   try {
-    await db().execute(sql`select 1`);
+    const [row] = await db().execute<{ st: string }>(sql`select current_setting('statement_timeout') as st`);
+    statementTimeout = row?.st ?? null;
   } catch (err) {
     database = "unavailable";
     // The error's code only (e.g. CONNECTION_CLOSED, ECONNRESET): never its message, which can name hosts.
@@ -18,7 +22,7 @@ export async function GET() {
   const missing = isProductionDeployment() ? missingProductionSettings() : [];
   const ok = database === "ok" && missing.length === 0;
   return NextResponse.json(
-    { ok, database, spotify: spotifyConfigured() ? "configured" : "not configured", demoMode: isDemoMode(), privatePreview: previewIsPrivate(), missingSettings: missing, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local" },
+    { ok, database, statementTimeout, spotify: spotifyConfigured() ? "configured" : "not configured", demoMode: isDemoMode(), privatePreview: previewIsPrivate(), missingSettings: missing, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local" },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

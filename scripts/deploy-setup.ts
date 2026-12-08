@@ -48,7 +48,7 @@ export function sessionModeUrl(url: string): string {
 export const TICK_WORK = [
   "exists (select 1 from public.automations where enabled and not paused and next_run_at <= now())",
   "exists (select 1 from public.jobs where (status = 'queued' and run_at <= now()) or (status = 'running' and locked_until < now()))",
-  "exists (select 1 from public.refresh_runs where status = 'running' and started_at < now() - interval '20 minutes')",
+  "exists (select 1 from public.refresh_runs where status = 'running' and started_at < now() - interval '7 minutes')",
 ];
 export const TICK_GATE = ["extract(minute from (now() at time zone 'utc')) < 5", ...TICK_WORK].join("\n  or ");
 
@@ -100,6 +100,10 @@ async function main() {
 
   const sql = postgres(sessionModeUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {}, connect_timeout: 20 });
   try {
+    // The app's role has time limits (migration 0009); a migration, or the wait for another build's
+    // lock, may take longer, so this session lifts them for itself.
+    await sql`set statement_timeout = 0`;
+    await sql`set lock_timeout = 0`;
     await sql`select pg_advisory_lock(hashtext('afterimage:migrate'))`;
     try {
       await migrate(drizzle(sql), { migrationsFolder: "./drizzle" });

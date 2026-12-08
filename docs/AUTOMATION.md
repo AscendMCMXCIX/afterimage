@@ -13,7 +13,7 @@ Automated playlists are refreshed on the server on a schedule; nobody needs the 
 ## How a refresh runs (15 steps)
 
 1. **Tick.** An external scheduler calls `/api/cron/tick` every 5 minutes with `Authorization: Bearer $CRON_SECRET` (compared in constant time; refused without a 32+ character secret). Locally, `pnpm jobs:worker` does the same.
-2. **Interrupted runs.** Runs still "running" after 20 minutes are marked failed, so their playlists can be refreshed again.
+2. **Interrupted runs.** Runs still "running" after 7 minutes (longer than any function may run, plus the job lease) are marked failed, so their playlists can be refreshed again.
 3. **Due automations.** If the owner's global automation switch is on, automations that are enabled, not paused and due are selected with `FOR UPDATE SKIP LOCKED`, so overlapping ticks never take the same one.
 4. **Enqueue, idempotently.** Each becomes a job keyed by automation and time slot (`refresh:<id>:<slot>`), so a slot is queued once however many ticks see it. The next run time is computed in the user's timezone (daylight-saving aware). A slot missed while the scheduler was down runs once, then the schedule continues.
 5. **Claim.** Workers lease jobs (`FOR UPDATE SKIP LOCKED`, with a lease that expires if a worker dies).
