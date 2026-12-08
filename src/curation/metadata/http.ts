@@ -7,7 +7,7 @@
 
 import { CircuitBreaker, RetryableError, SpacingLimiter, withRetry } from "../reliability";
 
-export const USER_AGENT = "AFTERIMAGE/1.0 (+https://afterimage-phi.vercel.app)";
+export const USER_AGENT = "AFTERIMAGE/1.0 (+https://afterimage-playlists.vercel.app)";
 
 export interface HostClient {
   get(path: string, params?: Record<string, string | number>): Promise<unknown>;

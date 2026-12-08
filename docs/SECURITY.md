@@ -66,7 +66,8 @@ On every deployment (production or preview) the app refuses the development fall
 
 ## Database
 
-- RLS is on for every table and Supabase's `anon`/`authenticated` roles have no grants: the Data API cannot read or write anything. The app connects with its own role.
+- RLS is on for every table and Supabase's `anon`/`authenticated` roles have no grants: the Data API cannot read or write anything. `service_role` keeps Supabase's default grants, which the Data API can't reach (next point). The app connects with its own role.
+- The connection is encrypted: the app, the build's setup and `pnpm db:migrate` require TLS for any database not on the same machine (`src/server/db/tls.ts`), as libpq's `sslmode=require`. Before 8 December 2026 it was plain text: postgres-js doesn't encrypt unless told, and Supabase's connection strings name no `sslmode`. The certificate isn't yet checked against Supabase's certificate authority (Open items). Supabase's own SSL enforcement (Settings → Database → SSL Configuration), which refuses any client without TLS, is to be on once a release that requires TLS is live; turning it on before would cut off an older release.
 - The Data API exposes no application schema: its exposed schemas are only `graphql_public`, an empty stub (Supabase → Settings → Data API; set 8 December 2026). Even a key with Supabase's `service_role` can't reach the app's tables through it. Not `""` (none at all): Supabase then reports its REST service unhealthy.
 - Queries go through Drizzle with bound parameters; the few raw SQL fragments use the `sql` template with parameters.
 - Concurrency: optimistic version checks on playlist writes; a partial unique index allows one running refresh per playlist; `FOR UPDATE SKIP LOCKED` job leasing; atomic invite redemption.
@@ -75,6 +76,7 @@ On every deployment (production or preview) the app refuses the development fall
 
 - The independent security review (7 December 2026) found no critical or high issues; its nine medium and low findings are fixed, each with a regression test (PROJECT_STATUS.md lists them).
 - Not yet verified against the real Spotify API (token refresh, 429 handling, write paths).
+- The database connection is encrypted but doesn't verify the pooler's certificate (needs Supabase's CA certificate shipped with the app).
 - Inactive-account deletion is not automated yet.
 - Daily allowances (generations, replacements, imports) are check-then-record: a burst of parallel requests can exceed one by a few, bounded by the rate limits.
 - Dependency auditing runs in CI (`pnpm audit --prod`); no automated update bot is configured.

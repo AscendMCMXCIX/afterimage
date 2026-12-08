@@ -1,6 +1,6 @@
 # Owner acceptance test (Phase 2)
 
-One sitting on your iPhone, about 25 minutes. It covers what the automated tests cannot:
+One sitting on your iPhone, about 30 minutes. It covers what the automated tests cannot:
 - a real iPhone;
 - iOS suspending and killing the app;
 - your real Spotify account.
@@ -84,7 +84,16 @@ Saving here keeps a new version in AFTERIMAGE only. It does not change the playl
 2. Turn on Airplane mode, then press Save on another small change.
    - Expect: a clear message that it couldn't reach AFTERIMAGE, not an endless spinner. Turn Airplane mode off and press Save again: it saves once.
 
-## 8. Afterwards
+## 8. The ChatGPT handoff
+
+1. Create → **Use ChatGPT instead** (under Generate). Fill in a few words, then **Share** → ChatGPT. Send the request in ChatGPT and copy its whole answer.
+   - Expect: the share sheet offers the ChatGPT app; "What ChatGPT will see" shows the request, with nothing from your Spotify library in it.
+2. Back in AFTERIMAGE (switching apps loses nothing), tap **Paste**, then **Build playlist from answer**.
+   - Expect: a draft in the usual editor; "How this playlist was made" lists any suggestions that weren't found. Don't save it to Spotify unless you want to.
+3. On **AFTERIMAGE test**: Modify → **Refresh with ChatGPT**, the same way.
+   - Expect: a proposed swap to review. Apply it or leave it; either is fine.
+
+## 9. Afterwards
 
 1. Admin → Errors.
    - Expect: no new errors from your session. Any errors that do appear show where they came from (the operation and its place in the code), with no names, e-mail addresses or tokens. Note any reference that matches something you saw.
@@ -98,4 +107,4 @@ Send one message:
 - "All as expected"; or
 - the step numbers that weren't, each with what you saw and any error reference.
 
-A failure in steps 2, 3 or 5 is a release blocker. A failure in 1, 4, 6 or 7 depends on what it is.
+A failure in steps 0, 2, 3, 5 or 8 is a release blocker. A failure in 1, 4, 6 or 7 depends on what it is.

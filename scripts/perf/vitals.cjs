@@ -4,7 +4,7 @@
   Not part of the test suite; run on purpose, before and after a change:
 
     node scripts/perf/vitals.cjs --base http://127.0.0.1:3000 --demo --label after
-    node scripts/perf/vitals.cjs --base https://afterimage-phi.vercel.app --label production
+    node scripts/perf/vitals.cjs --base https://afterimage-playlists.vercel.app --label production
 
   Conditions (written into the results):
   - "chromium-mobile": iPhone 13 viewport, touch, Chromium with Lighthouse's mobile throttling
