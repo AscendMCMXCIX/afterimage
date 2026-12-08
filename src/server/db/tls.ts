@@ -1,42 +1,39 @@
+import postgres from "postgres";
+
 /*
   Encryption for database connections. postgres-js connects in plain text unless told otherwise,
-  and Supabase's connection strings name no sslmode, so a remote database is reached over TLS
-  (encrypted, as libpq's sslmode=require: Supabase's pooler certificate isn't from a public
-  authority). TLS settings in the URL (sslmode, ssl, sslrootcert) or in PGSSL win: postgres-js reads
-  those itself, and an explicit option here would override them. A database on this machine (tests,
-  CI, local development) connects as before. When in doubt, TLS is required.
+  and Supabase's connection strings name no sslmode. So a database that isn't on this machine is
+  reached over TLS: at least libpq's sslmode=require (encrypted; Supabase's pooler certificate isn't
+  from a public authority). A setting that also verifies the certificate, from the URL
+  (sslmode=verify-full, sslrootcert=system, ...) or PGSSL, is kept. A database on this machine
+  (tests, CI, local development) connects as configured.
+
+  The hosts and the TLS setting are the ones postgres-js itself resolves from the URL and the
+  environment (a pool it builds, reads and drops without connecting), so this can't read the URL
+  differently from the driver. A URL it can't read gets TLS; postgres-js then refuses it anyway.
 
   No "server-only" import: the build's scripts (scripts/deploy-setup.ts, scripts/migrate.ts) use it
   too.
 */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
-const URL_TLS_SETTINGS = ["sslmode", "ssl", "sslrootcert"];
-
-/** The hosts postgres-js will connect to, read as it reads them (it allows several, comma-separated). */
-function hostsOf(url: string): string[] {
-  let list = url.slice(url.indexOf("://") + 3).split(/[?/]/)[0] ?? "";
-  list = decodeURIComponent(list.slice(list.indexOf("@") + 1));
-  return list
-    .split(",")
-    .map((h) => (h.startsWith("[") ? h.slice(1, h.indexOf("]")) : h.split(":")[0]!).toLowerCase())
-    .map((h) => h || (process.env.PGHOST ?? "localhost").toLowerCase());
-}
+/** postgres-js TLS settings that don't verify the certificate (or don't encrypt at all). */
+const UNVERIFIED = new Set<unknown>([false, "", "disable", "false", "allow", "prefer", "require", undefined, null]);
 
 export function databaseTls(url: string): "require" | undefined {
-  if (process.env.PGSSL) return undefined;
-  const queryAt = url.indexOf("?");
-  const query = new URLSearchParams(queryAt >= 0 ? url.slice(queryAt + 1).split("#")[0] : "");
-  if (URL_TLS_SETTINGS.some((k) => query.has(k))) return undefined;
-  let hosts: string[];
+  let resolved: { host: string[]; ssl: unknown };
   try {
-    hosts = hostsOf(url);
+    const probe = postgres(url, { max: 1, onnotice: () => {} });
+    resolved = probe.options as unknown as { host: string[]; ssl: unknown };
+    void probe.end({ timeout: 0 }).catch(() => undefined);
   } catch {
     return "require";
   }
-  return hosts.every((h) => LOCAL_HOSTS.has(h) || h.endsWith(".localhost")) ? undefined : "require";
+  const local = resolved.host.length > 0 && resolved.host.every((h) => LOCAL_HOSTS.has(h.toLowerCase()) || h.toLowerCase().endsWith(".localhost"));
+  if (local) return undefined;
+  return UNVERIFIED.has(resolved.ssl) ? "require" : undefined;
 }
 
-/** postgres-js options: { ssl } only when set, since an ssl key, even undefined, stops it reading sslmode from the URL. */
+/** postgres-js options: { ssl } only when set, since an ssl key, even undefined, stops it reading the URL's. */
 export function tlsOption(url: string): { ssl?: "require" } {
   const ssl = databaseTls(url);
   return ssl ? { ssl } : {};

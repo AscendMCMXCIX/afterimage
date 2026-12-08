@@ -19,7 +19,7 @@ async function main() {
   const url = process.env.DATABASE_URL ?? "postgres://afterimage:afterimage@127.0.0.1:5432/afterimage";
   // Session mode, so the SETs below hold for the whole run (Supabase's transaction pooler on 6543
   // would keep them for one transaction only).
-  const sql = postgres(sessionModeUrl(url), { max: 1, prepare: false, onnotice: () => {}, ...tlsOption(url) });
+  const sql = postgres(sessionModeUrl(url), { max: 1, prepare: false, onnotice: () => {}, ...tlsOption(sessionModeUrl(url)) });
   // The app's role has time limits (migration 0009): lift them for this session.
   await sql`set statement_timeout = 0`;
   await sql`set lock_timeout = 0`;

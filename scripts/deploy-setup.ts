@@ -99,7 +99,7 @@ async function main() {
     return;
   }
 
-  const sql = postgres(sessionModeUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {}, connect_timeout: 20, ...tlsOption(env.DATABASE_URL) });
+  const sql = postgres(sessionModeUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {}, connect_timeout: 20, ...tlsOption(sessionModeUrl(env.DATABASE_URL)) });
   try {
     // The app's role has time limits (migration 0009); a migration, or the wait for another build's
     // lock, may take longer, so this session lifts them for itself.

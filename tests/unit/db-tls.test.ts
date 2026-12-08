@@ -34,38 +34,46 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/server/env", () => ({ env: () => ({ DATABASE_URL: `postgres://u:p@127.0.0.2:${port}/none` }) }));
 
 describe("database connection encryption", () => {
-  it("requires TLS for a remote database whose address names no sslmode", () => {
+  it("requires TLS for a remote database whose address names no TLS setting", () => {
     expect(databaseTls("postgresql://user:pw@aws-1-ap-southeast-2.pooler.supabase.com:6543/postgres")).toBe("require");
-    expect(databaseTls("postgres://user:pw@db.example.com/app")).toBe("require");
-    expect(databaseTls("postgres://user:pw@[2001:db8::1]:5432/app")).toBe("require");
+    expect(databaseTls("postgres://user:pw@DB.Example.com/app")).toBe("require");
   });
 
-  it("requires TLS when any of several hosts is remote, and when the address can't be read", () => {
+  it("reads hosts as postgres-js does: several hosts, an unescaped @ in the password, a fragment", () => {
     expect(databaseTls("postgres://u:p@db1.example.com:5432,db2.example.com:5432/app")).toBe("require");
     expect(databaseTls("postgres://u:p@localhost:5432,db2.example.com:5432/app")).toBe("require");
-    expect(databaseTls("postgres://u:p@localhost:5432,127.0.0.1:5433/app")).toBeUndefined();
+    expect(databaseTls("postgres://u:ab@:cd@db.example.com:5432/app")).toBe("require");
+    expect(databaseTls("postgres://u:p@localhost:x@db.example.com/app")).toBe("require");
+    expect(databaseTls("postgres://u:p@db.example.com/app#?sslmode=require")).toBe("require");
+    expect(databaseTls("postgres://db.example.com#@localhost/app")).toBe("require");
+  });
+
+  it("requires TLS when the address can't be read", () => {
     expect(databaseTls("postgres://u:p@%E0%A4%A/app")).toBe("require");
     expect(databaseTls("not a url")).toBe("require");
   });
 
-  it("leaves the choice to the address or PGSSL when they set TLS themselves", () => {
-    expect(databaseTls("postgres://user:pw@db.example.com/app?sslmode=verify-full")).toBeUndefined();
-    expect(databaseTls("postgres://user:pw@db.example.com/app?ssl=true")).toBeUndefined();
-    // postgres-js verifies the certificate for sslrootcert=system: an explicit "require" would undo that.
-    expect(databaseTls("postgres://user:pw@db.example.com/app?sslrootcert=system")).toBeUndefined();
-    expect(databaseTls("postgres://u:p@db1.example.com:5432,db2.example.com:5432/app?sslmode=verify-full")).toBeUndefined();
-    // No ssl key at all, so postgres-js still reads sslmode from the address.
-    expect(tlsOption("postgres://user:pw@db.example.com/app?sslmode=disable")).toEqual({});
+  it("raises a weaker setting to require for a remote database", () => {
+    for (const q of ["sslmode=disable", "ssl", "ssl=", "sslmode=prefer", "sslmode=allow", "sslrootcert=prod-ca-2021.crt"]) {
+      expect(databaseTls(`postgres://u:p@db.example.com/app?${q}`)).toBe("require");
+    }
+  });
+
+  it("keeps a setting that verifies the certificate, from the address or PGSSL", () => {
+    for (const q of ["sslmode=verify-full", "sslmode=verify-ca", "sslrootcert=system", "ssl=true"]) {
+      expect(tlsOption(`postgres://u:p@db.example.com/app?${q}`)).toEqual({});
+    }
+    expect(tlsOption("postgres://u:p@db1.example.com:5432,db2.example.com:5432/app?sslmode=verify-full")).toEqual({});
     vi.stubEnv("PGSSL", "verify-full");
     try {
-      expect(databaseTls("postgres://user:pw@db.example.com/app")).toBeUndefined();
+      expect(tlsOption("postgres://u:p@db.example.com/app")).toEqual({});
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("connects in plain text to a database on this machine (tests, CI, local development)", () => {
-    for (const url of ["postgres://afterimage:afterimage@127.0.0.1:5432/afterimage_test", "postgres://a:b@localhost/x", "postgres://a:b@[::1]:5432/x", "postgres://a:b@db.localhost/x"]) {
+  it("connects as configured to a database on this machine (tests, CI, local development)", () => {
+    for (const url of ["postgres://afterimage:afterimage@127.0.0.1:5432/afterimage_test", "postgres://a:b@localhost/x", "postgres://a:b@db.localhost/x", "postgres://u:p@localhost:5432,127.0.0.1:5433/app"]) {
       expect(tlsOption(url)).toEqual({});
     }
   });
