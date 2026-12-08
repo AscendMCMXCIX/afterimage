@@ -1096,7 +1096,8 @@ export function Editor(props: EditorProps) {
 */
 const FIRST_ROWS = 60;
 // Few steps, each a fraction of what is left: every step re-renders the rows already in (dnd-kit's
-// contexts change), so 60 → 150 → 375 → 938 → all costs less than many equal ones.
+// DndContext changes as the new rows register), so 60 → 150 → 375 → 938 → all costs less than many
+// equal ones.
 const nextLimit = (shown: number) => Math.ceil(shown * 2.5);
 const TrackList = React.memo(function TrackList({
   items,
@@ -1120,7 +1121,6 @@ const TrackList = React.memo(function TrackList({
   // Rows in the page so far (see FIRST_ROWS): all of them once the steps after hydration are done.
   const [limit, setLimit] = React.useState(FIRST_ROWS);
   const shown = Math.min(items.length, limit);
-  const shownIds = React.useMemo(() => (shown === ids.length ? ids : ids.slice(0, shown)), [ids, shown]);
   const total = React.useRef(items.length);
   React.useLayoutEffect(() => {
     total.current = items.length;
@@ -1163,7 +1163,10 @@ const TrackList = React.memo(function TrackList({
       modifiers={MODIFIERS}
       accessibility={accessibility}
     >
-      <SortableContext items={shownIds} strategy={verticalListSortingStrategy}>
+      {/* Every row's id, also those still to come: the context stays the same object while the steps
+          add rows, so the rows already in aren't re-rendered for it at each step. dnd-kit measures
+          only the rows in the page; a row still to come is a gap it skips. */}
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <RowIconSprite />
         {/* Not overflow-hidden: that would clip a row's action menu; the first and last rows round their own corners. */}
         <ol className="panel p-0" aria-label="Tracks">

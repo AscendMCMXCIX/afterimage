@@ -324,7 +324,7 @@ async function measureEdits(engine, base, who, id, n) {
     }
   }
   mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), builds: BASES.map((b) => b.label), runs: RUNS, conditions: "iPhone 13 profile, unthrottled, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit", results }, null, 2));
+  writeFileSync(OUT, JSON.stringify({ at: new Date().toISOString(), builds: BASES.map((b) => b.label), runs: RUNS, conditions: "iPhone 13 profile, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit unthrottled, chromium-x4 with the CPU slowed four times (CDP)", results }, null, 2));
   console.log(`written ${OUT}`);
 })().catch((e) => {
   console.error(e);

@@ -79,7 +79,7 @@ test.describe("long playlists", () => {
     // Every row is in the page: find in page reaches the last track, and its menu works.
     const last = (await trackTitles(page))[399]!;
     expect(await page.evaluate((t) => document.body.textContent?.includes(t), last)).toBe(true);
-    await expect(page.getByRole("button", { name: `Actions for ${last}` })).toBeAttached();
+    await expect(trackRows(page).nth(399).getByRole("button", { name: `Actions for ${last}` })).toBeAttached();
     expect(await page.locator('[aria-hidden="true"].track-rows-pending').count()).toBe(0);
   });
 
@@ -97,7 +97,9 @@ test.describe("long playlists", () => {
     await expect(trackRows(page)).toHaveCount(400, { timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 60);
     expect(await page.evaluate(() => window.scrollY)).toBeLessThan(before + 60);
-    await expect(page.getByText(title, { exact: true })).toBeInViewport();
+    // By position: the demo catalogue can hold two tracks of the same title.
+    await expect(trackRows(page).nth(300)).toBeInViewport();
+    expect((await trackTitles(page))[300]).toBe(title);
   });
 
   test("keyboard reorder and row menus reach the end of a 400-track playlist", async ({ page }) => {
