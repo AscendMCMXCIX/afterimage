@@ -7,6 +7,7 @@ import { PageLoading } from "@/components/shell/page-loading";
 import { toast } from "@/components/ui/toaster";
 import { getConnectivity } from "@/lib/connectivity";
 import { listenForSignOut } from "@/lib/local-work";
+import { noteNavigation } from "@/lib/call-action";
 
 /*
   Shows the target page's loading screen the moment a navigation or playlist link is pressed, in
@@ -28,6 +29,9 @@ export function OpeningBoundary({ children, giveUpMs = 20_000 }: { children: Rea
   React.useEffect(() => {
     if (opening && !opening.settled && opening.from !== here) settleOpening();
   }, [opening, here]);
+
+  // A route change drops an unanswered server action from Next's queue (src/lib/call-action.ts).
+  React.useEffect(() => noteNavigation(), [here]);
 
   // Another tab signed out: this tab's unsaved work goes too (src/lib/local-work.ts).
   React.useEffect(() => listenForSignOut(), []);
