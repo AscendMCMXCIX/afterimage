@@ -1,12 +1,12 @@
 # Deployment
 
-Nothing is deployed yet. This is the plan for a **private** deployment on free tiers (each step that needs the owner's accounts is in docs/OWNER_ACTIONS.md). Public launch needs the owner's explicit approval and the launch blockers in docs/COMPLIANCE.md resolved first.
+AFTERIMAGE is deployed privately at https://afterimage-phi.vercel.app on free tiers (each step that needs the owner's accounts is in docs/OWNER_ACTIONS.md). Public launch needs the owner's explicit approval and the launch blockers in docs/COMPLIANCE.md resolved first.
 
 ## Target
 
 | Part | Service | Plan | Notes |
 |---|---|---|---|
-| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview; check its terms before a public launch. Functions run in Tokyo (`vercel.json`), beside the database. |
+| App | Vercel | Hobby (free) | Hobby is for personal, non-commercial use: fine for a private preview; check its terms before a public launch. Functions run in Sydney (`syd1`, `vercel.json`), beside the database. |
 | Database | Supabase Postgres | Free | Use the pooled (Supavisor, transaction mode) connection string; the app disables prepared statements for it. Free projects pause after a week without activity. |
 | Scheduler | Supabase `pg_cron` + `pg_net` | included | Checks every 5 minutes and calls the tick when work is due, and hourly. Fallback: a Cloudflare Workers cron trigger (free). |
 | Domain | `*.vercel.app` | free | A custom domain is optional and costs money: not without approval. |
@@ -38,11 +38,11 @@ Preview deployments skip both steps and must not be given the production `DATABA
 
 1. **GitHub:** the repository is public by the owner's decision (owner action 1), so every setting below lives only in Vercel and Supabase.
 2. **Supabase** (supabase.com, sign in with GitHub, Free plan, no card). Either:
-   - **Done this way (7 December 2026):** the owner created the project (Tokyo, `ap-northeast-1`) and an access token for the session's secure form. The session set a new generated database password that nobody saw and wrote `DATABASE_URL` (transaction pooler) straight into Vercel. Revoke the token once the deployment works.
+   - **Done this way (8 December 2026, Sydney):** the owner created the project (`husfqmyjayemgqyprnqd`, Sydney, `ap-southeast-2`) and an access token for the session's secure form; the first project (Tokyo, 7 December) was deleted and its data with it. The session set a new generated database password that nobody saw and wrote `DATABASE_URL` (transaction pooler) straight into Vercel. Revoke the token once the deployment works.
    - **By hand:** New project, region near the users, "Generate a password". Then Connect → "Transaction pooler" connection string, with the password in place of `[YOUR-PASSWORD]`, becomes `DATABASE_URL` in Vercel (step 4).
 3. **Vercel.** A project named `afterimage` already exists, connected to this repository, in the Vercel account that also hosts UNIIVERSE. Two things follow:
    - Vercel Hobby's free allowances (Active CPU above all) are shared by every project on the account. AFTERIMAGE is built to use little (the scheduler calls only when work is due), and the owner can watch Vercel → Usage. If UNIIVERSE ever needs the whole allowance, pause AFTERIMAGE (Project → Settings → pause) or move it to its own account.
-   - The project was created with the framework preset "Other", so its first builds looked for a static `public` folder and failed. `vercel.json` now says `nextjs`, and the functions run in Tokyo (`hnd1`) beside the Supabase project in `ap-northeast-1`.
+   - The project was created with the framework preset "Other", so its first builds looked for a static `public` folder and failed. `vercel.json` now says `nextjs`, and the functions run in Sydney (`syd1`) beside the Supabase project in `ap-southeast-2`.
    For the session to set the secrets, create a token: Account Settings → Tokens → Create, scope the Hobby team, expiry 7 days, and give it through the session's secure form. It sets `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET` (generated, never shown) and `APP_URL` as *sensitive* Production variables on the `afterimage` project only. A Hobby token reaches every project on the account, so revoke it as soon as this is done.
 4. **Spotify** (developer.spotify.com/dashboard, the app you already have, Settings → Edit):
    - Redirect URIs: add `https://<your-app>.vercel.app/api/auth/callback/spotify`, exactly (the session gives you the address). Keep the loopback one if it is there.

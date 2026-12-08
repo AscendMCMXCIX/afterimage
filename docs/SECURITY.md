@@ -67,6 +67,7 @@ On every deployment (production or preview) the app refuses the development fall
 ## Database
 
 - RLS is on for every table and Supabase's `anon`/`authenticated` roles have no grants: the Data API cannot read or write anything. The app connects with its own role.
+- The Data API exposes no application schema: its exposed schemas are only `graphql_public`, an empty stub (Supabase → Settings → Data API; set 8 December 2026). Even a key with Supabase's `service_role` can't reach the app's tables through it. Not `""` (none at all): Supabase then reports its REST service unhealthy.
 - Queries go through Drizzle with bound parameters; the few raw SQL fragments use the `sql` template with parameters.
 - Concurrency: optimistic version checks on playlist writes; a partial unique index allows one running refresh per playlist; `FOR UPDATE SKIP LOCKED` job leasing; atomic invite redemption.
 
