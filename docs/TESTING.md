@@ -34,6 +34,14 @@ ChatGPT: `tests/unit/chatgpt-handoff.test.ts` (what the request may contain, the
 
 Load: `node scripts/perf/load.cjs --users 25 --rounds 4 --label X` runs simultaneous demo members (pages, generations, saves, imports) against a local demo server and writes p50/p95 and failures to `test-results/perf/load-X.json`. It refuses any address but a local one. Page vitals: `node scripts/perf/vitals.cjs --base URL [--demo] --label X` takes the p75 of 5 loads of each page in throttled Chromium (150 ms, 1.6 Mbit/s, CPU ×4) and unthrottled WebKit. Results and conditions are in docs/STABILITY.md.
 
+Long playlists: `node scripts/perf/long-playlist.cjs --bases before=URL,after=URL --sizes 400,1000 --browsers webkit,chromium,chromium-x4` measures, on 400 and 1,000 tracks:
+
+- opening: first rows, hydration, every row in, main-thread gaps;
+- edits: remove, undo, redo, Optimise order, Move to top, keyboard move;
+- the save request's size and time.
+
+Give it two or more local builds and it interleaves their runs. Results and conditions are in docs/STABILITY.md, "Long playlists (second pass)". `e2e/long-playlist.spec.ts` checks the same playlists for correctness (no layout shift, scroll restore, the last rows reachable, a small 1,000-track save).
+
 `E2E_PORT` moves the end-to-end suite's server off port 3000 (several suites at once on one machine).
 
 ## CI
