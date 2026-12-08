@@ -18,7 +18,7 @@ import { markUpdateAvailable } from "./app-version";
   Browser-safe; no React.
 */
 
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; ref?: string; retryAfterSeconds?: number };
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; ref?: string; retryAfterSeconds?: number; allowance?: boolean };
 
 export const DEFAULT_TIMEOUT_MS = 45_000;
 

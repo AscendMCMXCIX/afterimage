@@ -44,4 +44,24 @@ describe("concurrent imports", () => {
     expect(new Set(results.map((r) => (r.ok ? r.data.id : null))).size).toBe(1);
     expect(await db().select().from(schema.playlists).where(eq(schema.playlists.userId, account.user.id))).toHaveLength(DEFAULT_LIMITS.member.savedPlaylists);
   });
+
+  it("an import refused because the account's allowance ran out says so, so the Import page's queue stops sending the rest", async () => {
+    await resetUsageLimitOverrides(null);
+    const account = await seedDemoUser("atlimit");
+    for (let i = 0; i < DEFAULT_LIMITS.member.savedPlaylists; i++) await savePlaylist(account.user.id);
+    const [remote] = await db().select().from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.ownerProviderUserId, account.providerUserId)).limit(1);
+    const out = await as(account.jar, () => playlistActions.importPlaylistAction({ providerPlaylistId: remote!.id, idempotencyKey: "limit-key-0001" }));
+    expect(out).toMatchObject({ ok: false, code: "limit", allowance: true });
+    expect(out.ok ? "" : out.error).toMatch(/keep up to/);
+  });
+
+  it("a refusal about the playlist itself (it is empty) is not an allowance", async () => {
+    await resetUsageLimitOverrides(null);
+    const account = await seedDemoUser("emptyone");
+    const [remote] = await db().select().from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.ownerProviderUserId, account.providerUserId)).limit(1);
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: [] }).where(eq(schema.demoRemotePlaylists.id, remote!.id));
+    const out = await as(account.jar, () => playlistActions.importPlaylistAction({ providerPlaylistId: remote!.id }));
+    expect(out).toMatchObject({ ok: false, code: "limit" });
+    expect(out).not.toHaveProperty("allowance");
+  });
 });

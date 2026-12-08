@@ -41,6 +41,8 @@ export interface FailedResult {
   code?: string;
   ref?: string;
   retryAfterSeconds?: number;
+  /** With code "limit": the account's allowance ran out, not something about this request. */
+  allowance?: boolean;
 }
 
 const here = () => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
