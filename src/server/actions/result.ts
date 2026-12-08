@@ -14,7 +14,8 @@ import { NotKeptError, StillRunningError } from "../idempotency";
 import { BusyError, LeaseLostError } from "../write-lease";
 import { isDbTimeout } from "../db/errors";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; ref?: string; retryAfterSeconds?: number };
+/** `allowance` (with code "limit"): the account's allowance ran out, so the same kind of request is refused until it frees up (src/server/allowances.ts). */
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; ref?: string; retryAfterSeconds?: number; allowance?: true };
 
 /** A short reference for one failure, shown to the person and logged with the error, so the two can be matched. */
 export function newRef(): string {
@@ -37,7 +38,7 @@ async function settle<T>(source: string, body: () => Promise<T>): Promise<Action
     unstable_rethrow(err);
     if (err instanceof AuthError) return { ok: false, error: err.message, code: err.code };
     if (err instanceof RateLimitError) return { ok: false, error: err.message, code: "rate_limited", retryAfterSeconds: err.retryAfterSeconds };
-    if (err instanceof LimitError) return { ok: false, error: err.message, code: "limit" };
+    if (err instanceof LimitError) return { ok: false, error: err.message, code: "limit", ...(err.allowance ? { allowance: true as const } : {}) };
     if (err instanceof ProviderError) return { ok: false, error: err.message, code: `provider_${err.kind}`, ...(err.retryAfterSeconds ? { retryAfterSeconds: err.retryAfterSeconds } : {}) };
     if (err instanceof ProviderUnavailableError) return { ok: false, error: err.message, code: "provider_unconfigured" };
     if (err instanceof NotFoundError) return { ok: false, error: err.message, code: "not_found" };
