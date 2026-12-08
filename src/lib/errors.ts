@@ -66,6 +66,8 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
       return { ...base, kind: "session", title: "Confirm your age first", message: res.error, retryable: false, fix: { label: "Confirm", href: `/confirm-age?next=${encodeURIComponent(here())}` } };
     case "forbidden":
       return { ...base, kind: "service", title: "Not allowed", message: res.error, retryable: false };
+    case "session_changed":
+      return { ...base, kind: "session", title: "Signed in as someone else", message: "This page was opened by another account. Reload it to carry on as the account that's signed in now.", retryable: false, fix: { label: "Reload", href: here(), reload: true } };
     case "rate_limited":
       return { ...base, kind: "rate_limited", title: "Too many requests", message: res.error || "Please wait a moment before trying again.", retryable: true };
     case "limit":

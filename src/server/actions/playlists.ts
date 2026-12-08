@@ -15,7 +15,8 @@ import { sequence } from "@/engine/sequence";
 import { trackKey } from "@/engine/track-text";
 import { hashString } from "@/engine/random";
 import { db, schema } from "../db";
-import { requireUser } from "../auth/guards";
+import { AuthError, requireUser } from "../auth/guards";
+import { localWorkOwner } from "../crypto";
 import { enforceRateLimit, LIMITS } from "../rate-limit";
 import { isUniqueViolation } from "../db/errors";
 import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../allowances";
@@ -181,7 +182,10 @@ async function exportOnce(userId: string, data: { id: string; target: "new" | "l
 export async function importPlaylistAction(input: unknown): Promise<ActionResult<{ id: string; existing: boolean }>> {
   return run("action.import", async () => {
     const user = await member();
-    const data = z.object({ idempotencyKey, providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) }).parse(input);
+    const { owner, ...data } = z.object({ idempotencyKey, providerPlaylistId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/), owner: z.string().max(64).optional() }).parse(input);
+    // A queue kept in this browser for another account (a tab left open while someone else signed
+    // in) must not import its playlists into the account signed in now (src/lib/import-queue-sync.ts).
+    if (owner !== undefined && owner !== localWorkOwner(user.id)) throw new AuthError("session_changed");
     const { providerPlaylistId } = data;
     // "Try again" after a lost answer sends the same key: it gets the first import's answer instead
     // of reading the whole playlist from Spotify a second time (possibly while the first still runs).

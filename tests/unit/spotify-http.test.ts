@@ -41,6 +41,18 @@ describe("spotifyFetch concurrency", () => {
   });
 });
 
+describe("spotifyFetch redirects", () => {
+  it("refuses to follow a redirect, so a request is never resent elsewhere (review regression)", async () => {
+    let redirect: RequestRedirect | undefined;
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      redirect = init.redirect;
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    await spotifyFetch("/me", { token: "t", operation: "test" });
+    expect(redirect).toBe("error");
+  });
+});
+
 describe("spotifyFetch retries", () => {
   it("retries a read once after a lost connection", async () => {
     let calls = 0;

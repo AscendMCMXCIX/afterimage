@@ -50,6 +50,8 @@ const KIND_LABEL: Record<Reference["kind"], string> = { track: "Track", artist: 
 
 interface Props {
   signedIn: boolean;
+  /** The signed-in person's tag for work kept in this browser (src/server/crypto.ts → localWorkOwner). */
+  owner?: string;
   provider: ProviderId;
   maxDurationMinutes: number;
   genreLabels: string[];
@@ -58,7 +60,7 @@ interface Props {
   engineV2?: boolean;
 }
 
-export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels, generationsLeft, engineV2 = false }: Props) {
+export function CreateFlow({ signedIn, owner, provider, maxDurationMinutes, genreLabels, generationsLeft, engineV2 = false }: Props) {
   // In demo mode the fictional catalogue doubles as the open data; otherwise v2 searches MusicBrainz.
   const openSearch = engineV2 && provider !== "demo";
   const [name, setName] = React.useState("");
@@ -183,7 +185,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
       (signal) => {
         // "Stop waiting" really stops it; leaving the page doesn't.
         signal.addEventListener("abort", cancelGeneration, { once: true });
-        return runGeneration(input, { signedIn });
+        return runGeneration(input, { signedIn, owner });
       },
       { onSuccess: openDraft },
     );
@@ -194,7 +196,7 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
     // One an earlier load started (the page was reloaded, or iOS killed the app) is collected with
     // its own key, and shown here as it is.
     else if (!draft)
-      void resumeGeneration({ signedIn }).then((resumed) => {
+      void resumeGeneration({ signedIn, owner }).then((resumed) => {
         if (resumed && generationRunning()) void follow(null);
       });
     // Once, on arrival: a later press of Generate starts its own.

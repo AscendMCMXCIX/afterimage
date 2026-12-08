@@ -6,6 +6,7 @@ import { getFeatureFlags } from "@/server/settings";
 import { usageInLastDay } from "@/server/allowances";
 import { PageHeader } from "@/components/ui/misc";
 import { CreateFlow } from "@/components/create/create-flow";
+import { localWorkOwner } from "@/server/crypto";
 
 export const metadata: Metadata = { title: "Create" };
 
@@ -20,7 +21,7 @@ export default async function CreatePage() {
   return (
     <>
       <PageHeader title="Create a playlist" description="Choose what it should sound like and how long it should be. You can edit everything before saving." />
-      <CreateFlow signedIn={!!user} provider={provider ?? "demo"} maxDurationMinutes={allowance.limits.maxDurationMinutes} genreLabels={genreLabels} generationsLeft={left} engineV2={flags.curationV2} />
+      <CreateFlow signedIn={!!user} owner={user ? localWorkOwner(user.id) : undefined} provider={provider ?? "demo"} maxDurationMinutes={allowance.limits.maxDurationMinutes} genreLabels={genreLabels} generationsLeft={left} engineV2={flags.curationV2} />
     </>
   );
 }

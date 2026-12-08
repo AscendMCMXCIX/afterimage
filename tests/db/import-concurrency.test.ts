@@ -5,6 +5,7 @@ import * as playlistActions from "@/server/actions/playlists";
 import { resetUsageLimitOverrides } from "@/server/settings";
 import { DEFAULT_LIMITS } from "@/lib/limits";
 import { as, savePlaylist, seedDemoUser, truncateAll } from "./helpers";
+import { localWorkOwner } from "@/server/crypto";
 
 /* Importing the same music-service playlist several times at once keeps one copy (regression). */
 describe("concurrent imports", () => {
@@ -22,6 +23,17 @@ describe("concurrent imports", () => {
     expect(await db().select().from(schema.playlists).where(eq(schema.playlists.userId, account.user.id))).toHaveLength(1);
     const imports = await db().select().from(schema.usageEvents).where(and(eq(schema.usageEvents.userId, account.user.id), eq(schema.usageEvents.kind, "import")));
     expect(imports).toHaveLength(1);
+  });
+
+  it("an import sent from a queue kept for another account is refused and imports nothing (review regression)", async () => {
+    const a = await seedDemoUser("queueowner");
+    const b = await seedDemoUser("nextperson");
+    const [remote] = await db().select().from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.ownerProviderUserId, b.providerUserId)).limit(1);
+    const out = await as(b.jar, () => playlistActions.importPlaylistAction({ providerPlaylistId: remote!.id, idempotencyKey: "owner-key-0001", owner: localWorkOwner(a.user.id) }));
+    expect(out).toMatchObject({ ok: false, code: "session_changed" });
+    expect(await db().select().from(schema.playlists).where(eq(schema.playlists.userId, b.user.id))).toHaveLength(0);
+    const mine = await as(b.jar, () => playlistActions.importPlaylistAction({ providerPlaylistId: remote!.id, idempotencyKey: "owner-key-0002", owner: localWorkOwner(b.user.id) }));
+    expect(mine.ok).toBe(true);
   });
 
   it("importing again later returns the existing copy without using an import", async () => {

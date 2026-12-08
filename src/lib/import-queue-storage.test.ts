@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ImportItem, ImportQueueSnapshot } from "./import-queue";
-import { decodeImportQueue, encodeImportQueue, FINISHED_TTL_MS, importQueueKey, importQueueOwnerOf, QUEUE_TTL_MS } from "./import-queue-storage";
+import { decodeImportQueue, encodeImportQueue, FINISHED_TTL_MS, importQueueKey, importQueueOwnerOf, isSitePath, QUEUE_TTL_MS } from "./import-queue-storage";
 
 /* The Import page's queue as stored between page loads (src/lib/import-queue-storage.ts). */
 
@@ -62,5 +62,14 @@ describe("stored import queue", () => {
     expect(importQueueOwnerOf("afterimage:import-queue:tagA")).toBe("tagA");
     expect(importQueueOwnerOf("afterimage:import-queue:tagA:lease")).toBe("tagA");
     expect(importQueueOwnerOf("afterimage:draft:v1")).toBeNull();
+  });
+});
+
+describe("isSitePath (links kept in stored errors)", () => {
+  it("accepts paths on this site", () => {
+    for (const href of ["/", "/import", "/signin?next=%2Fimport", "/playlists/abc#x"]) expect(isSitePath(href)).toBe(true);
+  });
+  it("refuses anything a browser could read as another site, or not a path at all", () => {
+    for (const href of ["//evil.example", "/\\evil.example", "/\tevil", "/a\\b", "/ evil", "/\u0000x", "https://evil.example", "javascript:alert(1)", "evil", ""]) expect(isSitePath(href)).toBe(false);
   });
 });

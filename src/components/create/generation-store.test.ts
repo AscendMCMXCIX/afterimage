@@ -136,7 +136,7 @@ describe("generation store", () => {
 */
 describe("a generation kept across a reload or a killed app", () => {
   const pending = () => (local.has(PENDING) ? (JSON.parse(local.get(PENDING)!) as { key: string; request: Record<string, unknown>; startedAt: number }) : null);
-  const keep = (p: { key: string; request: object; startedAt: number }) => local.set(PENDING, JSON.stringify(p));
+  const keep = (p: { key: string; request: object; startedAt: number; owner?: string }) => local.set(PENDING, JSON.stringify(p));
   const keyOf = (call: unknown[]) => (call[0] as { idempotencyKey: string }).idempotencyKey;
   /** Web Locks, as one browser holds them for all its tabs. */
   const fakeLocks = (held: Set<string>) => ({
@@ -247,7 +247,7 @@ describe("a generation kept across a reload or a killed app", () => {
   });
 
   it("a key the server has nothing under is dropped quietly, and nothing new is generated", async () => {
-    keep({ key: "kept-key-0005", request: { name: "gone" }, startedAt: Date.now() });
+    keep({ key: "kept-key-0005", request: { name: "gone" }, startedAt: Date.now() - 60_000 });
     const s = await load();
     const generate = vi.fn<Gen>(async () => ({ ok: false, code: "not_kept", error: "There's nothing to collect from this request." }));
     expect(await s.resumeGeneration({ signedIn: true, generate: generate as never })).toBe(true);
@@ -299,5 +299,58 @@ describe("a generation kept across a reload or a killed app", () => {
     expect(PENDING_GENERATION_KEY).toBe(PENDING);
     clearLocalWork({ broadcast: false });
     expect(local.has(PENDING)).toBe(false);
+  });
+
+  it("one collected within seconds of its start asks once more before giving up (the first request may not have claimed its key yet)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      keep({ key: "kept-key-0008", request: { name: "early" }, startedAt: Date.now() - 1_000 });
+      const s = await load();
+      const generate = vi.fn<Gen>().mockResolvedValueOnce({ ok: false, code: "not_kept", error: "Nothing yet." }).mockResolvedValueOnce({ ok: true, data: draft("early") });
+      expect(await s.resumeGeneration({ signedIn: true, generate: generate as never })).toBe(true);
+      await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(s.NOT_KEPT_RETRY_MS);
+      await vi.waitFor(() => expect(s.generationRunning()).toBe(false));
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(generate.mock.calls[1]![0]).toMatchObject({ idempotencyKey: "kept-key-0008", collect: true });
+      expect(toasts).toEqual(["Your playlist is ready."]);
+      expect(pending()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("it carries the signed-in person's tag", async () => {
+    const s = await load();
+    let resolve!: (r: Result<PlaylistDraft>) => void;
+    const generate = vi.fn<Gen>(() => new Promise((r) => (resolve = r)));
+    const p = s.runGeneration({ name: "mine" }, { signedIn: true, owner: "owner-a-tag", generate: generate as never });
+    expect(pending()).toMatchObject({ owner: "owner-a-tag" });
+    resolve({ ok: true, data: draft("mine") });
+    await p;
+  });
+
+  it("a load signed in as another person drops a kept generation and never collects it", async () => {
+    keep({ key: "kept-key-0009", request: { name: "theirs" }, startedAt: Date.now(), owner: "owner-a-tag" });
+    const s = await load();
+    const generate = vi.fn<Gen>();
+    expect(await s.resumeGeneration({ signedIn: true, owner: "owner-b-tag", generate: generate as never })).toBe(false);
+    expect(generate).not.toHaveBeenCalled();
+    expect(pending()).toBeNull();
+  });
+
+  it("signing out while it runs abandons it: the late result is neither kept nor announced", async () => {
+    const s = await load();
+    vi.stubGlobal("sessionStorage", { length: 0, key: () => null, setItem: (k: string, v: string) => store.set(k, v), getItem: (k: string) => store.get(k) ?? null, removeItem: (k: string) => store.delete(k) });
+    let resolve!: (r: Result<PlaylistDraft>) => void;
+    const generate = vi.fn<Gen>(() => new Promise((r) => (resolve = r)));
+    const p = s.runGeneration({ name: "late" }, { signedIn: true, owner: "owner-a-tag", generate: generate as never });
+    const { clearLocalWork } = await import("@/lib/local-work");
+    clearLocalWork({ broadcast: false });
+    expect(s.generationRunning()).toBe(false);
+    resolve({ ok: true, data: draft("late") });
+    await p;
+    expect(store.has(s.DRAFT_KEY)).toBe(false);
+    expect(toasts).toEqual([]);
   });
 });

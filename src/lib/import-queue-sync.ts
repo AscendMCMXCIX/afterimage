@@ -498,6 +498,8 @@ export function createImportQueueSync(queue: ImportQueue, env: SyncEnv | null) {
     cancelQueued: () => command({ name: "cancelQueued", args: [] }),
     attach,
     detach,
+    /** The owner tag the queue is kept under in this tab, or null. */
+    currentOwner: () => owner,
     /** This tab is the one running the queue. */
     isLeading: () => leading,
   };

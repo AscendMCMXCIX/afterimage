@@ -8,8 +8,9 @@
   when the tab closes; all of it goes when the person signs out in this browser: the tab that signs
   out clears its own and tells the other open AFTERIMAGE tabs to clear theirs (a BroadcastChannel;
   listened to in OpeningBoundary), so the next person to use the browser can't see it. A session
-  that simply expires, or is ended from another device, clears nothing until that tab is closed
-  (the import queue is only ever shown to the account it belongs to). Browser-safe.
+  that simply expires, or is ended from another device, clears the tab's session work only when
+  the tab closes; what is in localStorage goes on the next page load signed out, or signed in as
+  someone else (src/lib/local-work-sweep.ts). Browser-safe.
 */
 export const LOCAL_WORK_PREFIX = "afterimage:";
 /** The generation being made, in localStorage so a reload or a killed Home Screen app can collect it (src/components/create/generation-store.ts). */

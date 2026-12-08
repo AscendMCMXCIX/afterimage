@@ -294,6 +294,8 @@ async function call<T>(url: string, opts: CallOptions): Promise<T> {
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: AbortSignal.timeout(12_000),
         cache: "no-store",
+        // Spotify never redirects these; following one would resend the request (and its body) elsewhere.
+        redirect: "error",
       });
     } catch {
       countUsage(opts.operation, "error");

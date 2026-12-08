@@ -39,6 +39,8 @@ async function tokenRequest(body: URLSearchParams): Promise<Response> {
       body,
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
+      // Spotify never redirects these; following one would resend the request (and its body) elsewhere.
+      redirect: "error",
     });
   } catch {
     throw new ProviderError("Spotify could not be reached. Please try again shortly.", "unavailable");

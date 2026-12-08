@@ -71,14 +71,17 @@ describe("Spotify token endpoint errors", () => {
     expect(calls).toBe(0);
   });
 
-  it("asks for the app token with a timeout", async () => {
+  it("asks for the app token with a timeout, refusing redirects (the body carries credentials)", async () => {
     let signal: AbortSignal | undefined;
+    let redirect: RequestRedirect | undefined;
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       signal = init.signal ?? undefined;
+      redirect = init.redirect;
       return new Response(JSON.stringify({ access_token: "app-token", expires_in: 3600 }), { status: 200 });
     });
     expect(await getAppToken()).toBe("app-token");
     expect(signal).toBeInstanceOf(AbortSignal);
+    expect(redirect).toBe("error");
   });
 
   it("the code exchange maps 429, 5xx and lost connections, and still treats a refused code as auth", async () => {

@@ -13,11 +13,19 @@ import { reportClientEvent } from "@/lib/client-events";
 
 export const importQueue = createImportQueueSync(
   createImportQueue({
-    importPlaylist: (input) => importPlaylistAction(input),
+    // The owner tag goes with each import, so a tab left open on another account's queue can't
+    // import into the account signed in now (it is answered "session_changed").
+    importPlaylist: (input) => importPlaylistAction({ ...input, ...ownerField() }),
     libraryChanged: () => libraryChangedAction(),
+    onSessionChanged: () => importQueue.detach(),
     onLostAnswer: (code) => reportClientEvent(code === "timeout" ? "action_timeout" : "action_network", { code }),
   }),
   browserSyncEnv(),
 );
+
+function ownerField(): { owner?: string } {
+  const owner = importQueue.currentOwner();
+  return owner ? { owner } : {};
+}
 
 onLocalWorkCleared(() => importQueue.detach());

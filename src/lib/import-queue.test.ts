@@ -15,7 +15,7 @@ interface Call {
   reject: (e: unknown) => void;
 }
 
-function setup(opts: { libraryChanged?: boolean } = {}) {
+function setup(opts: { libraryChanged?: boolean; onSessionChanged?: () => void } = {}) {
   const calls: Call[] = [];
   let n = 0;
   const libraryChanged = vi.fn(async () => ({ ok: true as const, data: null }));
@@ -26,6 +26,7 @@ function setup(opts: { libraryChanged?: boolean } = {}) {
       }),
     libraryChanged: opts.libraryChanged === false ? undefined : libraryChanged,
     newKey: () => `key-0000${++n}`,
+    onSessionChanged: opts.onSessionChanged,
   });
   return { q, calls, libraryChanged };
 }
@@ -324,6 +325,21 @@ describe("import queue: allowances, the connection, and taking a stored queue ba
     await flush();
     expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
     expect(calls[1]!.idempotencyKey).not.toBe(calls[0]!.idempotencyKey);
+  });
+
+  it("a queue kept for another account than the one signed in now stops at once and is let go (review regression)", async () => {
+    const onSessionChanged = vi.fn();
+    const { q, calls } = setup({ onSessionChanged });
+    q.enqueue("a", "A");
+    q.enqueue("b", "B");
+    q.enqueue("c", "C");
+    await flush();
+    calls[0]!.resolve({ ok: false, code: "session_changed", error: "This page was opened by another account." });
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(onSessionChanged).toHaveBeenCalledTimes(1);
+    for (const id of ["a", "b", "c"]) expect(q.getState().items[id]).toMatchObject({ status: "failed", error: { kind: "session", retryable: false } });
+    expect(q.getState()).toMatchObject({ queue: [], active: null });
   });
 
   it("a refusal about one playlist (not the allowance) leaves the rest importing", async () => {

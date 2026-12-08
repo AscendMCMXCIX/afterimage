@@ -88,6 +88,8 @@ export interface ImportQueueDeps {
   importPlaylist: (input: { providerPlaylistId: string; idempotencyKey: string }) => Promise<ImportResult>;
   /** Revalidates the library once after a run of imports. */
   libraryChanged?: () => Promise<Result<unknown>>;
+  /** The server said the queue belongs to another account than the one signed in now. */
+  onSessionChanged?: () => void;
   /** A request whose answer was lost (for the owner's Diagnostics page). */
   onLostAnswer?: (code: "timeout" | "network") => void;
   newKey?: () => string;
@@ -261,6 +263,20 @@ export function createImportQueue(deps: ImportQueueDeps) {
         patch(id, { status: "queued", slow: false, retries: 0 });
         set({ queue: [id, ...state.queue] });
         break;
+      }
+      if (code === "session_changed") {
+        // The queue was kept for another account than the one signed in now (a tab left open while
+        // someone else signed in): nothing more of it is sent, and this tab lets it go.
+        const error = describeError(res, { write: true });
+        const at = now();
+        const items = { ...state.items };
+        for (const other of [id, ...state.queue]) {
+          const it = items[other];
+          if (it) items[other] = { ...it, status: "failed", error, slow: false, updatedAt: at };
+        }
+        set({ items, queue: [], active: null });
+        deps.onSessionChanged?.();
+        return;
       }
       if (code === "limit" && res.allowance) {
         // The account's allowance ran out: the rest would get the same answer, so they aren't sent.

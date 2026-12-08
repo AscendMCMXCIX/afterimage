@@ -15,6 +15,8 @@ import type { ImportItem, ImportQueueSnapshot, ImportStatus } from "./import-que
   - Signing out clears it, in every open tab (src/lib/local-work.ts).
   - Old state goes: the whole queue after QUEUE_TTL_MS without a change (inside the server's day
     of idempotency keys, src/server/retention.ts), a finished row FINISHED_TTL_MS after it ended.
+    Every page load removes a queue that is too old, another person's, or any at all when signed
+    out (src/lib/local-work-sweep.ts).
 
   Anything that doesn't read as a queue this version wrote is ignored. Browser-safe, no imports
   beyond types and the shared prefix (it is read on every page, src/components/playlist/import-queue-resume.tsx).
@@ -56,13 +58,22 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 const isStr = (v: unknown, max = 2000): v is string => typeof v === "string" && v.length <= max;
 
+/**
+ * A path on this site: starts with one "/", and has no backslash, whitespace or control
+ * character, since browsers read "/\\host" or "/<tab>/host" as "//host", another site.
+ */
+export function isSitePath(href: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /^\/(?![/\\])/.test(href) && !/[\\\s\u0000-\u001f\u007f]/.test(href);
+}
+
 function readError(v: unknown): ImportItem["error"] | undefined {
   if (v === null) return null;
   if (!isObject(v) || !isStr(v.kind, 40) || !isStr(v.code, 80) || !isStr(v.title) || !isStr(v.message) || typeof v.retryable !== "boolean") return undefined;
   let fix: { label: string; href: string; reload?: boolean } | undefined;
   if (v.fix !== undefined) {
     // Only a link within this site (never javascript: or another origin).
-    if (!isObject(v.fix) || !isStr(v.fix.label, 200) || !isStr(v.fix.href) || !v.fix.href.startsWith("/") || v.fix.href.startsWith("//")) return undefined;
+    if (!isObject(v.fix) || !isStr(v.fix.label, 200) || !isStr(v.fix.href) || !isSitePath(v.fix.href)) return undefined;
     fix = { label: v.fix.label, href: v.fix.href, ...(v.fix.reload === true ? { reload: true } : {}) };
   }
   return {

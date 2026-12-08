@@ -5,7 +5,7 @@ import { newIdempotencyKey } from "@/lib/call-action";
 import { generateWithProgress } from "@/lib/api-client";
 import { toast } from "@/components/ui/toaster";
 import type { StoredDraft } from "@/components/editor/editor";
-import { PENDING_GENERATION_KEY } from "@/lib/local-work";
+import { PENDING_GENERATION_KEY, onLocalWorkCleared } from "@/lib/local-work";
 
 /*
   The playlist being generated, kept outside the Create page so that leaving the page doesn't
@@ -32,6 +32,11 @@ import { PENDING_GENERATION_KEY } from "@/lib/local-work";
     when the generation finishes, fails for good or is cancelled, when a load finds it more than
     ten minutes old, and at sign-out (clearLocalWork, src/lib/local-work.ts). The tabs share it,
     so a Web Lock per key (where the browser has Web Locks) lets only one tab collect it.
+    It carries the person's tag (src/server/crypto.ts → localWorkOwner): a load signed in as
+    someone else, or signed out, drops it unread (src/lib/local-work-sweep.ts).
+  - A collection that finds nothing kept within NOT_KEPT_GRACE_MS of the start asks once more
+    after NOT_KEPT_RETRY_MS: a page reloaded within a second of Generate may ask before the first
+    request has claimed its key on the server.
 
   Browser-only module state; no React.
 */
@@ -41,6 +46,8 @@ export const DRAFT_KEY = "afterimage:draft:v1";
 export const GENERATE_TIMEOUT_MS = 120_000;
 /** A generation kept on the device is collected on the next load only if it started this recently (the server keeps results for a day). */
 export const RESUME_WITHIN_MS = 10 * 60_000;
+export const NOT_KEPT_GRACE_MS = 30_000;
+export const NOT_KEPT_RETRY_MS = 5_000;
 
 type Listener = () => void;
 interface Current {
@@ -104,6 +111,8 @@ interface Pending {
   key: string;
   request: object;
   startedAt: number;
+  /** The signed-in person's tag; absent when the page didn't know it. */
+  owner?: string;
 }
 
 function readPending(): Pending | null {
@@ -163,6 +172,8 @@ function tryLock(key: string): Promise<(() => void) | null> {
 export interface StartOptions {
   /** Signed-in people's results are kept on the server under the key and can be collected again. */
   signedIn: boolean;
+  /** The signed-in person's tag (src/server/crypto.ts → localWorkOwner): a kept generation is collected only by the same person. */
+  owner?: string;
   /** Injected in tests. */
   generate?: typeof generateWithProgress;
 }
@@ -178,8 +189,21 @@ export function runGeneration(request: unknown, opts: StartOptions): Promise<Res
   return start(req, newIdempotencyKey(), opts, false);
 }
 
-/** `resumed`: collecting, with its key, a generation that an earlier load of the page started. */
-function start(req: object, key: string, opts: StartOptions, resumed: boolean): Promise<Result<PlaylistDraft>> {
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+
+/** `resumed`: collecting, with its key, a generation that an earlier load of the page started (at `startedAt`). */
+function start(req: object, key: string, opts: StartOptions, resumed: boolean, startedAt = Date.now()): Promise<Result<PlaylistDraft>> {
   lastRequest = req;
   const generate = opts.generate ?? generateWithProgress;
   const controller = new AbortController();
@@ -190,9 +214,14 @@ function start(req: object, key: string, opts: StartOptions, resumed: boolean): 
     emit();
   };
   // Kept on the device before the request goes, so a page killed at any point after it can collect it.
-  if (opts.signedIn && !resumed) keepPending({ key, request: req, startedAt: Date.now() });
+  if (opts.signedIn && !resumed) keepPending({ key, request: req, startedAt, ...(opts.owner ? { owner: opts.owner } : {}) });
   const work = async (): Promise<Result<PlaylistDraft>> => {
     let res = await generate<PlaylistDraft>(body, onStage, { signal: controller.signal, timeoutMs: GENERATE_TIMEOUT_MS });
+    // Collected so soon after it started that the first request may not have claimed its key yet.
+    if (resumed && !res.ok && res.code === "not_kept" && Date.now() - startedAt < NOT_KEPT_GRACE_MS) {
+      await sleep(NOT_KEPT_RETRY_MS, controller.signal);
+      if (!controller.signal.aborted) res = await generate<PlaylistDraft>(body, onStage, { signal: controller.signal, timeoutMs: GENERATE_TIMEOUT_MS });
+    }
     // The stream was cut (the page was suspended, or the connection dropped), or the answer came
     // too late (a page suspended for longer than the timeout wakes up timed out): the server
     // carries on and keeps a signed-in person's result under the key, so ask for it again. The key
@@ -246,7 +275,7 @@ async function resume(opts: StartOptions): Promise<boolean> {
   const p = readPending();
   if (!p) return false;
   const age = Date.now() - p.startedAt;
-  if (!opts.signedIn || age < 0 || age > RESUME_WITHIN_MS) {
+  if (!opts.signedIn || age < 0 || age > RESUME_WITHIN_MS || p.owner !== opts.owner) {
     dropPending(p.key);
     return false;
   }
@@ -259,7 +288,7 @@ async function resume(opts: StartOptions): Promise<boolean> {
     release();
     return false;
   }
-  void start(p.request, p.key, opts, true).finally(release);
+  void start(p.request, p.key, opts, true, p.startedAt).finally(release);
   return true;
 }
 
@@ -271,3 +300,6 @@ export function cancelGeneration(): void {
   current = null;
   emit();
 }
+
+// Signed out in this tab or another: a generation still running is abandoned, not kept or announced.
+onLocalWorkCleared(cancelGeneration);
