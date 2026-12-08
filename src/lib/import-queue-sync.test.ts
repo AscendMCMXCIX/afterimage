@@ -88,19 +88,18 @@ class Tab {
     readonly name: string,
     opts: { offline?: () => boolean },
   ) {
-    const tab = this;
     const storage: StorageLike = {
       getItem: (k) => b.data.get(k) ?? null,
       // A page that died writes nothing more (its timers stopped with it).
       setItem: (k, v) => {
-        if (!tab.open) return;
+        if (!this.open) return;
         b.data.set(k, v);
-        tab.notify(k, v);
+        this.notify(k, v);
       },
       removeItem: (k) => {
-        if (!tab.open || !b.data.has(k)) return;
+        if (!this.open || !b.data.has(k)) return;
         b.data.delete(k);
-        tab.notify(k, null);
+        this.notify(k, null);
       },
       key: (i) => [...b.data.keys()][i] ?? null,
       get length() {
@@ -108,7 +107,7 @@ class Tab {
       },
     };
     const locks: LocksLike = {
-      request(name, options, cb) {
+      request: (name, options, cb) => {
         return new Promise((resolve, reject) => {
           const queue = b.waiting.get(name) ?? [];
           b.waiting.set(name, queue);
@@ -116,7 +115,7 @@ class Tab {
             void Promise.resolve().then(() => resolve(cb(null)));
             return;
           }
-          const entry = { tab, cb, resolve, reject };
+          const entry = { tab: this as Tab, cb, resolve, reject };
           options.signal?.addEventListener("abort", () => {
             const i = queue.indexOf(entry);
             if (i >= 0) queue.splice(i, 1);
@@ -133,9 +132,9 @@ class Tab {
       openChannel: () => {
         const ch: ChannelLike = {
           onmessage: null,
-          postMessage(message) {
+          postMessage: (message) => {
             for (const other of b.channels) {
-              if (other.tab === tab || !other.tab.open) continue;
+              if (other.tab === this || !other.tab.open) continue;
               const data = structuredClone(message);
               setTimeout(() => other.tab.open && other.ch.onmessage?.({ data }), 0);
             }
@@ -144,22 +143,22 @@ class Tab {
             for (const c of b.channels) if (c.ch === ch) b.channels.delete(c);
           },
         };
-        b.channels.add({ tab, ch });
+        b.channels.add({ tab: this, ch });
         return ch;
       },
-      onStorage: (fn) => (tab.storageListeners.add(fn), () => tab.storageListeners.delete(fn)),
-      onWake: (fn) => (tab.wakeListeners.add(fn), () => tab.wakeListeners.delete(fn)),
-      onHide: (fn) => (tab.hideListeners.add(fn), () => tab.hideListeners.delete(fn)),
+      onStorage: (fn) => (this.storageListeners.add(fn), () => this.storageListeners.delete(fn)),
+      onWake: (fn) => (this.wakeListeners.add(fn), () => this.wakeListeners.delete(fn)),
+      onHide: (fn) => (this.hideListeners.add(fn), () => this.hideListeners.delete(fn)),
       now: Date.now,
       tabId: name,
     };
     const queue = createImportQueue({
       importPlaylist: (input) =>
         new Promise<ImportResult>((resolve) => {
-          if (tab.open) b.calls.push({ tab: name, ...input, resolve });
+          if (this.open) b.calls.push({ tab: name, ...input, resolve });
         }),
       libraryChanged: async () => {
-        if (tab.open) b.revalidations.push(name);
+        if (this.open) b.revalidations.push(name);
         return { ok: true, data: null };
       },
       newKey: () => `${name}-key-${String(++this.n).padStart(4, "0")}`,
@@ -384,7 +383,7 @@ describe.each([
   it("when the tab running the queue dies, another open tab carries it on with the same keys", async () => {
     const b = new FakeBrowser(withLocks);
     const t1 = b.open();
-    const t2 = b.open();
+    b.open(); // a second tab, idle
     t1.sync.enqueue("a", "A");
     t1.sync.enqueue("b", "B");
     await flush();

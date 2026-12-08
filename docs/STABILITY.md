@@ -153,7 +153,7 @@ Each regression test was checked to fail on the code before its fix, where pract
   - the share link's clipboard fallback;
   - the genre lexicon's bundle size;
   - unsaved edits are kept in the tab (sessionStorage), not across a closed tab;
-  - the import queue doesn't survive a reload, and a quota error doesn't pause it.
+  - ~~the import queue doesn't survive a reload, and a quota error doesn't pause it~~: done since; it is kept in localStorage per person, runs in one tab at a time, and an allowance refusal stops the rest (src/lib/import-queue-sync.ts).
 
 ## Checking a deployment
 

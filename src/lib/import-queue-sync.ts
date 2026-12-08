@@ -237,7 +237,7 @@ export function createImportQueueSync(queue: ImportQueue, env: SyncEnv | null) {
   // Work pressed before attach is kept when this tab takes the lead, instead of the stored queue.
   let keepLocal = false;
   let seq = 0;
-  let leaderWaiters: (() => void)[] = [];
+  const leaderWaiters: (() => void)[] = [];
   const acks = new Map<string, () => void>();
 
   const key = () => importQueueKey(owner!);
