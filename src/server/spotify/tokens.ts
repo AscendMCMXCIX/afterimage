@@ -5,6 +5,7 @@ import { db, schema } from "../db";
 import { currentKeyId, decryptSecret, encryptSecret, needsReencryption, UnknownKeyError } from "../crypto";
 import { env, spotifyConfigured } from "../env";
 import { recordSecurityEvent } from "../audit";
+import { assertNoSpotifyCooldown, parseRetryAfter, rateLimitedError, startCooldown } from "./http";
 
 /*
   Spotify credentials.
@@ -20,6 +21,46 @@ function basicAuth(): string {
   return Buffer.from(`${e.SPOTIFY_CLIENT_ID}:${e.SPOTIFY_CLIENT_SECRET}`).toString("base64");
 }
 
+const UNAVAILABLE = "Spotify is unavailable right now. Please try again shortly.";
+
+/*
+  One request to the token endpoint. Like the Web API calls (http.ts), none is made during a
+  Spotify cooldown, and a 429 starts one, carrying its Retry-After. A lost connection, a timeout or
+  a 5xx is "unavailable". The errors are built here from fixed words: never the request (secret,
+  code, refresh token), the response or the underlying error.
+*/
+async function tokenRequest(body: URLSearchParams): Promise<Response> {
+  await assertNoSpotifyCooldown();
+  let res: Response;
+  try {
+    res = await fetch(TOKEN_URL, {
+      method: "POST",
+      headers: { Authorization: `Basic ${basicAuth()}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ProviderError("Spotify could not be reached. Please try again shortly.", "unavailable");
+  }
+  if (res.status === 429) {
+    const retryAfter = parseRetryAfter(res.headers.get("retry-after")) ?? 5;
+    startCooldown(retryAfter);
+    throw rateLimitedError(retryAfter);
+  }
+  if (res.status >= 500) throw new ProviderError(UNAVAILABLE, "unavailable");
+  return res;
+}
+
+/** A successful answer's body; one that can't be read (cut off, not JSON) is "unavailable". */
+async function tokenJson<T>(res: Response): Promise<T> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ProviderError(UNAVAILABLE, "unavailable");
+  }
+}
+
 let appToken: { token: string; exp: number } | null = null;
 let appTokenPending: Promise<string> | null = null;
 
@@ -28,15 +69,9 @@ export async function getAppToken(): Promise<string> {
   if (appToken && appToken.exp > Date.now() + 60_000) return appToken.token;
   if (appTokenPending) return appTokenPending;
   appTokenPending = (async () => {
-    const res = await fetch(TOKEN_URL, {
-      method: "POST",
-      headers: { Authorization: `Basic ${basicAuth()}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ grant_type: "client_credentials" }),
-      signal: AbortSignal.timeout(10_000),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new ProviderError("Spotify catalogue access is unavailable right now.", res.status === 429 ? "rate_limited" : "unavailable");
-    const json = (await res.json()) as { access_token: string; expires_in: number };
+    const res = await tokenRequest(new URLSearchParams({ grant_type: "client_credentials" }));
+    if (!res.ok) throw new ProviderError("Spotify catalogue access is unavailable right now.", "unavailable");
+    const json = await tokenJson<{ access_token: string; expires_in: number }>(res);
     appToken = { token: json.access_token, exp: Date.now() + json.expires_in * 1000 };
     return json.access_token;
   })().finally(() => {
@@ -53,15 +88,9 @@ export interface TokenSet {
 }
 
 export async function exchangeCode(code: string, verifier: string, redirectUri: string): Promise<TokenSet> {
-  const res = await fetch(TOKEN_URL, {
-    method: "POST",
-    headers: { Authorization: `Basic ${basicAuth()}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier }),
-    signal: AbortSignal.timeout(10_000),
-    cache: "no-store",
-  });
+  const res = await tokenRequest(new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier }));
   if (!res.ok) throw new ProviderError("Spotify sign-in could not be completed.", "auth");
-  return (await res.json()) as TokenSet;
+  return tokenJson<TokenSet>(res);
 }
 
 export async function storeTokens(userId: string, providerUserId: string, tokens: TokenSet): Promise<void> {
@@ -109,14 +138,8 @@ export async function getUserToken(userId: string, force = false): Promise<strin
 
 async function refreshUserToken(conn: typeof schema.providerConnections.$inferSelect): Promise<string> {
   if (!conn.refreshTokenEnc) throw new ProviderError("Reconnect Spotify to continue.", "auth");
-  let refused = "";
-  const res = await fetch(TOKEN_URL, {
-    method: "POST",
-    headers: { Authorization: `Basic ${basicAuth()}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: (refused = await readSecret(conn, conn.refreshTokenEnc)) }),
-    signal: AbortSignal.timeout(10_000),
-    cache: "no-store",
-  });
+  const refused = await readSecret(conn, conn.refreshTokenEnc);
+  const res = await tokenRequest(new URLSearchParams({ grant_type: "refresh_token", refresh_token: refused }));
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     if (body.error === "invalid_grant") {
@@ -146,9 +169,9 @@ async function refreshUserToken(conn: typeof schema.providerConnections.$inferSe
       await recordSecurityEvent("token_refresh_revoked", { userId: conn.userId });
       throw new ProviderError("Your Spotify access has expired or was revoked. Reconnect Spotify to continue.", "auth");
     }
-    throw new ProviderError("Spotify is unavailable right now. Please try again shortly.", res.status === 429 ? "rate_limited" : "unavailable");
+    throw new ProviderError(UNAVAILABLE, "unavailable");
   }
-  const tokens = (await res.json()) as TokenSet;
+  const tokens = await tokenJson<TokenSet>(res);
   await db()
     .update(schema.providerConnections)
     .set({

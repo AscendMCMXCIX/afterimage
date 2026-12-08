@@ -14,8 +14,11 @@ import { inBackground } from "../background";
   requests that are safe to repeat (GET, PUT, DELETE: reading, replacing a playlist's items or
   details). A POST (creating a playlist, adding items) is never retried blindly: Spotify may have
   done it before the answer was lost, and repeating it would create a duplicate. A 429 is waited
-  out inline only when Spotify asks for a short wait (Retry-After, plus jitter), for any method,
-  since a 429 means the request was not carried out.
+  out inline only when Spotify asks for a short wait (Retry-After, in seconds or as an HTTP date,
+  plus jitter), for any method, since a 429 means the request was not carried out. One call makes at
+  most MAX_ATTEMPTS requests, and none while a cooldown runs (checked again before every retry).
+
+  The token goes only to https://api.spotify.com: a `next` link anywhere else is refused.
 */
 export const API_BASE = "https://api.spotify.com/v1";
 const MAX_INLINE_WAIT_S = 5;
@@ -140,17 +143,19 @@ export function startCooldown(seconds: number): void {
   const until = Date.now() + Math.min(seconds, 24 * 60 * 60) * 1000;
   if (until <= cooldownUntil) return;
   cooldownUntil = until;
-  inBackground(() =>
-    db()
-      .insert(schema.appSettings)
-      .values({ key: COOLDOWN_KEY, value: { until: new Date(until).toISOString() } })
-      // Only ever lengthened: a short Retry-After seen by an instance that hasn't read the shared
-      // value yet must not cut short a longer ban another instance stored.
-      .onConflictDoUpdate({
-        target: schema.appSettings.key,
-        set: { value: { until: new Date(until).toISOString() }, updatedAt: new Date() },
-        setWhere: sql`coalesce((${schema.appSettings.value}->>'until')::timestamptz, '-infinity') < ${new Date(until).toISOString()}::timestamptz`,
-      }),
+  inBackground(
+    () =>
+      db()
+        .insert(schema.appSettings)
+        .values({ key: COOLDOWN_KEY, value: { until: new Date(until).toISOString() } })
+        // Only ever lengthened: a short Retry-After seen by an instance that hasn't read the shared
+        // value yet must not cut short a longer ban another instance stored.
+        .onConflictDoUpdate({
+          target: schema.appSettings.key,
+          set: { value: { until: new Date(until).toISOString() }, updatedAt: new Date() },
+          setWhere: sql`coalesce((${schema.appSettings.value}->>'until')::timestamptz, '-infinity') < ${new Date(until).toISOString()}::timestamptz`,
+        }),
+    "spotify_cooldown_store",
   );
 }
 
@@ -162,6 +167,48 @@ function waitWords(s: number): string {
 
 export function rateLimitedError(retryAfterS: number): ProviderError {
   return new ProviderError(`Spotify is limiting requests right now. Try again in ${waitWords(retryAfterS)}.`, "rate_limited", retryAfterS);
+}
+
+/**
+ * Fails at once, without reaching Spotify, while a cooldown (this instance's or the shared one) is
+ * running. Every request to Spotify goes through this first, retries included.
+ */
+export async function assertNoSpotifyCooldown(): Promise<void> {
+  await readSharedCooldown();
+  const left = spotifyCooldownLeftS();
+  if (left > 0) throw rateLimitedError(left);
+}
+
+/**
+ * Seconds to wait from a Retry-After header, which may be a number of seconds or an HTTP date
+ * (RFC 9110). Null when it is missing or unreadable.
+ */
+export function parseRetryAfter(header: string | null, now = Date.now()): number | null {
+  const v = header?.trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return Number(v);
+  if (!/[a-z]/i.test(v)) return null;
+  const at = Date.parse(v);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, Math.ceil((at - now) / 1000));
+}
+
+const API_ORIGIN = new URL(API_BASE).origin;
+
+/**
+ * The URL a call goes to: a path under API_BASE, or a link Spotify gave (a page's `next`). The
+ * bearer token is only ever sent to Spotify's API, so a link anywhere else is refused.
+ */
+function spotifyUrl(path: string): string {
+  if (path.startsWith("/")) return `${API_BASE}${path}`;
+  let u: URL | null = null;
+  try {
+    u = new URL(path);
+  } catch {
+    // not an absolute URL either
+  }
+  if (!u || u.origin !== API_ORIGIN || u.username || u.password) throw new ProviderError("Spotify returned a link AFTERIMAGE won't follow.", "invalid");
+  return u.href;
 }
 
 export interface CallOptions {
@@ -211,35 +258,37 @@ function countUsage(operation: string, kind: "call" | "error" | "rate") {
   inBackground(async () => {
     await sleep(FLUSH_DELAY_MS);
     await flushUsage();
-  });
+  }, "spotify_usage_flush");
 }
 
 export async function spotifyFetch<T>(path: string, opts: CallOptions): Promise<T> {
-  await readSharedCooldown();
-  const left = spotifyCooldownLeftS();
-  if (left > 0) throw rateLimitedError(left);
+  const url = spotifyUrl(path);
+  await assertNoSpotifyCooldown();
   const lane = opts.lane ?? "interactive";
   await acquire(lane);
   try {
-    // The cooldown may have started while this call waited for its slot.
-    const leftNow = spotifyCooldownLeftS();
-    if (leftNow > 0) throw rateLimitedError(leftNow);
-    return await call<T>(path, opts);
+    return await call<T>(url, opts);
   } finally {
     release(lane);
   }
 }
 
-async function call<T>(path: string, opts: CallOptions): Promise<T> {
+/** At most this many requests for one call: retries of every kind (429, 5xx, lost connection, 401) share it. */
+const MAX_ATTEMPTS = 3;
+
+async function call<T>(url: string, opts: CallOptions): Promise<T> {
   let token = opts.token;
   let refreshed = false;
   const method = opts.method ?? "GET";
   const repeatable = method !== "POST";
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    // Before every request, the first included: a cooldown may have started while this call waited
+    // for its slot, or while it waited to retry (another call's 429 can lengthen it meanwhile).
+    await assertNoSpotifyCooldown();
     countUsage(opts.operation, "call");
     let res: Response;
     try {
-      res = await fetch(path.startsWith("https://") ? path : `${API_BASE}${path}`, {
+      res = await fetch(url, {
         method,
         headers: { Authorization: `Bearer ${token}`, ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}) },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -267,13 +316,14 @@ async function call<T>(path: string, opts: CallOptions): Promise<T> {
     }
     if (res.status === 429) {
       countUsage(opts.operation, "rate");
-      const retryAfter = Number(res.headers.get("retry-after") ?? "5") || 5;
+      const retryAfter = parseRetryAfter(res.headers.get("retry-after")) ?? 5;
       const body = await res.text().catch(() => "");
       if (body.includes("QUOTA_EXCEEDED")) {
         startCooldown(retryAfter);
         throw new ProviderError("Spotify's usage quota for AFTERIMAGE is used up for now.", "quota", retryAfter);
       }
-      if (retryAfter <= MAX_INLINE_WAIT_S && attempt < 2) {
+      if (retryAfter <= MAX_INLINE_WAIT_S && attempt < MAX_ATTEMPTS - 1) {
+        // The loop re-checks the cooldown before sending again.
         await sleep(retryAfter * 1000 + jittered(250));
         continue;
       }

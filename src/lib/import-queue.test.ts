@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ABANDON_AFTER_MS, createImportQueue, MAX_AUTO_RETRIES, SLOW_AFTER_MS, summarize, type ImportResult } from "./import-queue";
 import { resetConnectivity } from "./connectivity";
+import { noteNavigation } from "./call-action";
 
 /*
   The Import page's queue (src/lib/import-queue.ts): order, one import at a time, removal, the
@@ -37,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { onLine: true });
 });
 afterEach(() => {
+  noteNavigation();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   resetConnectivity();
@@ -239,7 +241,11 @@ describe("import queue", () => {
     await flush();
     await vi.advanceTimersByTimeAsync(ABANDON_AFTER_MS);
     expect(q.getState().items.a).toMatchObject({ status: "failed", error: { kind: "timeout" } });
-    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a", "b"]);
+    // Next.js would hold the next import behind the unanswered one, so it isn't sent: it says to
+    // reload instead of waiting out another five minutes (src/lib/call-action.ts).
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["a"]);
+    expect(q.getState().items.b).toMatchObject({ status: "failed", error: { code: "blocked" } });
+    expect(q.getState().active).toBeNull();
   });
 
   it("revalidates the library once after a run that added playlists, holding the slot meanwhile", async () => {

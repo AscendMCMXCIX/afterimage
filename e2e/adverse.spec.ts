@@ -199,6 +199,37 @@ test("a save whose answer is lost can be tried again without making a duplicate"
   expect(await playlistCount(page)).toBe(1);
 });
 
+test("an answer that never comes doesn't hold up the page: the next press says to reload", async ({ page }) => {
+  desktopOnly(page);
+  await signIn(page);
+  await createDraft(page);
+  // The first save's answer never comes, and the connection stays open (no error to see).
+  let held = 0;
+  await page.route("**/*", async (route) => {
+    if (held === 0 && isServerAction(route)) {
+      held++;
+      return; // never answered
+    }
+    return route.continue();
+  });
+  await page.clock.install();
+  await page.getByTestId("save-playlist").click();
+  await page.clock.runFor(46_000);
+  const timedOut = page.getByRole("alert").filter({ hasText: "This took too long" });
+  await expect(timedOut).toBeVisible();
+  // Next.js sends a page's actions one at a time: before, Try again queued behind the unanswered
+  // save and waited out another 45 s. Now it says so at once, and offers to reload.
+  await timedOut.getByRole("button", { name: "Try again" }).click();
+  const blocked = page.getByRole("alert").filter({ hasText: "Still waiting for an earlier answer" });
+  await expect(blocked).toBeVisible({ timeout: 2000 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await blocked.getByRole("button", { name: "Reload" }).or(blocked.getByRole("link", { name: "Reload" })).first().click();
+  // The draft comes back and saves normally.
+  await expect(trackRows(page).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("save-playlist").click();
+  await page.waitForURL(/\/playlists\/[0-9a-f-]{36}/, { timeout: 30_000 });
+});
+
 test("an expired session says so and offers to sign in again, keeping the edits", async ({ page, context }) => {
   desktopOnly(page);
   await createSavedPlaylist(page);
