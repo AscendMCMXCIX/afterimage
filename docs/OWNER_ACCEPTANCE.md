@@ -12,7 +12,7 @@ Write down anything that looks wrong: the step number, what you saw, and the tim
 ## Before you start
 
 - Check you're on the latest deployment: `/api/health` in Safari shows its commit, which should match the one in the release report.
-- Have AFTERIMAGE on your Home Screen. Steps marked **(Safari)** are done in a Safari tab, the rest in the Home Screen app.
+- Have AFTERIMAGE on your Home Screen, added from **https://afterimage-playlists.vercel.app** (since 8 December the old address forwards there, and an icon belongs to the address it was added from: remove an old icon and add it again). Steps marked **(Safari)** are done in a Safari tab, the rest in the Home Screen app.
 - Wi-Fi is fine. Step 7 asks you to switch to mobile data for a moment.
 
 ## 0. Starting again on the Sydney database

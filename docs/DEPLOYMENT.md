@@ -1,6 +1,6 @@
 # Deployment
 
-AFTERIMAGE is deployed privately at https://afterimage-phi.vercel.app on free tiers (each step that needs the owner's accounts is in docs/OWNER_ACTIONS.md). Public launch needs the owner's explicit approval and the launch blockers in docs/COMPLIANCE.md resolved first.
+AFTERIMAGE is deployed privately at https://afterimage-playlists.vercel.app on free tiers (the owner added that address on 8 December 2026 and made https://afterimage-phi.vercel.app forward to it; see "Addresses" below) (each step that needs the owner's accounts is in docs/OWNER_ACTIONS.md). Public launch needs the owner's explicit approval and the launch blockers in docs/COMPLIANCE.md resolved first.
 
 ## Target
 
@@ -96,3 +96,12 @@ Do this weekly and before every migration. Backups contain encrypted tokens and 
 ## Going public (not now)
 
 Requires the owner's explicit approval, plus: Spotify extended quota (organisations only), legal review, a legal entity, a hosting plan whose terms fit a public launch (for example Vercel Pro), `PREVIEW_MODE=open`, removing `noindex`, and a custom domain. See COMPLIANCE.md and COSTS.md.
+
+## Addresses
+
+Since 8 December 2026 the production address is https://afterimage-playlists.vercel.app. The first address, https://afterimage-phi.vercel.app, forwards every request to it (a 307 redirect set in Vercel → the project → Domains).
+
+- **`APP_URL` is the new address.** The scheduler's job calls `APP_URL/api/cron/tick`. When it still called the old address, the redirect dropped its `Authorization` header, which curl (pg_net) doesn't send to another host, and the 12:00 UTC call was refused (401). The next build rescheduled the job.
+- **`SPOTIFY_REDIRECT_URI` is still the old address's callback**, `https://afterimage-phi.vercel.app/api/auth/callback/spotify`: the one registered in the Spotify app. Spotify sends people back there, and the redirect forwards them, with the code and state, to the new address, where the sign-in cookie is.
+- **To finish the move (owner action 48):** add `https://afterimage-playlists.vercel.app/api/auth/callback/spotify` to the Spotify app's Redirect URIs, then delete `SPOTIFY_REDIRECT_URI` in Vercel and redeploy. Until then, keep the old address and its redirect.
+- **Sessions are per address.** A sign-in on the old address doesn't carry over. Add the Home Screen app again from the new address.
