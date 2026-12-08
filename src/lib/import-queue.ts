@@ -106,6 +106,8 @@ export const DEFAULT_PAUSE_SECONDS = 30;
 /** Failures worth trying again by themselves, with the same key: the answer was lost or the service hiccuped. */
 const AUTO_RETRY = new Set(["network", "internal", "provider_unavailable", "in_progress"]);
 const RATE_LIMITED = new Set(["provider_rate_limited", "rate_limited"]);
+/** Refusals made in the browser, before sending, that a reload fixes (src/lib/call-action.ts). */
+const RELOAD_FIXES = new Set(["blocked", "stale_version"]);
 
 const EMPTY: ImportQueueState = { items: {}, queue: [], batch: [], active: null, paused: null, refreshing: false };
 
@@ -319,7 +321,11 @@ export function createImportQueue(deps: ImportQueueDeps) {
     const items = { ...saved.items };
     const importing = Object.keys(items).filter((id) => items[id]!.status === "importing");
     const resend = [...importing.filter((id) => id === saved.active), ...importing.filter((id) => id !== saved.active)];
-    const queue = [...resend, ...saved.queue.filter((id) => !resend.includes(id) && items[id]?.status === "queued")];
+    // Refused by this browser before being sent, with "reload to carry on" (the old page's queue was
+    // stuck, or the page was out of date): this is that reload, so they go now.
+    const unsent = saved.batch.filter((id) => items[id]?.status === "failed" && RELOAD_FIXES.has(items[id]!.error?.code ?? ""));
+    const queue = [...resend, ...saved.queue.filter((id) => !resend.includes(id) && items[id]?.status === "queued"), ...unsent];
+    for (const id of unsent) items[id] = { ...items[id]!, error: null };
     for (const id of queue) items[id] = { ...items[id]!, status: "queued", slow: false, retries: 0 };
     const paused = saved.paused && saved.paused.until > now() ? saved.paused : null;
     set({ items, queue, batch: saved.batch, active: null, paused, refreshing: false });

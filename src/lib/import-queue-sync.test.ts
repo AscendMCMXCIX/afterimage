@@ -3,6 +3,7 @@ import { createImportQueue, type ImportResult } from "./import-queue";
 import { createImportQueueSync, LEASE_MS, type ChannelLike, type LocksLike, type StorageLike, type SyncEnv } from "./import-queue-sync";
 import { FINISHED_TTL_MS, importQueueKey } from "./import-queue-storage";
 import { resetConnectivity } from "./connectivity";
+import { noteNavigation } from "./call-action";
 
 /*
   The Import page's queue across page loads and tabs (src/lib/import-queue-sync.ts). A fake browser
@@ -207,6 +208,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   resetConnectivity();
+  noteNavigation();
 });
 
 describe("import queue across reloads", () => {

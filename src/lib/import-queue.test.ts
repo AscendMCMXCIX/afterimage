@@ -426,6 +426,27 @@ describe("import queue: allowances, the connection, and taking a stored queue ba
     expect(calls[0]!.idempotencyKey).toBe(first.calls[0]!.idempotencyKey);
   });
 
+  it("after the reload a stuck page asked for, the imports it couldn't send go, with their keys; the unanswered one stays failed", async () => {
+    const first = setup();
+    first.q.enqueue("a", "A");
+    first.q.enqueue("b", "B");
+    first.q.enqueue("c", "C");
+    await flush();
+    await vi.advanceTimersByTimeAsync(ABANDON_AFTER_MS);
+    expect(first.q.getState().items.c).toMatchObject({ status: "failed", error: { code: "blocked" } });
+    const saved = first.q.snapshot();
+
+    // The reload: a new page, with nothing unanswered.
+    noteNavigation();
+    const { q, calls } = setup();
+    q.adopt(saved, "lead");
+    await flush();
+    expect(q.getState().items.a).toMatchObject({ status: "failed", error: { kind: "timeout" } });
+    expect(q.getState().items.c).toMatchObject({ status: "queued", error: null });
+    expect(calls.map((c) => c.providerPlaylistId)).toEqual(["b"]);
+    expect(calls[0]!.idempotencyKey).toBe(saved.items.b!.key);
+  });
+
   it("an answer that arrives after the state was replaced changes nothing", async () => {
     const { q, calls } = setup();
     q.enqueue("a", "A");
