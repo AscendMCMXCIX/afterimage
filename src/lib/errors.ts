@@ -73,6 +73,8 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
       return { ...base, kind: "invalid", title: "Check the details", message: res.error, retryable: false };
     case "stale_version":
       return { ...base, kind: "updated", title: "AFTERIMAGE was updated", message: "This page is from the previous version, so it can't save or fetch anything. Reload it to carry on; unsaved playlist edits are kept.", retryable: false, fix: { label: "Reload", href: here(), reload: true } };
+    case "busy":
+      return { ...base, kind: "conflict", title: "Busy right now", message: res.error, retryable: true };
     case "conflict":
       return { ...base, kind: "conflict", title: "Changed somewhere else", message: res.error, retryable: false };
     case "not_found":

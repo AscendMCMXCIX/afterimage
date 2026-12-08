@@ -24,6 +24,13 @@ describe("describeError", () => {
     expect(e.retryable).toBe(true);
   });
 
+  it("shows a busy playlist or database with the server's words, as worth trying again by hand", () => {
+    const e = describeError({ ok: false, error: "This playlist is being updated on Spotify by an automatic refresh right now. Try again in a minute.", code: "busy", retryAfterSeconds: 30 });
+    expect(e).toMatchObject({ title: "Busy right now", retryable: true });
+    expect(e.message).toMatch(/automatic refresh/);
+    expect(isTransient("busy")).toBe(false);
+  });
+
   it("treats only transient failures as worth an automatic retry", () => {
     expect(["network", "timeout", "offline", "provider_unavailable", "internal"].every(isTransient)).toBe(true);
     expect(["invalid", "limit", "conflict", "unauthenticated", "rate_limited", undefined].some(isTransient)).toBe(false);

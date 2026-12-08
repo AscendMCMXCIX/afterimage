@@ -100,6 +100,10 @@ async function main() {
 
   const sql = postgres(sessionModeUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {}, connect_timeout: 20 });
   try {
+    // The app's role has time limits (migration 0009); a migration, or the wait for another build's
+    // lock, may take longer, so this session lifts them for itself.
+    await sql`set statement_timeout = 0`;
+    await sql`set lock_timeout = 0`;
     await sql`select pg_advisory_lock(hashtext('afterimage:migrate'))`;
     try {
       await migrate(drizzle(sql), { migrationsFolder: "./drizzle" });

@@ -20,6 +20,7 @@ import { enforceRateLimit, LIMITS } from "../rate-limit";
 import { isUniqueViolation } from "../db/errors";
 import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../allowances";
 import { activeProvider, catalogFor, libraryFor } from "../providers";
+import { withWriteLease, type WriteLease } from "../write-lease";
 import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
 import { once } from "../idempotency";
@@ -127,41 +128,51 @@ export async function exportPlaylistAction(input: unknown): Promise<ActionResult
     const data = z.object({ idempotencyKey, id: uuid, target: z.enum(["new", "linked"]), overwrite: z.boolean().default(false), isPublic: z.boolean().default(false) }).parse(input);
     // Never create the same Spotify playlist twice for one press, even if the answer was lost.
     return once(user.id, data.idempotencyKey, "export", async () => {
-      const playlist = await getOwnedPlaylist(user.id, data.id);
-      const items = await currentItems(playlist);
-      if (items.length === 0) throw new z.ZodError([]);
-      const provider = activeProvider();
-      if (items.some((i) => i.track.provider !== provider)) throw new LimitError("Some tracks come from a different music service and can't be saved there.");
-      const library = await libraryFor(user.id);
-      if (data.target === "linked" && playlist.providerPlaylistId) {
-        const remote = await readRemote(library, playlist);
-        if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
-        if (remote.externalChange && !data.overwrite) throw new ConflictError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
-        const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
-        await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
-        const fresh = await library.getPlaylist(playlist.providerPlaylistId);
-        await markSynced(db(), playlist.id, fresh?.snapshotId ?? res.snapshotId);
-        await recordUsage({ userId: user.id }, "export");
-        revalidatePath(`/playlists/${playlist.id}`);
-        return { providerPlaylistId: playlist.providerPlaylistId, externalUrl: fresh?.externalUrl ?? null };
-      }
-      const created = await library.createPlaylist({ name: playlist.name, description: playlist.description, isPublic: data.isPublic });
-      // The playlist now exists on Spotify. Whatever fails from here, a retry with this key must not
-      // create another: the failure is stored as an unknown outcome (the key stays claimed), and the
-      // playlist is linked, so the next Sync (a new key) updates it instead.
-      try {
-        await markSynced(db(), playlist.id, created.snapshotId, created.id, library.id);
-        const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
-        await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
-      } catch {
-        log.warn("export: created on the provider, finishing failed", { stage: "after-create" });
-        throw new ProviderError("The playlist was created on Spotify, but its tracks may not have been added. Reload this page, then use Sync to update it.", "uncertain");
-      }
-      await recordUsage({ userId: user.id }, "export");
-      revalidatePath(`/playlists/${playlist.id}`);
-      return { providerPlaylistId: created.id, externalUrl: created.externalUrl };
+      // Ownership first, so nobody can hold another person's playlist; then the write lease, so a
+      // scheduled refresh can't write between this Sync's read and its write (src/server/write-lease.ts).
+      await getOwnedPlaylist(user.id, data.id);
+      return withWriteLease(data.id, "sync", (lease) => exportOnce(user.id, data, lease));
     }, { request: asked(data) });
   });
+}
+
+async function exportOnce(userId: string, data: { id: string; target: "new" | "linked"; overwrite: boolean; isPublic: boolean }, lease: WriteLease): Promise<ExportResult> {
+  // Read under the lease: a refresh that finished just before may have saved a newer version.
+  const playlist = await getOwnedPlaylist(userId, data.id);
+  const items = await currentItems(playlist);
+  if (items.length === 0) throw new z.ZodError([]);
+  const provider = activeProvider();
+  if (items.some((i) => i.track.provider !== provider)) throw new LimitError("Some tracks come from a different music service and can't be saved there.");
+  const library = await libraryFor(userId);
+  if (data.target === "linked" && playlist.providerPlaylistId) {
+    const remote = await readRemote(library, playlist);
+    if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
+    if (remote.externalChange && !data.overwrite) throw new ConflictError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
+    await lease.confirm();
+    const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
+    await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
+    const fresh = await library.getPlaylist(playlist.providerPlaylistId);
+    await markSynced(db(), playlist.id, fresh?.snapshotId ?? res.snapshotId);
+    await recordUsage({ userId }, "export");
+    revalidatePath(`/playlists/${playlist.id}`);
+    return { providerPlaylistId: playlist.providerPlaylistId, externalUrl: fresh?.externalUrl ?? null };
+  }
+  await lease.confirm();
+  const created = await library.createPlaylist({ name: playlist.name, description: playlist.description, isPublic: data.isPublic });
+  // The playlist now exists on Spotify. Whatever fails from here, a retry with this key must not
+  // create another: the failure is stored as an unknown outcome (the key stays claimed), and the
+  // playlist is linked, so the next Sync (a new key) updates it instead.
+  try {
+    await markSynced(db(), playlist.id, created.snapshotId, created.id, library.id);
+    const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
+    await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
+  } catch {
+    log.warn("export: created on the provider, finishing failed", { stage: "after-create" });
+    throw new ProviderError("The playlist was created on Spotify, but its tracks may not have been added. Reload this page, then use Sync to update it.", "uncertain");
+  }
+  await recordUsage({ userId }, "export");
+  revalidatePath(`/playlists/${playlist.id}`);
+  return { providerPlaylistId: created.id, externalUrl: created.externalUrl };
 }
 
 /** Imports one of the user's own playlists from the music service into AFTERIMAGE. */

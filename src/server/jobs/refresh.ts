@@ -16,6 +16,7 @@ import { errorMessage, log } from "../log";
 import { getFeatureFlags } from "../settings";
 import { settleOwnerRole } from "../auth/session";
 import { refreshV2 } from "../curation/engine";
+import { acquireWriteLease, releaseWriteLease, type WriteLease } from "../write-lease";
 
 /*
   One playlist refresh (scheduled or "refresh now"). The steps follow docs/AUTOMATION.md:
@@ -38,7 +39,7 @@ export interface RefreshPayload {
   pushVersion?: number;
 }
 
-export type RefreshOutcome = { status: "succeeded" | "skipped"; message: string } | { status: "retry"; message: string; retryAfterSeconds?: number; pushVersion?: number } | { status: "failed"; message: string };
+export type RefreshOutcome = { status: "succeeded" | "skipped"; message: string } | { status: "retry"; message: string; retryAfterSeconds?: number; pushVersion?: number; dropPush?: boolean } | { status: "failed"; message: string };
 
 export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcome> {
   // 1. Run slot.
@@ -61,6 +62,8 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     await db().update(schema.refreshRuns).set({ status, message, finishedAt: new Date(), ...extra }).where(eq(schema.refreshRuns.id, runId));
   };
 
+  // The playlist's write lease (src/server/write-lease.ts), held from reading Spotify to writing it.
+  let lease: WriteLease | null = null;
   try {
     const playlist = await getOwnedPlaylist(payload.userId, payload.playlistId);
     const [automation] = await db().select().from(schema.automations).where(eq(schema.automations.playlistId, playlist.id)).limit(1);
@@ -90,28 +93,54 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       }
     }
 
+    // One writer per playlist: a Sync running now keeps this refresh waiting for a later try.
+    const got = await acquireWriteLease(playlist.id, "refresh");
+    if (!got.ok) {
+      await finish("skipped", "The playlist was being updated on Spotify by a Sync, so this refresh will try again shortly.");
+      return { status: "retry", message: "A Sync was running; trying again shortly", retryAfterSeconds: Math.max(60, got.retryAfterSeconds) };
+    }
+    lease = got.lease;
+    // Read again under the lease: a Sync or a save that finished just before may have changed it.
+    const current = await getOwnedPlaylist(payload.userId, payload.playlistId);
+
     const library = await libraryFor(user.id);
     const rotation = automation?.rotationPercent ?? 15;
 
     // Resume: push an already-saved version (idempotent full replacement).
     if (payload.pushVersion) {
-      const items = await getVersionItems(playlist.id, payload.pushVersion);
-      if (!items || !playlist.providerPlaylistId) throw new Error("Nothing to resume.");
-      const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
-      await markSynced(db(), playlist.id, res.snapshotId);
-      await finish("succeeded", "The saved refresh was written to your playlist.", { toVersion: payload.pushVersion });
+      // Only while that version is still the current one and nobody changed the Spotify playlist
+      // since: otherwise the resume would write an older version over newer changes.
+      if (current.currentVersion !== payload.pushVersion) {
+        await finish("skipped", "A newer version was saved since this refresh, so it was not written again.");
+        await afterSuccess(automation?.id, "Skipped: newer version saved");
+        return { status: "skipped", message: "Superseded" };
+      }
+      const items = await getVersionItems(current.id, payload.pushVersion);
+      if (!items || !current.providerPlaylistId) throw new Error("Nothing to resume.");
+      const before = await readRemote(library, current);
+      if (before.remoteMissing) throw new NotFoundError();
+      if (before.externalChange) {
+        // Changed on Spotify since: a normal refresh (no pushVersion) applies the playlist's own
+        // setting for outside edits (keep them, or skip).
+        await finish("failed", "The playlist was edited on Spotify before the saved refresh could be written; it will be refreshed again.", { externalChangeDetected: true });
+        return { status: "retry", message: "Edited on Spotify before the saved refresh was written", retryAfterSeconds: 60, dropPush: true };
+      }
+      await lease.confirm();
+      const res = await library.replaceItems(current.providerPlaylistId, items.map((i) => i.track.id));
+      await markSynced(db(), current.id, res.snapshotId);
+      await finish("succeeded", "The saved refresh was written to your current.", { toVersion: payload.pushVersion });
       await afterSuccess(automation?.id);
       return { status: "succeeded", message: "Resumed" };
     }
 
     // Curation v2 (docs/CURATION_ENGINE.md) runs only for playlists it made, and only while switched on.
     const flags = await getFeatureFlags();
-    const v2State = flags.curationV2 ? playlist.request?.curation : undefined;
+    const v2State = flags.curationV2 ? current.request?.curation : undefined;
 
     // 2–3. External changes.
-    let base = playlist;
-    let items = await currentItems(playlist);
-    const remote = await readRemote(library, playlist);
+    let base = current;
+    let items = await currentItems(current);
+    const remote = await readRemote(library, current);
     if (remote.remoteMissing) {
       if (automation) await db().update(schema.automations).set({ enabled: false, lastStatus: "Playlist was deleted on the music service", updatedAt: new Date() }).where(eq(schema.automations.id, automation.id));
       await finish("failed", "The playlist no longer exists on the music service, so automation was turned off.");
@@ -138,9 +167,9 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     // v2 builds no identity from Spotify genres; v1 keeps its own behaviour.
     const identity = base.identity ?? (v2State ? null : buildIdentity(items, null));
     const catalog = await catalogFor(user.id);
-    const memory = await rotationMemory(playlist.id);
+    const memory = await rotationMemory(current.id);
     const feedback = await userFeedback(user.id);
-    const seed = hashString(`${playlist.id}:${runId}`);
+    const seed = hashString(`${current.id}:${runId}`);
     let request = base.request;
     const out = v2State && base.request
       ? await refreshV2({ source: catalog, userId: user.id, flags }, { items, state: v2State, targetDurationMs: base.targetDurationMs, rotationPercent: rotation }).then((r) => {
@@ -166,8 +195,10 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
         return { status: "retry", message: "Changed during refresh", retryAfterSeconds: 300 };
       }
       try {
+        // Still ours: if the lease ran out and a Sync took the playlist, this write is skipped and retried.
+        await lease.confirm();
         const res = await library.replaceItems(base.providerPlaylistId, out.items.map((i) => i.track.id));
-        await markSynced(db(), playlist.id, res.snapshotId);
+        await markSynced(db(), current.id, res.snapshotId);
       } catch (err) {
         await finish("failed", `Saved in AFTERIMAGE, but writing to the music service failed: ${errorMessage(err)} It will be retried.`, { toVersion: version });
         if (err instanceof ProviderError && err.kind === "auth") throw err;
@@ -208,6 +239,9 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
     log.error("refresh failed", { playlistId: payload.playlistId, error: msg });
     await finish("failed", "The refresh failed unexpectedly. It will be retried.");
     return { status: "retry", message: msg };
+  } finally {
+    // A failed release leaves the lease to run out by itself.
+    if (lease) await releaseWriteLease(payload.playlistId, lease.holder).catch(() => undefined);
   }
 }
 

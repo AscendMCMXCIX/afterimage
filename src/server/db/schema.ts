@@ -434,3 +434,18 @@ export const idempotencyKeys = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] }), index("idempotency_keys_created").on(t.createdAt)],
 );
+
+/**
+ * Who may write a playlist to the music service right now (src/server/write-lease.ts): one writer
+ * per playlist at a time, so a Sync and a scheduled refresh never interleave their reads and
+ * writes. A lease ends when its holder releases it, or at expires_at if the holder died (a
+ * serverless function cut off at its time limit).
+ */
+export const playlistWriteLeases = pgTable("playlist_write_leases", {
+  playlistId: uuid("playlist_id")
+    .primaryKey()
+    .references(() => playlists.id, { onDelete: "cascade" }),
+  holder: text("holder").notNull(),
+  operation: text("operation").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+});

@@ -123,17 +123,22 @@ export async function addVersion(
 ): Promise<number> {
   const before = await currentItems(playlist);
   const next = playlist.currentVersion + 1;
-  const updated = await tx
-    .update(schema.playlists)
-    .set({ currentVersion: next, updatedAt: new Date(), ...(opts.patch ?? {}) })
-    .where(and(eq(schema.playlists.id, playlist.id), eq(schema.playlists.currentVersion, playlist.currentVersion)))
-    .returning({ id: schema.playlists.id });
-  if (updated.length === 0) throw new ConflictError();
-  await tx.insert(schema.playlistVersions).values({ playlistId: playlist.id, version: next, items, reason: opts.reason, author: opts.author ?? "user", note: opts.note ?? null });
-  await recordTrackEvents(tx, playlist.id, before, items);
-  if (opts.keep > 0) {
-    await tx.delete(schema.playlistVersions).where(and(eq(schema.playlistVersions.playlistId, playlist.id), lt(schema.playlistVersions.version, next - opts.keep + 1)));
-  }
+  // All or nothing: a connection lost (or a time limit hit) between moving current_version and
+  // inserting that version would leave the playlist pointing at a version that doesn't exist.
+  // Inside a caller's transaction this is a savepoint.
+  await tx.transaction(async (t) => {
+    const updated = await t
+      .update(schema.playlists)
+      .set({ currentVersion: next, updatedAt: new Date(), ...(opts.patch ?? {}) })
+      .where(and(eq(schema.playlists.id, playlist.id), eq(schema.playlists.currentVersion, playlist.currentVersion)))
+      .returning({ id: schema.playlists.id });
+    if (updated.length === 0) throw new ConflictError();
+    await t.insert(schema.playlistVersions).values({ playlistId: playlist.id, version: next, items, reason: opts.reason, author: opts.author ?? "user", note: opts.note ?? null });
+    await recordTrackEvents(t, playlist.id, before, items);
+    if (opts.keep > 0) {
+      await t.delete(schema.playlistVersions).where(and(eq(schema.playlistVersions.playlistId, playlist.id), lt(schema.playlistVersions.version, next - opts.keep + 1)));
+    }
+  });
   return next;
 }
 

@@ -75,6 +75,11 @@ async function processJob(job: JobRow, workerId: string): Promise<"succeeded" | 
   }
   if (outcome.status === "retry") {
     if (outcome.pushVersion) await db().update(schema.jobs).set({ payload: { ...payload, pushVersion: outcome.pushVersion } }).where(eq(schema.jobs.id, job.id));
+    // The saved version can no longer be written as it is: the next try refreshes afresh.
+    else if (outcome.dropPush && payload.pushVersion) {
+      const { pushVersion: _dropped, ...rest } = payload;
+      await db().update(schema.jobs).set({ payload: rest }).where(eq(schema.jobs.id, job.id));
+    }
     const res = await fail(job, workerId, outcome.message, { retryable: true, retryAfterSeconds: outcome.retryAfterSeconds });
     if (payload.trigger === "schedule") await recordAutomationFailure(payload.playlistId, outcome.message, res === "dead");
     return res === "retry" ? "retry" : "failed";
