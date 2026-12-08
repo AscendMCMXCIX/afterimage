@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test, createSavedPlaylist, fillCreateForm, isPhone, signIn, trackRows } from "./helpers";
 
 /*
@@ -97,6 +98,78 @@ test.describe("a generation and leaving the page", () => {
     await page.waitForURL(/\/create$/);
     await expect(page.getByRole("region", { name: "Playlist editor" })).toBeVisible();
     await expect(trackRows(page).first()).toBeVisible();
+  });
+});
+
+test.describe("a generation and the page going away", () => {
+  /*
+    Regression: the running generation's key was kept only in the page's memory. A reload, or iOS
+    killing the Home Screen app mid-generation, lost it: the playlist sat on the server under a key
+    nobody held, and generating again used another of the day's generations. The next load now
+    collects it with the same key (src/components/create/generation-store.ts).
+  */
+  const generationsLeft = async (page: Page) => {
+    const text = (await page.getByText(/generations? left today/).textContent()) ?? "";
+    return Number(/(\d+) generations? left today/.exec(text)?.[1]);
+  };
+
+  /** The server makes the first generation, but the page never hears back (it went away first). */
+  async function holdFirstGeneration(context: BrowserContext) {
+    const bodies: Array<Record<string, unknown>> = [];
+    await context.route("**/api/generate", async (route) => {
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+      if (bodies.length === 1) {
+        await route.fetch().catch(() => null);
+        return;
+      }
+      await route.continue();
+    });
+    return bodies;
+  }
+
+  test("a generation interrupted by a reload is collected with its key, without a second generation", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/create");
+    const before = await generationsLeft(page);
+    await fillCreateForm(page, { genres: ["melodic bass"], minutes: 30 });
+    const bodies = await holdFirstGeneration(page.context());
+    await page.getByTestId("generate").click();
+    await expect(page.getByTestId("generate")).toHaveAttribute("aria-busy", "true");
+    await expect.poll(() => bodies.length).toBe(1);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Playlist editor" })).toBeVisible({ timeout: 60_000 });
+    await expect(trackRows(page).first()).toBeVisible();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toMatchObject({ idempotencyKey: bodies[0]!.idempotencyKey, name: bodies[0]!.name, collect: true });
+    // One generation used, not two (a fresh tab shows the form, not this tab's draft).
+    const fresh = await page.context().newPage();
+    await fresh.goto("/create");
+    expect(await generationsLeft(fresh)).toBe(before - 1);
+  });
+
+  test("one interrupted by the app being killed is collected on the next launch and offered from the note", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/create");
+    const before = await generationsLeft(page);
+    await fillCreateForm(page, { genres: ["melodic bass"], minutes: 30 });
+    const bodies = await holdFirstGeneration(page.context());
+    await page.getByTestId("generate").click();
+    await expect.poll(() => bodies.length).toBe(1);
+    // Killed: the page and its sessionStorage are gone; the app opens again at its start page.
+    const relaunched = await page.context().newPage();
+    await page.close();
+    await relaunched.goto("/");
+    const note = relaunched.getByTestId("toast");
+    await expect(note).toContainText("Your playlist is ready.", { timeout: 60_000 });
+    expect(bodies[1]).toMatchObject({ idempotencyKey: bodies[0]!.idempotencyKey, collect: true });
+    await note.getByRole("link", { name: "Open" }).click();
+    await relaunched.waitForURL(/\/create$/);
+    await expect(relaunched.getByRole("region", { name: "Playlist editor" })).toBeVisible();
+    await expect(trackRows(relaunched).first()).toBeVisible();
+    expect(bodies).toHaveLength(2);
+    const fresh = await relaunched.context().newPage();
+    await fresh.goto("/create");
+    expect(await generationsLeft(fresh)).toBe(before - 1);
   });
 });
 
