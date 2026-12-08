@@ -128,7 +128,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       await lease.confirm();
       const res = await library.replaceItems(current.providerPlaylistId, items.map((i) => i.track.id));
       await markSynced(db(), current.id, res.snapshotId);
-      await finish("succeeded", "The saved refresh was written to your current.", { toVersion: payload.pushVersion });
+      await finish("succeeded", "The saved refresh was written to your playlist.", { toVersion: payload.pushVersion });
       await afterSuccess(automation?.id);
       return { status: "succeeded", message: "Resumed" };
     }
