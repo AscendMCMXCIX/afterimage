@@ -147,6 +147,12 @@ ChatGPT, on your own ChatGPT Plus plan, is AFTERIMAGE's only creative AI. Detail
 - [ ] **45. Ask a session to finish the connection** (docs/CHATGPT.md, "Still to build after approval"): sign-in routes, encrypted token storage with a migration, the model picker and "Make with ChatGPT". It isn't working until a real request on the deployed site completes. The privacy policy is updated before it is switched on.
 - [ ] **46. Optional tidy-up:** if `ANTHROPIC_API_KEY` was ever added in Vercel, delete it. It is never used.
 
+## Reliability, Phase 2 (added 8 December 2026)
+
+Nothing here needs a credential or money. Details in docs/RELIABILITY.md.
+
+- [ ] **47. Run the owner acceptance test** (docs/OWNER_ACCEPTANCE.md) on your iPhone once the release is deployed. It takes about 25 minutes in one sitting. It writes only to one new playlist that the test itself creates, "AFTERIMAGE test". When you're done, send back "all as expected", or the step numbers that weren't.
+
 ## Approvals needed before any spending
 
 None requested. AFTERIMAGE uses no paid AI APIs (`src/server/ai-policy.ts`). Anything in docs/COSTS.md's "launch stack" (Vercel Pro, Supabase Pro, a domain) needs your explicit approval first.

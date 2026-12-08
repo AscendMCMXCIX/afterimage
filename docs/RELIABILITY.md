@@ -1,0 +1,116 @@
+# Reliability (Phase 2, December 2026)
+
+The stability release (STABILITY.md, deployed as 95232d7 on 7 December 2026) fixed the crashes and slow loads people saw. Phase 2 deals with what was left: work lost to a reload or a closed app, Spotify writes that could overwrite each other, database calls without a time limit, and long playlists. This file says what changed, how each fix was tested, what was measured, and what is still not known.
+
+Each fix has a regression test. Where practical, the test was run against the code before the fix and shown to fail there.
+
+## What changed
+
+### Work that outlives the page
+
+- **The import queue** is kept in the browser's local storage, so a reload, a navigation, a closed tab or iOS suspending the app doesn't lose it.
+  - Files: `src/lib/import-queue*.ts` and `src/components/playlist/import-queue-*.tsx`.
+  - Each item keeps its own idempotency key, so an import that reached the server before the page went away is not done twice.
+  - The stored queue carries a tag derived from the account (an HMAC of the user id, `localWorkOwner` in `src/server/crypto.ts`). Another account signing in on the same device never sees it.
+  - It is removed at sign-out and expires after 12 hours.
+  - Only one tab runs it at a time, through Web Locks, or a short lease where those aren't available. Other tabs follow its progress over BroadcastChannel.
+  - When the account's allowance runs out, the rest of the queue stops instead of failing item by item. Refusals carry `allowance: true`.
+- **A generation in progress** (signed in) keeps its request and key in local storage (`src/components/create/generation-store.ts`). If the page reloads or the app is killed while it runs, the next load collects the result with the same key, in the server's collect-only mode (`once(..., { collect: true })`). The playlist isn't generated, or counted against the allowance, a second time. A key the server never kept is answered `not_kept`, and the stored request is dropped. Stored generations older than ten minutes are dropped.
+- **A server action that never answers** no longer holds up the page.
+  - Next.js runs server actions one at a time, and an unanswered one blocks the next until the page navigates.
+  - `callAction` now remembers a call that passed its time limit unanswered. The next press then says "Still waiting for an earlier answer" with a Reload button, instead of waiting without end.
+  - Generation calls run outside that queue and are exempt.
+  - Files: `src/lib/call-action.ts` and `NavigationWatch` in `src/components/playlist/opening-boundary.tsx`.
+
+The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of local storage.
+
+### One Spotify writer per playlist
+
+- **A write lease** (`src/server/write-lease.ts`, table `playlist_write_leases`, migration 0009) keeps writers apart. A Sync, a scheduled or "Refresh now" refresh, and a refresh finishing an earlier write each take the playlist's lease before reading Spotify and writing to it.
+  - Before, two of them could read the same snapshot and both write, and the second silently replaced the first.
+  - Taking the lease is one atomic statement, and nothing waits:
+    - a Sync that finds the playlist busy says so ("Busy right now … try again in a minute");
+    - a refresh that finds it busy is put back in the queue for a minute later, without counting as a failure.
+  - The lease lasts 330 seconds, longer than any function may run (300 seconds). A holder that was cut off frees it by itself.
+  - The lease is renewed right before each write, and the write is stopped if the lease was lost.
+- **A write cut off partway is finished, not mistaken for outside edits.**
+  - Spotify takes 100 tracks per request. A playlist of 250 tracks is written as a replace of the first 100, then two appends.
+  - The playlist row now records the version being written (`pending_push_version`, migration 0010) until Spotify confirms it.
+  - Suppose the next refresh finds Spotify holding the start of that version, either cut off at a multiple of 100 or whole. It finishes the write instead of adopting the short list as the owner's edits.
+  - Anything else counts as a real outside change and is kept.
+- **Versions are saved atomically, and a proposal keeps its snapshot only if nothing wrote in between.**
+  - Saving a new version is one transaction (`addVersion`).
+  - An applied refresh proposal keeps Spotify's snapshot only if the playlist's snapshot is still the one the proposal was made from. A Sync that ran in between can't be hidden.
+
+### Database time limits
+
+- **Migration 0009 sets the app's database role:**
+  - `statement_timeout 20s`;
+  - `lock_timeout 10s`;
+  - `idle_in_transaction_session_timeout 60s`.
+
+  Before, a stuck query could hold a function until Vercel cut it off at 300 seconds.
+- **When a statement hits a limit**, people see "Busy right now" with a reference and a retry after 5 seconds, and the error is recorded (Admin → Errors). It isn't shown as a crash. `isDbTimeout` in `src/server/db/errors.ts` recognises codes 57014, 55P03 and 25P03.
+- **Migrations and deploy setup** lift both limits for their own session (`set statement_timeout = 0`), so a long migration isn't cut off.
+- **`/api/health` reports `statementTimeout`**, so a deployment shows whether the limit reached it.
+- **Role settings apply to new connections.** The pooler's existing server connections pick them up as they are replaced.
+- **SQL run as the same role**, the Supabase dashboard included, is also limited to 20 seconds. For a longer one-off query, run `set statement_timeout = 0;` first in the same session.
+
+### Scheduled work
+
+- **Job leases cover the function's time limit.** A claimed job is leased for at least 360 seconds (300 + 60). A refresh still running can't be claimed and run a second time.
+- **A cut-off run frees its slot after 7 minutes** (previously 20), so the next tick takes over sooner (AUTOMATION.md).
+- **Each job outcome is counted** by trigger (`job.refresh.scheduled`, `job.refresh.manual`) for Admin → Diagnostics.
+
+### Spotify rate limits
+
+- **The cooldown applies to retries as well.** A 429 starts a shared cooldown (in the database, read by every instance). It is now checked before every retry as well as the first request, and one call makes at most 3 requests.
+- **`Retry-After` is honoured** in both its forms, seconds or an HTTP date.
+- **The token endpoint** (`tokenRequest`) handles 429, the cooldown and an unavailable service like the API does. A refresh token is never retried in a loop.
+- **The many lookups of a generation and of a playlist's matching run in the "bulk" lane.** Bulk work never takes the last of the 5 concurrent slots, so a search or an import isn't stuck behind it.
+- **Production evidence:** on 7 December `api_usage` recorded 12 responses of 429, on artist and playlist-item reads. That was before the genre lookups were removed in the stability release. The counts after this release are in "Production verification".
+
+### Errors you can act on, without personal data
+
+- **Every recorded error carries its origin** (`errorName`, `errorAt`: the function and file) and the operation it came from. Background work logs failures through `inBackground(work, operation)` instead of dropping them.
+- **Error text is redacted before it is stored** (`redactErrorText`):
+  - quoted values;
+  - e-mail addresses;
+  - long tokens containing digits;
+  - query strings.
+
+  Spotify object names ("playlist", "track") are kept so the message still says what failed.
+- **Access tokens go only to `https://api.spotify.com`.** A `next` link pointing anywhere else is refused (`spotifyUrl`).
+
+## Tests
+
+| Area | Tests |
+|---|---|
+| Write lease, Sync vs refresh, resume, cut-off writes, snapshots, time limits | `tests/db/write-lease.test.ts` |
+| Job leases past 300 s, stale runs at 7 minutes | `tests/db/scheduler.test.ts` |
+| Rate limits, cooldown on retries, lanes, URL restriction | `tests/unit/spotify-http.test.ts`, `tests/unit/spotify-lanes.test.ts` |
+| Token endpoint errors | `tests/unit/spotify-tokens.test.ts`, `tests/db/token-endpoint-errors.test.ts` |
+| Error origin and redaction | `tests/unit/monitoring.test.ts` |
+| Collect-only generation, `not_kept` | `tests/db/generate-collect.test.ts`, `src/components/create/generation-store.test.ts` |
+| Stored import queue, owner tag, one tab at a time, allowance stop | `src/lib/import-queue*.test.ts`, `src/lib/local-work.test.ts`, `tests/db/import-concurrency.test.ts` |
+| An unanswered action | `src/lib/call-action.test.ts`; `e2e/adverse.spec.ts` ("an answer that never comes…") |
+| Reload or killed app mid-import, second tab | `e2e/import.spec.ts` |
+| Reload or killed app mid-generation | `e2e/ios.spec.ts` ("a generation and the page going away") |
+
+Each of these was run on Chromium and WebKit (iPhone sizes) where it is a browser test. CI runs the full suite on both.
+
+## Long playlists
+
+(Measurements and changes from the long-playlist work are added when it is merged.)
+
+## Production verification
+
+(Added after the deployment.)
+
+## Not known, or not done
+
+- **No real iPhone has run any of this.** WebKit in Playwright is Safari's engine, not an iPhone: real suspension, memory pressure and Home Screen mode are untested. OWNER_ACCEPTANCE.md is the one check that covers them.
+- **No real Spotify write has been tested by us.** The lease, the resumed writes and the rate limits are tested against the demo provider and Postgres. Production's records show only that the scheduled refresh ran (7 December: 8 tracks added, 8 removed).
+- **Tracked for later:**
+  - retention deletes run as single statements, not in batches; at today's sizes they finish in well under the 20-second limit;
+  - unsaved edits are kept in the tab (session storage), not across a closed tab.

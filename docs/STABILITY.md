@@ -147,8 +147,7 @@ Each regression test was checked to fail on the code before its fix, where pract
 - **Real Spotify flows are unverified.** Every test uses the demo provider. Spotify behaviour (matching, rate limits, imports from a real account) is shown only by production's own records, not by tests.
 - **WebKit still takes about 0.9 s of main-thread work to open a 400-track playlist.** Most of it is parsing and hydrating 400 rows. Rendering fewer rows at first (virtualisation) would change drag and drop and find-in-page, so it wasn't done.
 - **Tracked for later:**
-  - a per-playlist lease on Spotify writes (Sync and a scheduled refresh are kept apart by snapshot checks, not a lock);
-  - a database statement timeout;
+  - ~~a per-playlist lease on Spotify writes~~ and ~~a database statement timeout~~: done in Phase 2 (RELIABILITY.md);
   - Save, Replace and Fill upload the whole list;
   - the share link's clipboard fallback;
   - the genre lexicon's bundle size;
