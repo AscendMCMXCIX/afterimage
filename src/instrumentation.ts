@@ -19,8 +19,12 @@ export async function onRequestError(err: unknown, _request: unknown, context: R
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   try {
     const { recordAppError } = await import("./server/audit");
+    const { isConnectionError, poolState } = await import("./server/db");
     const digest = typeof (err as { digest?: unknown })?.digest === "string" ? String((err as { digest: string }).digest).slice(0, 40) : null;
-    await recordAppError(`request.${context.routeType}`.slice(0, 60), err, { route: String(context.routePath).slice(0, 120), ...(context.renderSource ? { renderSource: context.renderSource } : {}), ...(digest ? { digest } : {}) });
+    // For a lost connection, the pool's age and idle time (whole seconds) tell a dead connection
+    // from a stall. The time is read before recording, which itself uses the pool.
+    const pool = isConnectionError(err) ? poolState() : null;
+    await recordAppError(`request.${context.routeType}`.slice(0, 60), err, { route: String(context.routePath).slice(0, 120), ...(context.renderSource ? { renderSource: context.renderSource } : {}), ...(digest ? { digest } : {}), ...(pool ?? {}) });
   } catch {
     // Recording is best effort: it must never add a second failure.
   }

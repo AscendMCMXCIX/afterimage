@@ -72,6 +72,13 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
 - **`/api/health` reports `statementTimeout`**, so a deployment shows whether the limit reached it.
 - **Role settings apply to new connections.** The pooler's existing server connections pick them up as they are replaced.
 - **SQL run as the same role**, the Supabase dashboard included, is also limited to 20 seconds. For a longer one-off query, run `set statement_timeout = 0;` first in the same session.
+- **A replaced connection pool is retired, not cut off** (`src/server/db/index.ts`). On 8 December, before these limits reached production, four page loads failed with `CONNECTION_DESTROYED` (Admin → Errors: /playlists and /playlists/[id], two at 11:14 UTC and two at 11:16):
+  - When a server instance had been idle, or lost a connection, it started a new pool and ended the old one with a 30-second cutoff.
+  - Queries still running on the old pool at the cutoff failed with that error. A query handed to it at the moment it was replaced failed at once (`CONNECTION_ENDED`).
+  - Now the old pool keeps serving what it was given. Its idle connections close by themselves, and it is ended 25 seconds later, after the 20-second statement limit.
+  - What kept those queries waiting 30 seconds can't be told from the records. Page loads take no locks. Waiting for the pooler or for another session's transaction is now cut short by the limits above.
+  - A connection error now records the pool's age and idle time (whole seconds) with the error, so the next one can be told apart.
+  - Tests: `tests/db/db-recycle-queued.test.ts`, which reaches the database through a relay that takes 300 ms to open each connection, and `tests/unit/db-recycle.test.ts`.
 
 ### Scheduled work
 
