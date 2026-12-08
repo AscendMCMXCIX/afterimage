@@ -107,7 +107,25 @@ interface StoredEdits {
   name: string;
   description: string;
   list: { items: PlaylistItem[]; targetDurationMs: number };
+  /** A save whose answer was lost, with its key: asked again to learn whether it went through (LostSave). */
+  lostSave?: { key: string; update: Record<string, unknown> };
 }
+
+/*
+  A save of a saved playlist whose answer was lost (a dropped connection, a timeout): it may have
+  gone through. Kept, with its idempotency key, until its outcome is known. Asking again with the
+  same key and request returns the first answer without saving twice (src/server/idempotency.ts),
+  so when the next save is refused as a conflict, or kept edits find a newer version after a
+  reload, the lost save is asked again: if that newer version is its own, the edits made since
+  follow it instead of being reported as "changed elsewhere" and thrown away.
+*/
+interface LostSave {
+  key: string;
+  update: Record<string, unknown>;
+  sent: { list: ListState; name: string; description: string };
+}
+// Not "blocked": that request was never sent, and the earlier one it waited on is the lost save.
+const LOST_ANSWER = new Set(["network", "timeout", "in_progress"]);
 
 export const DRAFT_STORAGE_KEY = "afterimage:draft:v1";
 /** The Create form's inputs (src/components/create/create-flow.tsx); cleared once its draft is saved. */
@@ -179,6 +197,7 @@ export function Editor(props: EditorProps) {
   // One key per intent: pressing Save again after a lost answer, with nothing changed, sends the
   // same key; any change to what is saved is a new intent.
   const saveKey = useIntentKey();
+  const [lostSave, setLostSave] = React.useState<LostSave | null>(null);
   const [restoredEdits, setRestoredEdits] = React.useState(false);
   const [showReasons, setShowReasons] = React.useState(false);
   const [detailsOpen, setDetailsOpen] = React.useState(props.mode === "draft");
@@ -236,14 +255,22 @@ export function Editor(props: EditorProps) {
     try {
       const raw = sessionStorage.getItem(editsKey(playlistId));
       const kept = raw ? (JSON.parse(raw) as StoredEdits) : null;
+      const restore = (k: StoredEdits) => {
+        history.commit(k.list, "unsaved edits");
+        setName(k.name);
+        setDescription(k.description);
+        setRestoredEdits(true);
+      };
       if (kept && kept.version === propVersion && Array.isArray(kept.list?.items)) {
         // sessionStorage exists only in the browser, so kept edits come back once after hydration.
-        /* eslint-disable react-hooks/set-state-in-effect */
-        history.commit(kept.list, "unsaved edits");
-        setName(kept.name);
-        setDescription(kept.description);
-        setRestoredEdits(true);
-        /* eslint-enable react-hooks/set-state-in-effect */
+        restore(kept);
+      } else if (kept && kept.lostSave && kept.version < propVersion && Array.isArray(kept.list?.items)) {
+        // A newer version than the edits started from: if it is their own lost save, they follow it.
+        const { key, update } = kept.lostSave;
+        void callAction(() => updatePlaylistAction({ ...update, idempotencyKey: key }), { timeoutMs: 20_000 }).then((res) => {
+          if (res.ok && res.data.version === propVersion) restore(kept);
+          else sessionStorage.removeItem(editsKey(playlistId));
+        });
       } else if (kept) sessionStorage.removeItem(editsKey(playlistId));
     } catch {
       // Unreadable: start from the saved version.
@@ -254,7 +281,7 @@ export function Editor(props: EditorProps) {
   // Written when edits pause (the whole list is serialised), and at once when the page is left.
   const editsWrite = React.useMemo(() => {
     if (!playlistId || !dirty) return null;
-    const kept: StoredEdits = { version, name, description, list: history.value };
+    const kept: StoredEdits = { version, name, description, list: history.value, ...(lostSave ? { lostSave: { key: lostSave.key, update: lostSave.update } } : {}) };
     return () => {
       try {
         sessionStorage.setItem(editsKey(playlistId), JSON.stringify(kept));
@@ -262,7 +289,7 @@ export function Editor(props: EditorProps) {
         // Storage full or blocked: edits are only kept on this page.
       }
     };
-  }, [playlistId, dirty, version, name, description, history.value]);
+  }, [playlistId, dirty, version, name, description, history.value, lostSave]);
   useDeferredWrite(editsWrite);
   React.useEffect(() => {
     if (!playlistId || dirty) return;
@@ -636,10 +663,25 @@ export function Editor(props: EditorProps) {
         ? "optimised"
         : "edited";
     const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items, reason };
-    const idempotencyKey = saveKey.keyFor(update);
-    await saveOp.run(() => updatePlaylistAction({ idempotencyKey, ...update }), {
+    let idempotencyKey = saveKey.keyFor(update);
+    let request: Record<string, unknown> = update;
+    const lost = lostSave;
+    // The lost save, if asking it again showed that it went through: its version, and what it saved.
+    let followed: { version: number; sent: LostSave["sent"] } | null = null;
+    await saveOp.run(async () => {
+      const res = await updatePlaylistAction({ idempotencyKey, ...update });
+      if (res.ok || res.code !== "conflict" || !lost) return res;
+      // Refused as changed since: perhaps by this page's own save whose answer was lost.
+      const earlier = await updatePlaylistAction({ ...lost.update, idempotencyKey: lost.key });
+      if (!earlier.ok || earlier.data.version === undefined) return res;
+      followed = { version: earlier.data.version, sent: lost.sent };
+      request = { ...update, expectedVersion: earlier.data.version };
+      idempotencyKey = saveKey.keyFor(request);
+      return updatePlaylistAction({ idempotencyKey, ...request });
+    }, {
         onSuccess: (data) => {
           saveKey.settle({ ok: true });
+          setLostSave(null);
           setVersion(data.version!);
           setSeenVersion(data.version!);
           setSaved(sent);
@@ -653,7 +695,16 @@ export function Editor(props: EditorProps) {
         },
         onError: (err) => {
           saveKey.settle({ ok: false, code: err.code });
-          if (err.code === "conflict") setConflict(true);
+          const known = followed as { version: number; sent: LostSave["sent"] } | null;
+          if (known) {
+            // The earlier save is known to have gone through, whatever happened to this one.
+            setVersion(known.version);
+            setSeenVersion(known.version);
+            setSaved(known.sent);
+            setLostSave(null);
+          }
+          if (LOST_ANSWER.has(err.code)) setLostSave({ key: idempotencyKey, update: request, sent });
+          else if (err.code === "conflict") setConflict(true);
         },
       });
   };

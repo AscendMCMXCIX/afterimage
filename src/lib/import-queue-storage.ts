@@ -63,7 +63,6 @@ const isStr = (v: unknown, max = 2000): v is string => typeof v === "string" && 
  * character, since browsers read "/\\host" or "/<tab>/host" as "//host", another site.
  */
 export function isSitePath(href: string): boolean {
-  // eslint-disable-next-line no-control-regex
   return /^\/(?![/\\])/.test(href) && !/[\\\s\u0000-\u001f\u007f]/.test(href);
 }
 

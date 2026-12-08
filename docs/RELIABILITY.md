@@ -22,7 +22,19 @@ Each fix has a regression test. Where practical, the test was run against the co
   - Generation calls run outside that queue and are exempt.
   - Files: `src/lib/call-action.ts` and `NavigationWatch` in `src/components/playlist/opening-boundary.tsx`.
 
-The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of local storage.
+- **A save whose answer was lost no longer turns into a conflict with itself.**
+  - Before, a Save that reached the server but whose answer was lost left the page on the old version.
+  - The next Save, with more edits, was refused as "This playlist changed elsewhere". The Reload it offered threw those edits away, and so did a plain reload.
+  - Now the lost save's key and request are kept with the edits, in this tab's session storage, so they survive a reload.
+  - When the next save is refused, or a reload finds a newer version, the lost save is asked again with the same key. The server returns its first answer without saving twice. If the newer version is that save's own, the edits made since follow it.
+  - File: `src/components/editor/editor.tsx`, `LostSave`.
+- **Stored work is tidied on every page load** (`src/lib/local-work-sweep.ts`). Removed:
+  - an import queue that is too old to restore, or belongs to another account;
+  - when signed out, every import queue;
+  - a pending generation belonging to another account.
+  - Each import carries the queue's owner tag. The server refuses one sent for another account, which can happen when a tab was left open while someone else signed in. Signing out abandons a generation still running.
+
+The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of local storage and how long each lasts.
 
 ### One Spotify writer per playlist
 
@@ -80,7 +92,7 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
   - query strings.
 
   Spotify object names ("playlist", "track") are kept so the message still says what failed.
-- **Access tokens go only to `https://api.spotify.com`.** A `next` link pointing anywhere else is refused (`spotifyUrl`).
+- **Access tokens go only to `https://api.spotify.com`.** A `next` link pointing anywhere else is refused (`spotifyUrl`), and Spotify requests refuse redirects. A redirect would resend the request elsewhere: for the token endpoint, with the refresh token in its body.
 
 ## Tests
 
@@ -96,6 +108,9 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
 | An unanswered action | `src/lib/call-action.test.ts`; `e2e/adverse.spec.ts` ("an answer that never comes…") |
 | Reload or killed app mid-import, second tab | `e2e/import.spec.ts` |
 | Reload or killed app mid-generation | `e2e/ios.spec.ts` ("a generation and the page going away") |
+| A lost save followed by more edits, with and without a reload | `e2e/adverse.spec.ts` ("…after a save whose answer was lost…") |
+| Stored work tidied per account, owner tag on imports, stored links | `src/lib/local-work-sweep.test.ts`, `src/lib/import-queue-storage.test.ts`, `tests/db/import-concurrency.test.ts` |
+| Spotify requests refuse redirects | `tests/unit/spotify-http.test.ts`, `tests/unit/spotify-tokens.test.ts` |
 
 Each of these was run on Chromium and WebKit (iPhone sizes) where it is a browser test. CI runs the full suite on both.
 
