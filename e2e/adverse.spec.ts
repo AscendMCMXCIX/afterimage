@@ -292,6 +292,124 @@ test("edits made after a save whose answer was lost come back after a reload", a
   expect(await trackTitles(page)).toEqual(original.slice(1, -1));
 });
 
+/*
+  Regressions (review of the lost-save recovery): the answer lost as the device goes offline (an
+  iPhone changing networks), a lost save that can't be asked again at once, a follow-up whose own
+  answer is lost, and a reload whose check gets no answer.
+*/
+type ActionStep = "pass" | "lose" | "lose-offline" | "fail";
+/** The next server actions, in order: sent and answered, sent with the answer lost (optionally as the device goes offline), or not sent. */
+async function planServerActions(page: Page, steps: ActionStep[]) {
+  const plan = [...steps];
+  await page.route("**/*", async (route) => {
+    if (!isServerAction(route) || plan.length === 0) return route.continue();
+    const step = plan.shift();
+    if (step === "pass") return route.continue();
+    if (step === "fail") return route.abort("connectionreset");
+    await route.fetch();
+    if (step === "lose-offline") {
+      await page.context().setOffline(true);
+      return route.abort("internetdisconnected");
+    }
+    return route.abort("connectionreset");
+  });
+}
+
+const savedNote = (page: Page) => page.locator("span").filter({ hasText: /^Saved(\.| in AFTERIMAGE)/ });
+
+test("a save whose answer is lost as the device goes offline is recovered like any lost answer", async ({ page }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const original = await trackTitles(page);
+  await rowMenu(page, 0, "Remove");
+  await planServerActions(page, ["lose-offline"]);
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "You're offline" })).toBeVisible();
+  await page.context().setOffline(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await rowMenu(page, original.length - 2, "Remove");
+  await page.getByTestId("save-playlist").click();
+  await expect(savedNote(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("This playlist changed elsewhere")).toHaveCount(0);
+  await page.reload();
+  await expect(trackRows(page)).toHaveCount(original.length - 2, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(1, -1));
+});
+
+test("when asking a lost save again gets no answer, the next try still finds it", async ({ page }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const original = await trackTitles(page);
+  await rowMenu(page, 0, "Remove");
+  await planServerActions(page, ["lose"]);
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // The next save is refused (the lost one went through), and asking the lost one again fails.
+  await planServerActions(page, ["pass", "fail"]);
+  await rowMenu(page, original.length - 2, "Remove");
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.getByTestId("save-playlist").click();
+  await expect(savedNote(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("This playlist changed elsewhere")).toHaveCount(0);
+  await page.reload();
+  await expect(trackRows(page)).toHaveCount(original.length - 2, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(1, -1));
+});
+
+test("a follow-up save whose answer is lost isn't reported as a change elsewhere, and the next save follows it", async ({ page }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const original = await trackTitles(page);
+  await rowMenu(page, 0, "Remove");
+  await planServerActions(page, ["lose"]);
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // Refused, the lost save found, then the follow-up's own answer is lost.
+  await planServerActions(page, ["pass", "pass", "lose"]);
+  await rowMenu(page, original.length - 2, "Remove");
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
+  await expect(page.getByText("This playlist changed elsewhere")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await rowMenu(page, 0, "Remove");
+  await page.getByTestId("save-playlist").click();
+  await expect(savedNote(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("This playlist changed elsewhere")).toHaveCount(0);
+  await page.reload();
+  await expect(trackRows(page)).toHaveCount(original.length - 3, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(2, -1));
+});
+
+test("kept edits survive a reload whose check of the lost save gets no answer", async ({ page }) => {
+  desktopOnly(page);
+  await createSavedPlaylist(page);
+  const original = await trackTitles(page);
+  await rowMenu(page, 0, "Remove");
+  await planServerActions(page, ["lose"]);
+  await page.getByTestId("save-playlist").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach AFTERIMAGE" })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await rowMenu(page, original.length - 2, "Remove");
+  await expect(trackRows(page)).toHaveCount(original.length - 2);
+  // Reloaded on a bad connection: the check of the lost save doesn't get through.
+  await planServerActions(page, ["fail"]);
+  await page.reload();
+  await expect(page.locator("span").filter({ hasText: "Your unsaved changes couldn't be checked" })).toBeVisible({ timeout: 20_000 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.reload();
+  await expect(page.getByText("Your unsaved changes are back")).toBeVisible({ timeout: 20_000 });
+  await expect(trackRows(page)).toHaveCount(original.length - 2);
+  await page.getByTestId("save-playlist").click();
+  await expect(savedNote(page)).toBeVisible({ timeout: 20_000 });
+  await page.reload();
+  await expect(trackRows(page)).toHaveCount(original.length - 2, { timeout: 20_000 });
+  expect(await trackTitles(page)).toEqual(original.slice(1, -1));
+});
+
 test("an expired session says so and offers to sign in again, keeping the edits", async ({ page, context }) => {
   desktopOnly(page);
   await createSavedPlaylist(page);

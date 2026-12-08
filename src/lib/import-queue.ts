@@ -259,7 +259,8 @@ export function createImportQueue(deps: ImportQueueDeps) {
         break;
       }
       if (!stopped && code === "offline") {
-        // Nothing was sent: back to the front, to go once the device is online again.
+        // Back to the front, to go once the device is online again. It may have reached the server
+        // before the connection went; its key is kept, so sending it again can't import it twice.
         patch(id, { status: "queued", slow: false, retries: 0 });
         set({ queue: [id, ...state.queue] });
         break;

@@ -53,7 +53,7 @@ export function describeError(res: FailedResult, opts: { write?: boolean } = {})
   const base = { code, reference: res.ref, retryAfterSeconds: res.retryAfterSeconds };
   switch (code) {
     case "offline":
-      return { ...base, kind: "offline", title: "You're offline", message: "Your device lost its internet connection. Nothing was sent; your changes are still here. Try again once you're back online.", retryable: true };
+      return { ...base, kind: "offline", title: "You're offline", message: opts.write ? "Your device lost its internet connection, so this may or may not have gone through. Your changes are still here: try again once you're back online." : "Your device lost its internet connection. Your changes are still here. Try again once you're back online.", retryable: true };
     case "network":
       return { ...base, kind: "unreachable", title: "Couldn't reach AFTERIMAGE", message: opts.write ? "The connection dropped before we heard back, so this may or may not have gone through. Check, then try again if it didn't." : "The connection dropped before an answer came back. Your changes are still here. Try again in a moment.", retryable: true };
     case "timeout":

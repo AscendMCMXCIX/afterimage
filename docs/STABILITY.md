@@ -258,7 +258,7 @@ Each regression test was checked to fail on the code before its fix, where pract
 
   Drags started during the steps landed where expected in Chromium and WebKit, by keyboard and pointer.
 - **The spacer assumes the row height.** It assumes a row is 53 px (52 px for the last). A change to a row's height must change `track-rows-pending`; `e2e/long-playlist.spec.ts` fails if the list's first height differs from its final one.
-- **A reference into a pruned version is a conflict.** A preview applied as a new playlist after the original moved on by more than the versions kept is refused as a conflict, where it used to succeed. The same goes for Replace or Fill in an editor whose version has been pruned since it opened. Saves already required the current version.
+- **A reference into a pruned version is a conflict.** Replace or Fill in an editor whose version has been pruned since it opened is refused as a conflict. Saves already required the current version. A preview saved as a new playlist sends its tracks whole, so it still works after the original has moved on.
 - **Tracked for later:**
   - ~~a per-playlist lease on Spotify writes~~ and ~~a database statement timeout~~: done in Phase 2 (RELIABILITY.md);
   - a draft's first save uploads the whole list (a saved playlist's later writes send references);

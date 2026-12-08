@@ -10,6 +10,9 @@ describe("describeError", () => {
   it("warns that a write may still finish after a timeout or lost connection, and offers no blind retry text for reads", () => {
     expect(describeError({ ok: false, error: "", code: "timeout" }, { write: true }).message).toMatch(/may still finish/);
     expect(describeError({ ok: false, error: "", code: "network" }, { write: true }).message).toMatch(/may or may not have gone through/);
+    // The device going offline can lose the answer to a request that was already sent.
+    expect(describeError({ ok: false, error: "", code: "offline" }, { write: true }).message).toMatch(/may or may not have gone through/);
+    expect(describeError({ ok: false, error: "", code: "offline" }).message).not.toMatch(/gone through|Nothing was sent/);
     expect(describeError({ ok: false, error: "", code: "timeout" }, { write: false }).message).not.toMatch(/may still finish/);
   });
 

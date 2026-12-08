@@ -27,6 +27,10 @@ Each fix has a regression test. Where practical, the test was run against the co
   - The next Save, with more edits, was refused as "This playlist changed elsewhere". The Reload it offered threw those edits away, and so did a plain reload.
   - Now the lost save's key and request are kept with the edits, in this tab's session storage, so they survive a reload.
   - When the next save is refused, or a reload finds a newer version, the lost save is asked again with the same key. The server returns its first answer without saving twice. If the newer version is that save's own, the edits made since follow it.
+  - An answer lost as the device goes offline counts too: on an iPhone changing networks, the request may already have left.
+  - Several lost saves can be waiting. They all started from the same version, so at most one went through; asking the others again only refuses them. A save the server refused is never kept as lost, even when asking a lost one again fails.
+  - A reload whose check of the lost save gets no answer keeps the edits stored and says so. The next reload tries again.
+  - A follow-up whose own answer is lost isn't reported as "changed elsewhere": it becomes the lost save the next one follows.
   - File: `src/components/editor/editor.tsx`, `LostSave`.
 - **Stored work is tidied on every page load** (`src/lib/local-work-sweep.ts`). Removed:
   - an import queue that is too old to restore, or belongs to another account;
@@ -108,7 +112,7 @@ The cookies page (`/legal/cookies`) and COMPLIANCE.md describe both uses of loca
 | An unanswered action | `src/lib/call-action.test.ts`; `e2e/adverse.spec.ts` ("an answer that never comes…") |
 | Reload or killed app mid-import, second tab | `e2e/import.spec.ts` |
 | Reload or killed app mid-generation | `e2e/ios.spec.ts` ("a generation and the page going away") |
-| A lost save followed by more edits, with and without a reload | `e2e/adverse.spec.ts` ("…after a save whose answer was lost…") |
+| A lost save followed by more edits, with and without a reload; lost as the device goes offline; asking again fails; a follow-up's answer lost; a reload's check gets no answer | `e2e/adverse.spec.ts` ("…after a save whose answer was lost…" and the four after it) |
 | Stored work tidied per account, owner tag on imports, stored links | `src/lib/local-work-sweep.test.ts`, `src/lib/import-queue-storage.test.ts`, `tests/db/import-concurrency.test.ts` |
 | Spotify requests refuse redirects | `tests/unit/spotify-http.test.ts`, `tests/unit/spotify-tokens.test.ts` |
 | Long playlists: rows added in steps, saves by reference | `src/lib/item-refs.test.ts`, `tests/db/compact-saves.test.ts`, `e2e/long-playlist.spec.ts` |
@@ -127,7 +131,7 @@ The measurements, their conditions and the full runs are in STABILITY.md, "Long 
   - A save that follows a lost save (above) points its references into the version that save made.
 - **Trade-offs:**
   - With the CPU slowed four times, Chromium takes longer for every row of a 400-track playlist to be in (1.7 s instead of 1.3 s), in exchange for being usable sooner.
-  - Replace, Fill, or applying a preview as a new playlist is refused as a conflict when its version has since been pruned (more versions saved than are kept).
+  - Replace or Fill is refused as a conflict when the editor's version has since been pruned (more versions saved than are kept); Save would be refused too. A preview saved as a new playlist sends its tracks whole, so it doesn't depend on that version being kept.
 - **Tests:** `src/lib/item-refs.test.ts`, `tests/db/compact-saves.test.ts` (references to another member's playlist, another track, a pruned version and malformed references are all refused with nothing written), `tests/db/authorization.test.ts`, `e2e/long-playlist.spec.ts`.
 
 ## Production verification

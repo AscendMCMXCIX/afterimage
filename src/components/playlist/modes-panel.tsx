@@ -138,8 +138,10 @@ export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId
   const apply = (target: "this" | "new") => {
     if (!proposal || proposeOp.busy || applyOp.busy) return;
     // One key per press of one choice on one preview; "Try again" after a lost answer reuses it.
-    // Tracks kept from the version the preview started from go as references to it (src/lib/item-refs.ts).
-    const items = withBaseRefs(proposal.items, proposal.baseRefs);
+    // Applied to this playlist, tracks kept from the version the preview started from go as
+    // references to it (src/lib/item-refs.ts). A new playlist gets them whole: it doesn't depend on
+    // that version still being kept.
+    const items = target === "this" ? withBaseRefs(proposal.items, proposal.baseRefs) : proposal.items;
     const key = intent.keyFor({ baseVersion: proposal.baseVersion, mode: proposal.mode, items, curation: proposal.curation, remoteSnapshotId: proposal.remoteSnapshotId, baseSnapshotId: proposal.baseSnapshotId, target });
     setApplying(target);
     setApplied(null);
