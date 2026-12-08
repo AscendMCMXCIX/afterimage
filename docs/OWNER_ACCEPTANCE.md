@@ -90,7 +90,7 @@ Saving here keeps a new version in AFTERIMAGE only. It does not change the playl
    - Expect: the share sheet offers the ChatGPT app; "What ChatGPT will see" shows the request, with nothing from your Spotify library in it.
 2. Back in AFTERIMAGE (switching apps loses nothing), tap **Paste**, then **Build playlist from answer**.
    - Expect: a draft in the usual editor; "How this playlist was made" lists any suggestions that weren't found. Don't save it to Spotify unless you want to.
-3. On **AFTERIMAGE test**: Modify → **Refresh with ChatGPT**, the same way.
+3. Open **AFTERIMAGE test** → **Refresh** tab → **Refresh with ChatGPT**. Share and Paste as above, then **Preview changes**.
    - Expect: a proposed swap to review. Apply it or leave it; either is fine.
 
 ## 9. Afterwards

@@ -97,7 +97,7 @@ async function passCheckpoint(p) {
         name = `http, ${name}`;
         // Members' API routes and pages refuse no preview pass, a forged one and an expired one.
         const b64u = (v) => Buffer.from(v).toString('base64url');
-        const passes = [['no pass', null], ['forged pass', b64u(JSON.stringify({ exp: Date.now() + 86400000, src: 'forged' })) + '.' + b64u(crypto.randomBytes(32))], ['expired pass', b64u(JSON.stringify({ exp: 1, src: 'x' })) + '.' + b64u(crypto.randomBytes(32))]];
+        const passes = [['no pass', null], ['forged pass', b64u(JSON.stringify({ exp: Date.now() + 86400000, src: 'forged' })) + '.' + b64u(crypto.randomBytes(32))], ['expired pass with a bad signature', b64u(JSON.stringify({ exp: 1, src: 'x' })) + '.' + b64u(crypto.randomBytes(32))]];
         for (const [label, value] of passes) {
           await ctx.clearCookies({ name: '__Host-ai_preview' });
           if (value) await ctx.addCookies([{ name: '__Host-ai_preview', value, url: BASE + '/', secure: true, sameSite: 'Lax' }]);
