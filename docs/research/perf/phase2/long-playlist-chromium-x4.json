@@ -1,0 +1,269 @@
+{
+  "at": "2026-12-08T10:12:48.512Z",
+  "builds": [
+    "before",
+    "after"
+  ],
+  "runs": 5,
+  "conditions": "iPhone 13 profile, unthrottled, local production builds in demo mode on one machine, runs interleaved between builds; Chromium and WebKit",
+  "results": {
+    "before": {
+      "open": {
+        "chromium-x4": {
+          "400": {
+            "htmlKB": 1215,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 323.2,
+              "min": 252.2,
+              "max": 602.7,
+              "n": 5
+            },
+            "interactiveMs": {
+              "median": 1211.2,
+              "min": 1025.6,
+              "max": 1608.6,
+              "n": 5
+            },
+            "allRowsMs": {
+              "median": 1597.1,
+              "min": 1274.9,
+              "max": 1896.6,
+              "n": 5
+            },
+            "frameGapMs": {
+              "median": 746,
+              "min": 482,
+              "max": 1180.2,
+              "n": 5
+            },
+            "longestFrameMs": {
+              "median": 160,
+              "min": 142.3,
+              "max": 279.9,
+              "n": 5
+            },
+            "tbtMs": {
+              "median": 164,
+              "min": 125,
+              "max": 366,
+              "n": 5
+            },
+            "fcp": {
+              "median": 384,
+              "min": 300,
+              "max": 484,
+              "n": 5
+            },
+            "lcp": {
+              "median": 384,
+              "min": 300,
+              "max": 484,
+              "n": 5
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 5
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 2960,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 334.6,
+              "min": 331.9,
+              "max": 557,
+              "n": 5
+            },
+            "interactiveMs": {
+              "median": 1785.5,
+              "min": 1626.7,
+              "max": 2020.8,
+              "n": 5
+            },
+            "allRowsMs": {
+              "median": 2622.2,
+              "min": 2393.8,
+              "max": 3442.7,
+              "n": 5
+            },
+            "frameGapMs": {
+              "median": 1361,
+              "min": 1085.8,
+              "max": 1451.9,
+              "n": 5
+            },
+            "longestFrameMs": {
+              "median": 292.4,
+              "min": 244.2,
+              "max": 382.4,
+              "n": 5
+            },
+            "tbtMs": {
+              "median": 568,
+              "min": 435,
+              "max": 706,
+              "n": 5
+            },
+            "fcp": {
+              "median": 460,
+              "min": 292,
+              "max": 724,
+              "n": 5
+            },
+            "lcp": {
+              "median": 508,
+              "min": 424,
+              "max": 724,
+              "n": 5
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 5
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {}
+    },
+    "after": {
+      "open": {
+        "chromium-x4": {
+          "400": {
+            "htmlKB": 411,
+            "rscKB": 211,
+            "firstRowsMs": {
+              "median": 216.5,
+              "min": 194.3,
+              "max": 342.6,
+              "n": 5
+            },
+            "interactiveMs": {
+              "median": 769.2,
+              "min": 736.6,
+              "max": 943.6,
+              "n": 5
+            },
+            "allRowsMs": {
+              "median": 1862.6,
+              "min": 1663.3,
+              "max": 2374.5,
+              "n": 5
+            },
+            "frameGapMs": {
+              "median": 747.7,
+              "min": 718.1,
+              "max": 1282,
+              "n": 5
+            },
+            "longestFrameMs": {
+              "median": 166.2,
+              "min": 153.4,
+              "max": 183.7,
+              "n": 5
+            },
+            "tbtMs": {
+              "median": 222,
+              "min": 90,
+              "max": 455,
+              "n": 5
+            },
+            "fcp": {
+              "median": 296,
+              "min": 196,
+              "max": 320,
+              "n": 5
+            },
+            "lcp": {
+              "median": 320,
+              "min": 296,
+              "max": 340,
+              "n": 5
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 5
+            },
+            "dom": 9881,
+            "rows": 400,
+            "errors": []
+          },
+          "1000": {
+            "htmlKB": 741,
+            "rscKB": 501,
+            "firstRowsMs": {
+              "median": 249.4,
+              "min": 205.6,
+              "max": 270.3,
+              "n": 5
+            },
+            "interactiveMs": {
+              "median": 942.9,
+              "min": 787.4,
+              "max": 1088.5,
+              "n": 5
+            },
+            "allRowsMs": {
+              "median": 3436.1,
+              "min": 2896.2,
+              "max": 4208.8,
+              "n": 5
+            },
+            "frameGapMs": {
+              "median": 1991.3,
+              "min": 1596.7,
+              "max": 2042.3,
+              "n": 5
+            },
+            "longestFrameMs": {
+              "median": 299.6,
+              "min": 239.6,
+              "max": 386.7,
+              "n": 5
+            },
+            "tbtMs": {
+              "median": 796,
+              "min": 612,
+              "max": 997,
+              "n": 5
+            },
+            "fcp": {
+              "median": 360,
+              "min": 272,
+              "max": 376,
+              "n": 5
+            },
+            "lcp": {
+              "median": 360,
+              "min": 272,
+              "max": 376,
+              "n": 5
+            },
+            "cls": {
+              "median": 0,
+              "min": 0,
+              "max": 0,
+              "n": 5
+            },
+            "dom": 24253,
+            "rows": 1000,
+            "errors": []
+          }
+        }
+      },
+      "edits": {}
+    }
+  }
+}

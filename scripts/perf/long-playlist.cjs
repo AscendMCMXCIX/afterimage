@@ -10,7 +10,8 @@
     node scripts/perf/long-playlist.cjs --bases before=http://127.0.0.1:3401,after=http://127.0.0.1:3400 --sizes 400,1000
 
   Conditions (written into the results): iPhone 13 profile, this machine's CPU and network (no
-  throttling), Chromium and WebKit (Safari's engine). Each open is a fresh browser context (cold
+  throttling), Chromium and WebKit (Safari's engine); "chromium-x4" (--browsers) is Chromium with its
+  CPU slowed four times, closer to a phone. Each open is a fresh browser context (cold
   cache, signed in again). The playlist is made through the app (Create → Generate → Save), then
   grown to N tracks in the local demo database (as scripts/perf/vitals.cjs does). Nothing about any
   account is written to the results.
@@ -26,7 +27,7 @@
     heartbeat would count it, because the browser runs React's slices before timers.
   - tbtMs (Chromium only, Long Tasks API): the sum of each task's time over 50 ms, same window.
   - fcp, lcp, cls where the engine reports them; dom: elements once every row is in.
-  Edits (median of 3, ranges): click or key → the next painted frame (rAF, then a task), the same
+  Edits (median of --edit-rounds, default 3, ranges): click or key → the next painted frame (rAF, then a task), the same
   proxy vitals.cjs uses without Event Timing.
   Save: the bytes of the save request's body and the time from the click to "Saved."
 */
@@ -50,6 +51,7 @@ const OUT = arg("out", `test-results/perf/long-playlist-${BASES.map((b) => b.lab
 const ENGINES = arg("browsers", "webkit,chromium").split(",");
 const SIZES = arg("sizes", "400,1000").split(",").map(Number);
 const SKIP = arg("skip", "").split(",");
+const EDIT_ROUNDS = Number(arg("edit-rounds", "3"));
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://afterimage:afterimage@127.0.0.1:5432/afterimage";
 for (const b of BASES) if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b.url)) throw new Error("local servers only: this script grows playlists in the local database");
 
@@ -171,6 +173,8 @@ async function openOnce(engine, base, who, id, n) {
   try {
     const ctx = await context(browser, base, who);
     const page = await ctx.newPage();
+    // "chromium-x4": Chromium with its CPU slowed four times (as vitals.cjs's chromium-mobile, without its network throttling).
+    if (engine === "chromium-x4") await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
     let htmlBytes = null;
@@ -244,7 +248,7 @@ async function measureEdits(engine, base, who, id, n) {
     await waitAllRows(page, n);
     await page.waitForTimeout(1500);
     const rows = page.getByTestId("track-row");
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < EDIT_ROUNDS; k++) {
       // Remove the second row (menu → Remove), then undo and redo it, then undo again.
       await rows.nth(1).getByRole("button", { name: /^Actions for / }).click();
       await page.getByRole("menuitem", { name: "Remove" }).click();
