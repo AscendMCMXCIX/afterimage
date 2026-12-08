@@ -129,7 +129,7 @@ The exact scopes and parameters for an approved partner website are not public. 
 | Name | Value |
 |---|---|
 | `CHATGPT_OAUTH_CLIENT_ID` | The OAuth client ID OpenAI issues (typically `oaiapp_…`). |
-| `CHATGPT_OAUTH_REDIRECT_URI` | The exact registered callback: `https://afterimage-phi.vercel.app/api/auth/chatgpt/callback` (HTTPS only). |
+| `CHATGPT_OAUTH_REDIRECT_URI` | The exact registered callback: `https://afterimage-playlists.vercel.app/api/auth/chatgpt/callback` (HTTPS only). |
 | `CHATGPT_OAUTH_CLIENT_SECRET` | Only for a confidential client. Secret: set it in Vercel, marked Sensitive, never in a chat, file or commit. A public client has none. |
 | `CHATGPT_OAUTH_SCOPES` | Optional: the scopes OpenAI's approval specifies. Default: the published plan-usage scopes. |
 | `CHATGPT_PLAN_USAGE_APPROVED` | `1`, set only once OpenAI has confirmed plan usage for this client. |

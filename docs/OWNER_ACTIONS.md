@@ -12,7 +12,7 @@ The detailed steps are in docs/DEPLOYMENT.md, "First deployment". Migrations, th
 
 - [ ] **2. Spotify Premium on the app owner's account.** Since February 2026 a Development Mode app works only while the Spotify account that owns it has Premium (Spotify's February 2026 migration guide); testers don't need it. Up to 5 users per app.
 - [ ] **2a. Use the Spotify app you already have** (developer.spotify.com/dashboard). Settings → Edit:
-  - Redirect URIs: add `https://afterimage-phi.vercel.app/api/auth/callback/spotify`. Keep `http://127.0.0.1:3000/api/auth/callback/spotify` if it's there.
+  - Redirect URIs: add `https://afterimage-phi.vercel.app/api/auth/callback/spotify` (done: it is the one sign-in uses) and, for the new address, `https://afterimage-playlists.vercel.app/api/auth/callback/spotify` (action 48). Keep `http://127.0.0.1:3000/api/auth/callback/spotify` if it's there.
   - APIs used: Web API.
   - User Management: your own Spotify account, then each tester (Development Mode allows 5 people, you included).
 - [ ] **3. Keep the Client Secret out of chat, files and commits.** It goes only into Vercel → the project → Settings → Environment Variables, as `SPOTIFY_CLIENT_SECRET`, marked Sensitive, for Production. A development session never needs to see it.
@@ -152,6 +152,7 @@ ChatGPT, on your own ChatGPT Plus plan, is AFTERIMAGE's only creative AI. Detail
 Nothing here needs a credential or money. Details in docs/RELIABILITY.md.
 
 - [ ] **47. Run the owner acceptance test** (docs/OWNER_ACCEPTANCE.md) on your iPhone once the release is deployed. It takes about 25 minutes in one sitting. It writes only to one new playlist that the test itself creates, "AFTERIMAGE test". When you're done, send back "all as expected", or the step numbers that weren't.
+- [ ] **48. Finish the move to https://afterimage-playlists.vercel.app** (docs/DEPLOYMENT.md, "Addresses"). In the Spotify app (developer.spotify.com/dashboard → Settings → Edit → Redirect URIs), add `https://afterimage-playlists.vercel.app/api/auth/callback/spotify` and save. Then ask a session to delete `SPOTIFY_REDIRECT_URI` in Vercel and redeploy, or do it yourself (Settings → Environment Variables). Until then, keep the old address and its redirect: sign-in returns through it.
 
 ## Approvals needed before any spending
 
