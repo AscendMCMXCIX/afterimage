@@ -84,7 +84,7 @@ export function FlagsForm({ initial, aiKeyConfigured, aiBudgetMax }: { initial: 
       />
       <Switch id="flag-ai" checked={false} onChange={() => {}} disabled label="AI request reading" description="Off by the owner's policy: AFTERIMAGE uses no paid AI APIs (src/server/ai-policy.ts). The setting is kept as it was, and has no effect." />
       <Notice tone="info">
-        ChatGPT, through your own subscription, is the only AI AFTERIMAGE works with: Create → Use ChatGPT instead, or a playlist&rsquo;s Modify tab → Refresh with ChatGPT. Sign in with ChatGPT waits for OpenAI&rsquo;s approval (docs/CHATGPT.md).{aiKeyConfigured ? " An ANTHROPIC_API_KEY is still set in the environment; it is never used and can be removed in Vercel." : ""}
+        ChatGPT, through your own subscription, is the only AI AFTERIMAGE works with: Create → Use ChatGPT instead, or a playlist&rsquo;s Refresh tab → Refresh with ChatGPT. Sign in with ChatGPT waits for OpenAI&rsquo;s approval (docs/CHATGPT.md).{aiKeyConfigured ? " An ANTHROPIC_API_KEY is still set in the environment; it is never used and can be removed in Vercel." : ""}
       </Notice>
       <div>
         <Label htmlFor="flag-maintenance" hint={`${message.length}/280`}>

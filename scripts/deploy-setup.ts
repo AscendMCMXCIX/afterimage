@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { tlsOption } from "../src/server/db/tls";
 
 /*
   Runs before `next build` on Vercel (package.json "vercel-build"), for production deployments only:
@@ -98,7 +99,7 @@ async function main() {
     return;
   }
 
-  const sql = postgres(sessionModeUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {}, connect_timeout: 20 });
+  const sql = postgres(sessionModeUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {}, connect_timeout: 20, ...tlsOption(sessionModeUrl(env.DATABASE_URL)) });
   try {
     // The app's role has time limits (migration 0009); a migration, or the wait for another build's
     // lock, may take longer, so this session lifts them for itself.

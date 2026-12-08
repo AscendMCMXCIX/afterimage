@@ -66,7 +66,8 @@ On every deployment (production or preview) the app refuses the development fall
 
 ## Database
 
-- RLS is on for every table and Supabase's `anon`/`authenticated` roles have no grants: the Data API cannot read or write anything. The app connects with its own role.
+- RLS is on for every table and Supabase's `anon`/`authenticated` roles have no grants: the Data API cannot read or write anything. `service_role` keeps Supabase's default grants, which the Data API can't reach (next point). The app connects through Supabase's pooler as the project's `postgres` role, not as a Data API role (Open items).
+- Encryption in transit: from the release after a2da98b (8 December 2026), the app, the build's setup and `pnpm db:migrate` require TLS for any database not on the same machine (`src/server/db/tls.ts`), as libpq's `sslmode=require`; TLS settings in the URL or `PGSSL` win. Before that it was plain text: postgres-js doesn't encrypt unless told, and Supabase's connection strings name no `sslmode`. The certificate isn't yet checked against Supabase's certificate authority (Open items).
 - The Data API exposes no application schema: its exposed schemas are only `graphql_public`, an empty stub (Supabase → Settings → Data API; set 8 December 2026). Even a key with Supabase's `service_role` can't reach the app's tables through it. Not `""` (none at all): Supabase then reports its REST service unhealthy.
 - Queries go through Drizzle with bound parameters; the few raw SQL fragments use the `sql` template with parameters.
 - Concurrency: optimistic version checks on playlist writes; a partial unique index allows one running refresh per playlist; `FOR UPDATE SKIP LOCKED` job leasing; atomic invite redemption.
@@ -75,6 +76,9 @@ On every deployment (production or preview) the app refuses the development fall
 
 - The independent security review (7 December 2026) found no critical or high issues; its nine medium and low findings are fixed, each with a regression test (PROJECT_STATUS.md lists them).
 - Not yet verified against the real Spotify API (token refresh, 429 handling, write paths).
+- The database connection doesn't verify the pooler's certificate (needs Supabase's CA certificate shipped with the app).
+- Supabase's own SSL enforcement (Settings → Database → SSL Configuration), which refuses any client without TLS, was off on 8 December 2026. Turn it on only once production runs a release that requires TLS and its health check reports the database `ok`; turning it on earlier cuts that release off. Once it is on, an instant rollback (Vercel → Deployments → Promote) must pick a release that requires TLS, never a2da98b or older.
+- The app connects as the project's `postgres` role. A dedicated role with only the privileges the app needs would limit what a leaked `DATABASE_URL` allows: tracked.
 - Inactive-account deletion is not automated yet.
 - Daily allowances (generations, replacements, imports) are check-then-record: a burst of parallel requests can exceed one by a few, bounded by the rate limits.
 - Dependency auditing runs in CI (`pnpm audit --prod`); no automated update bot is configured.

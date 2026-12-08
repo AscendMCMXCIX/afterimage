@@ -143,32 +143,39 @@ The measurements, their conditions and the full runs are in STABILITY.md, "Long 
 
 ## Production verification
 
-Release f564943 (this phase), deployed on 8 December 2026 at 11:50 UTC: production on Vercel in Sydney (`syd1`), database on Supabase in Sydney. Checked from the development session. Its network can't reach Spotify's or Supabase's own web addresses, so the database was read through Supabase's management API: read-only, counts and settings only.
+8 December 2026: production on Vercel in Sydney (`syd1`), database on Supabase in Sydney. Checked from the development session. Its network can't reach Spotify's or Supabase's own web addresses, so the database was read through Supabase's management API: read-only, counts and settings only. The checks are signed out: they have no member session, so every members page is seen only as its redirect to the private-preview gate.
 
-- **Deployment:** state READY, region `syd1`. Deploy setup applied the migrations and scheduled the job (build log: "migrations: up to date", "scheduler: afterimage-tick checks every 5 minutes").
+- **Releases:** f564943 (this phase) deployed at 11:50 UTC; a2da98b (the pool fix under "Database time limits", and the new address) at 12:26 UTC. The checks below ran on a2da98b. The release that requires TLS for the database (below) comes after them, and its production check is pending at the time of writing.
+- **Deployment:** state READY, region `syd1`. Deploy setup applied the migrations and scheduled the job. The project's default function region (Vercel → Settings → Functions) was still Tokyo (`hnd1`) from its creation; `vercel.json` decides, so functions already ran in `syd1`, and the setting now says `syd1` too.
 - **Database:**
   - 11 migrations applied; 27 tables, row-level security on all 27, no policies;
-  - no table privileges for Supabase's Data API roles (`anon`, `authenticated`, `service_role`); no public sequences or views;
-  - the write-lease table and `pending_push_version` exist;
+  - `anon` and `authenticated` have no privilege on any of the 27 tables and can't create in `public` (read with `has_table_privilege` and `has_schema_privilege`: an earlier `information_schema` query could not see grants made by other roles);
+  - `service_role` keeps Supabase's default privileges on all 27 tables. The Data API exposes only `graphql_public` and `pg_graphql` isn't installed, so no Data API path reaches them (docs/SECURITY.md, "Database");
+  - `rls_auto_enable`, Supabase's own event-trigger function, is executable by `anon` and `authenticated`: an event-trigger function can't be called directly, and its schema isn't exposed;
+  - no public sequences or views; the write-lease table and `pending_push_version` exist;
   - the app's role has `statement_timeout=20s`, `lock_timeout=10s` and `idle_in_transaction_session_timeout=60s`;
-  - `pg_cron`, `pg_net` and `supabase_vault` are installed; the scheduler's secret is in the vault; the job is active.
-- **Health, in Chromium and in WebKit at three iPhone sizes:** `ok`, database `ok`, version f564943, `statementTimeout` 20s, Spotify configured, demo mode off. The response came from a function in `syd1`.
-- **Signed-out checks** (`scripts/perf/production-check.cjs`; Chromium desktop and WebKit at iPhone 13, SE and 15 Pro Max), 117 of 120 passed:
-  - every public page loads with no horizontal overflow; members pages go to the private-preview page;
-  - the six security headers are present; the Home Screen tags and the manifest (`standalone`, 3 icons) are served;
-  - a forged session cookie reaches no members page;
-  - the scheduler's endpoint refuses a missing or wrong secret (401); the demo sign-in is closed (404);
-  - the Spotify sign-in redirect uses PKCE (S256) with a 32-character state and the registered callback, and the sign-in cookie is `__Host-`, Secure and HttpOnly;
-  - a callback with a forged state is refused;
-  - the old address forwards the Spotify callback with its query;
-  - the 3 failures were WebKit reporting link prefetches cancelled by the script's next navigation ("Load request cancelled"). With each page left to settle there were none.
-- **The owner's own use, 11:10–11:24 UTC** (records only): a real Spotify sign-in as the owner, an import, saves and two writes to Spotify (`replace_items`, `update_playlist`). Spotify calls: 50, with no errors and no 429s. Four page loads failed with `CONNECTION_DESTROYED` on the previous release; what they mean and what changed are under "Database time limits".
-- **Scheduler:** the 11:00 UTC call returned 200 (`scheduled 0`). The 12:00 UTC call was refused (401): the owner had made the first address forward to a new one at 11:23, and the redirect drops the call's `Authorization` header. `APP_URL` now names the new address (docs/DEPLOYMENT.md, "Addresses").
+  - `pg_cron`, `pg_net` and `supabase_vault` are installed; the scheduler's secret is in the vault; the job is active and calls the new address (the host read from `cron.job`).
+- **Connection encryption: found unencrypted on a2da98b and every release before it.** postgres-js connects in plain text unless told otherwise, and the production `DATABASE_URL` (Supabase's pooler) names no `sslmode`. From the next release the app, the build's setup and `pnpm db:migrate` require TLS for any database that isn't on the same machine (`src/server/db/tls.ts`; `tests/unit/db-tls.test.ts`, whose last test failed on the old code, which sent the startup message, user name included, in plain text). With TLS required, postgres-js can't connect if the pooler refuses it, so on that release a database `ok` from the health check means the connection is encrypted. That check is pending. Supabase's own SSL enforcement: docs/SECURITY.md.
+- **Health, in Chromium and in WebKit at three iPhone sizes:** `ok`, database `ok`, version a2da98b, `statementTimeout` 20s, Spotify configured, demo mode off, from a function in `syd1`.
+- **Signed-out checks** (`scripts/perf/production-check.cjs`; Chromium desktop and WebKit at iPhone 13, SE and 15 Pro Max): 120 of 120 on a2da98b (156 of 156 once the preview-pass checks below were added), 117 of 120 on f564943.
+  - Every public page loads with no horizontal overflow; members pages go to the private-preview gate.
+  - The six security headers are present (their values aren't checked); the Home Screen tags and the manifest (`standalone`, 3 icons) are served.
+  - Members pages and API routes refuse a request with no preview pass or with a pass whose signature is wrong (two variants): pages redirect to the gate, and `/api/search`, `/api/generate`, `/api/chatgpt/answer`, `/api/account/export` and `/api/ping` answer 401. Sign-out is open by design and only redirects. A correctly signed pass that has expired can't be made without the secret; its refusal is covered by `tests/unit/preview-policy.test.ts`.
+  - That is the preview gate (`src/proxy.ts`), which runs before any session check. A forged session cookie behind a valid pass, and Admin refusing a member, are covered by tests (`tests/db/auth.test.ts`: unknown, malformed and missing tokens; `requirePageOwner`), not on production: the checks hold no valid pass.
+  - The scheduler's endpoint refuses a missing or wrong secret (401); the demo sign-in is closed (404).
+  - The Spotify sign-in redirect uses PKCE (S256) with a 32-character state and the registered callback, and the sign-in cookie is `__Host-`, Secure and HttpOnly. A callback with a forged state is refused (and recorded as `oauth_state_invalid`). The old address forwards the Spotify callback with its query.
+  - The checks' HTTP requests (scheduler, sign-in redirect, callbacks, API routes) use Playwright's request client, not the page's engine: their WebKit runs add no Safari coverage.
+  - f564943's 3 failures were WebKit page errors on `/signin?_rsc=…` "due to access control checks": a blocked cross-origin fetch. That fits the server's redirects, which then still named the old address. The script also began letting each page settle at the same time, so which of the two changes cleared them isn't shown.
+- **The owner's own use, 11:10–11:24 UTC, on the release before f564943** (records only): a real Spotify sign-in as the owner, an import, saves and two writes to Spotify (`replace_items`, `update_playlist`). Spotify calls: 50, with no errors and no 429s. The browser reported 5 error screens (`/` once, `/playlists` once, a playlist 3 times) and one action that couldn't reach the server. The server recorded 4 `CONNECTION_DESTROYED` failures ("Database time limits"); the screen on `/` has no matching server record. One export was refused as a conflict; the records don't say which check refused it, most likely the one for a playlist changed on Spotify outside AFTERIMAGE. Nobody has signed in since, so the Spotify code of f564943 and later releases hasn't yet run against real Spotify.
+- **Scheduler:** the 11:00 UTC call returned 200. The 12:00 UTC call was refused (401): the owner had made the first address forward to a new one at 11:23, and the redirect drops the call's `Authorization` header. `APP_URL` now names the new address and the job calls it: a call by hand at 12:27 returned 200, and the scheduled call at 13:00 UTC returned 200. In between, the checks rightly made no call (nothing was due, and only the first five minutes of each hour call regardless).
 
 ## Not known, or not done
 
 - **No real iPhone has run any of this.** WebKit in Playwright is Safari's engine, not an iPhone: real suspension, memory pressure and Home Screen mode are untested. OWNER_ACCEPTANCE.md is the one check that covers them.
-- **No real Spotify write has been tested by us.** The lease, the resumed writes and the rate limits are tested against the demo provider and Postgres. Production's records show only that the scheduled refresh ran (7 December: 8 tracks added, 8 removed).
+- **No signed-in check of the current releases.** Since f564943 nobody has signed in on production (above). The owner acceptance test is the first.
+- **No real Spotify write has been tested by us.** The lease, the resumed writes and the rate limits are tested against the demo provider and Postgres. The Sydney database's records show the owner's two writes on the release before this phase, and no scheduled refresh yet: no automation has been set up again. Earlier records went with the Tokyo database.
+- **The ChatGPT handoff hasn't run on production** since the move (no handoff in the records): owner acceptance test, step 8.
+- **The database's certificate isn't checked.** From the release that requires TLS, the connection is encrypted, as `sslmode=require`, but the pooler's certificate isn't verified against Supabase's own certificate authority. Doing so means shipping that certificate with the app: tracked.
 - **Tracked for later:**
   - retention deletes run as single statements, not in batches; at today's sizes they finish in well under the 20-second limit;
   - unsaved edits are kept in the tab (session storage), not across a closed tab.

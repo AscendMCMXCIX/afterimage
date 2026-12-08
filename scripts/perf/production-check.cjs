@@ -8,6 +8,7 @@
   BASE overrides the address. Through a proxy, set HTTPS_PROXY (user and password are read from it).
 */
 const { chromium, webkit, devices } = require('playwright');
+const crypto = require('crypto');
 const BASE = process.env.BASE || 'https://afterimage-playlists.vercel.app';
 const OLD = 'https://afterimage-phi.vercel.app';
 const PX = process.env.HTTPS_PROXY ? (() => { const u = new URL(process.env.HTTPS_PROXY); return { server: `${u.protocol}//${u.host}`, username: decodeURIComponent(u.username) || undefined, password: decodeURIComponent(u.password) || undefined }; })() : undefined;
@@ -31,7 +32,8 @@ async function passCheckpoint(p) {
 }
 
 (async () => {
-  for (const [name, bt, dev] of PROFILES) {
+  for (const [profileName, bt, dev] of PROFILES) {
+    let name = profileName;
     const b = await bt.launch({ proxy: PX });
     const ctx = await b.newContext({ ...dev, proxy: PX });
     const p = await ctx.newPage();
@@ -76,7 +78,8 @@ async function passCheckpoint(p) {
         }
       }
 
-      // Members-only pages must not render for a forged session cookie.
+      // Members-only pages must not render for a forged session cookie. Without a valid preview pass
+      // this reaches only the private-preview gate (src/proxy.ts), which runs before any session check.
       await ctx.addCookies([{ name: '__Host-ai_session', value: 'forged.' + 'a'.repeat(40), url: BASE + '/', secure: true, sameSite: 'Lax' }]);
       for (const path of ['/playlists', '/admin', '/settings']) {
         const r = await p.goto(BASE + path, { waitUntil: 'networkidle', timeout: 60000 });
@@ -84,11 +87,29 @@ async function passCheckpoint(p) {
         const finalPath = new URL(p.url()).pathname;
         const text = (await p.textContent('body').catch(() => '')) || '';
         const signedInUi = /sign out|admin → errors|jobs/i.test(text) && !/sign in/i.test(text);
-        check(`[${name}] forged session on ${path}`, (finalPath !== path || r.status() >= 400) && !signedInUi, `${r.status()} -> ${finalPath}`);
+        check(`[${name}] forged session, no preview pass, on ${path}`, (finalPath !== path || r.status() >= 400) && !signedInUi, `${r.status()} -> ${finalPath}`);
       }
       await ctx.clearCookies({ name: '__Host-ai_session' });
 
       if (name === 'chromium-desktop' || name === 'webkit-iphone-13') {
+        // HTTP checks: Playwright's request client, not the page's engine, so the WebKit run adds no
+        // Safari coverage to them. Labelled "http".
+        name = `http, ${name}`;
+        // Members' API routes and pages refuse no preview pass, a forged one and an expired one.
+        const b64u = (v) => Buffer.from(v).toString('base64url');
+        const passes = [['no pass', null], ['forged pass', b64u(JSON.stringify({ exp: Date.now() + 86400000, src: 'forged' })) + '.' + b64u(crypto.randomBytes(32))], ['expired pass with a bad signature', b64u(JSON.stringify({ exp: 1, src: 'x' })) + '.' + b64u(crypto.randomBytes(32))]];
+        for (const [label, value] of passes) {
+          await ctx.clearCookies({ name: '__Host-ai_preview' });
+          if (value) await ctx.addCookies([{ name: '__Host-ai_preview', value, url: BASE + '/', secure: true, sameSite: 'Lax' }]);
+          for (const [method, path] of [['GET', '/api/search?q=test'], ['POST', '/api/generate'], ['POST', '/api/chatgpt/answer'], ['GET', '/api/account/export'], ['GET', '/api/ping']]) {
+            const r = await ctx.request.fetch(BASE + path, { method, maxRedirects: 0, headers: { 'content-type': 'application/json', origin: BASE }, data: method === 'POST' ? '{}' : undefined });
+            check(`[${name}] ${label}: ${method} ${path.replace(/\?.*/, '')} refused`, r.status() === 401, `status=${r.status()}`);
+          }
+          const pg = await ctx.request.get(BASE + '/playlists', { maxRedirects: 0 });
+          const pgLoc = (pg.headers()['location'] || '').replace(/\?.*/, '');
+          check(`[${name}] ${label}: /playlists goes to the gate`, pg.status() >= 300 && pg.status() < 400 && /\/preview$/.test(pgLoc), `status=${pg.status()} -> ${pgLoc}`);
+        }
+        await ctx.clearCookies({ name: '__Host-ai_preview' });
         const t1 = await ctx.request.get(BASE + '/api/cron/tick', { maxRedirects: 0 });
         check(`[${name}] cron tick without auth`, t1.status() === 401, `status=${t1.status()}`);
         const t2 = await ctx.request.get(BASE + '/api/cron/tick', { headers: { authorization: 'Bearer wrong-secret' }, maxRedirects: 0 });
@@ -113,7 +134,9 @@ async function passCheckpoint(p) {
         check(`[${name}] callback with a forged state is refused`, cb.status() >= 300 && cb.status() < 500 && !/\/(playlists|create)$/.test(cbLoc) && !(cb.headersArray().some((h) => h.name.toLowerCase() === 'set-cookie' && /__Host-ai_session=[^;]{10,}/.test(h.value))), `status=${cb.status()} location=${cbLoc}`);
       }
     } catch (e) { check(`[${name}] run`, false, e.message.slice(0, 200)); }
-    const ours = errors.filter((e) => !/spotify|scdn|recaptcha|google|vercel\.live|_vercel/i.test(e));
+    name = profileName;
+    // Third-party hosts only: an AFTERIMAGE error that mentions Spotify still counts.
+    const ours = errors.filter((e) => !/scdn\.co|recaptcha|google|vercel\.live|_vercel/i.test(e));
     check(`[${name}] no page errors on AFTERIMAGE pages`, ours.length === 0, `${ours.length} errors${ours.length ? ': ' + ours.slice(0, 3).join(' ; ') : ''}`);
     await b.close();
   }

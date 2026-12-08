@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/misc";
 
 /*
   The manual ChatGPT handoff, step by step (docs/CHATGPT.md), shared by Create and a playlist's
-  Modify tab. Built for an iPhone first: Share opens the share sheet (with the ChatGPT app in it),
+  Refresh tab. Built for an iPhone first: Share opens the share sheet (with the ChatGPT app in it),
   Copy and Paste are one tap each, and the pasted answer is kept in this tab (sessionStorage) so
   switching to the ChatGPT app and back, even if Safari reloads the page, loses nothing.
 

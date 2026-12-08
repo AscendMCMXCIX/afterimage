@@ -4,6 +4,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { env } from "../env";
+import { tlsOption } from "./tls";
 
 export type Db = PostgresJsDatabase<typeof schema>;
 /** A transaction (or the database itself): anything that runs queries. */
@@ -64,6 +65,7 @@ function connect(reason: PoolReason): Db {
     connect_timeout: 10,
     prepare: false,
     onnotice: () => {},
+    ...tlsOption(url),
   });
   globalForDb.__afterimageSql = sql;
   globalForDb.__afterimageDb = drizzle(sql, { schema });

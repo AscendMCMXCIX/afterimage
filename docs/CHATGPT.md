@@ -36,7 +36,7 @@ Using the loopback flow from a website, scraping ChatGPT, calling `backend-api` 
 4. Back in AFTERIMAGE, tap **Paste** (or touch and hold the box), then **Build playlist from answer**.
 5. The draft opens in the usual editor: reorder, lock, replace or remove tracks, then **Save playlist**. "How this playlist was made" lists the suggestions that weren't found.
 
-**A playlist → Modify → Refresh with ChatGPT** works the same way. Choose the share of tracks to swap and add a few words if you like. AFTERIMAGE proposes the swap, and you review it and apply it (or save it as a new playlist), exactly as with Smart refresh. On a playlist made with curation engine v2, the swapped-out tracks are remembered, so a later refresh doesn't bring them straight back.
+**A playlist → Refresh → Refresh with ChatGPT** works the same way. Choose the share of tracks to swap and add a few words if you like. AFTERIMAGE proposes the swap, and you review it and apply it (or save it as a new playlist), exactly as with Smart refresh. On a playlist made with curation engine v2, the swapped-out tracks are remembered, so a later refresh doesn't bring them straight back.
 
 The pasted answer and the open panel are kept in the tab (`sessionStorage`, keys starting `afterimage:`); in a refresh, so are "In your words" and the share to swap, so the request still matches the answer. Switching to the ChatGPT app and back, even if Safari reloads the page, loses nothing. Signing out clears them.
 
