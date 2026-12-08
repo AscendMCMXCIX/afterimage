@@ -63,7 +63,9 @@ export const itemSchema = z.object({
 /*
   The most tracks one playlist can hold in AFTERIMAGE. Imports refuse a longer Spotify playlist
   rather than cut it (a cut list pushed back would delete the rest on Spotify). It also sets the
-  server-action body limit in next.config.ts (about 650 bytes a track).
+  server-action body limit in next.config.ts: a list sent whole is about 500-800 bytes a track
+  (a draft's first save), and a saved playlist's writes send its stored tracks as references
+  (about 60 bytes each; src/lib/item-refs.ts).
 */
 export const MAX_ITEMS = 1000;
 /*
@@ -74,6 +76,13 @@ export const MAX_ITEMS = 1000;
 export const MAX_TARGET_MS = 200 * 60 * 60_000;
 export const targetDurationSchema = z.number().int().min(60_000).max(MAX_TARGET_MS);
 export const itemsSchema = z.array(itemSchema).max(MAX_ITEMS);
+/*
+  A write to a saved playlist may send a track the server already holds as a reference to its
+  position in the version the request names (src/lib/item-refs.ts). Strict, so a whole item is
+  never read as a reference. The server resolves references against its own stored copy.
+*/
+export const itemRefSchema = z.strictObject({ ref: z.number().int().min(0).max(MAX_ITEMS - 1), id, locked: z.boolean(), pinned: z.boolean() });
+export const itemsOrRefsSchema = z.array(z.union([itemRefSchema, itemSchema])).max(MAX_ITEMS);
 
 export const referenceSchema = z.object({
   kind: z.enum(["track", "artist", "album", "playlist", "genre", "mood", "text"]),

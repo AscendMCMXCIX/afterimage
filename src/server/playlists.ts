@@ -8,6 +8,7 @@ import { db, lockFor, schema, type Tx } from "./db";
 import { LimitError, savedPlaylistLimitError } from "./allowances";
 import { MAX_ITEMS } from "@/lib/validation";
 import { formatCount } from "@/lib/format";
+import { hasItemRefs, resolveItemRefs, StaleItemRefError, type ItemOrRef } from "@/lib/item-refs";
 
 /*
   Playlist storage. Every read and write is scoped by user id: a playlist id from the browser is
@@ -119,9 +120,10 @@ export async function addVersion(
   tx: Tx,
   playlist: PlaylistRow,
   items: PlaylistItem[],
-  opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert> },
+  opts: { reason: Reason; author?: "user" | "automation"; note?: string; keep: number; patch?: Partial<typeof schema.playlists.$inferInsert>; before?: PlaylistItem[] },
 ): Promise<number> {
-  const before = await currentItems(playlist);
+  // The current version's items, when the caller has already read them (resolveSentItems).
+  const before = opts.before ?? (await currentItems(playlist));
   const next = playlist.currentVersion + 1;
   const updated = await tx
     .update(schema.playlists)
@@ -156,6 +158,25 @@ export async function listVersions(playlistId: string) {
     .where(eq(schema.playlistVersions.playlistId, playlistId))
     .orderBy(desc(schema.playlistVersions.version))
     .limit(200);
+}
+
+/**
+ * The full track list a write sent, with its references (src/lib/item-refs.ts) resolved against
+ * version `version` of this playlist, which the caller has already checked is the user's own.
+ * Returns the base it read too (or null when the list held no references). A reference outside
+ * that version, or naming another track, or a version that is no longer kept, is refused as a
+ * conflict: the list was made from something the server doesn't hold.
+ */
+export async function resolveSentItems(playlist: PlaylistRow, version: number, sent: ItemOrRef[]): Promise<{ items: PlaylistItem[]; base: PlaylistItem[] | null }> {
+  if (!hasItemRefs(sent)) return { items: sent as PlaylistItem[], base: null };
+  const base = version === playlist.currentVersion ? await currentItems(playlist) : await getVersionItems(playlist.id, version);
+  if (!base) throw new ConflictError();
+  try {
+    return { items: resolveItemRefs(sent, base), base };
+  } catch (err) {
+    if (err instanceof StaleItemRefError) throw new ConflictError();
+    throw err;
+  }
 }
 
 export async function getVersionItems(playlistId: string, version: number): Promise<PlaylistItem[] | null> {

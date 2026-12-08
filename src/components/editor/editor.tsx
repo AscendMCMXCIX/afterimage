@@ -74,6 +74,7 @@ import { DURATION_PRESETS, durationOptions } from "./durations";
 import { useDeferredWrite } from "./use-deferred-write";
 import { rowKeys } from "./row-keys";
 import { cn } from "@/lib/cn";
+import { toItemRefs, type ItemOrRef } from "@/lib/item-refs";
 
 /*
   The playlist editor, used for fresh drafts (guest or signed in) and for saved playlists.
@@ -152,6 +153,14 @@ interface ListState {
   targetDurationMs: number;
 }
 
+/**
+ * The track list Replace and Fill send. For a saved playlist, tracks it already holds go as
+ * references to the version this editor has saved (src/lib/item-refs.ts); a draft sends them whole.
+ */
+function sentList(items: PlaylistItem[], at: { props: EditorProps; saved: { list: ListState }; version: number }): { items: ItemOrRef[]; baseVersion?: number } {
+  return at.props.mode === "saved" ? { items: toItemRefs(items, at.saved.list.items), baseVersion: at.version } : { items };
+}
+
 export function Editor(props: EditorProps) {
   const router = useRouter();
   const history = useHistory<ListState>({
@@ -193,9 +202,9 @@ export function Editor(props: EditorProps) {
   const kinds = React.useRef(new Set<string>());
   // The latest list and props, for the callbacks that keep their identity across renders. Updated
   // as each render commits, before any event can reach those callbacks.
-  const latest = React.useRef({ list: history.value, props });
+  const latest = React.useRef({ list: history.value, props, saved, version });
   React.useLayoutEffect(() => {
-    latest.current = { list: history.value, props };
+    latest.current = { list: history.value, props, saved, version };
   });
   const { commit: commitHistory, update: updateHistory, undo, redo } = history;
 
@@ -418,7 +427,7 @@ export function Editor(props: EditorProps) {
         const req = ++replaceSeq.current;
         setReplace({ index, loading: true, suggestions: [] });
         void callAction(() => suggestReplacementsAction({
-          items,
+          ...sentList(items, latest.current),
           index,
           identity: p.identity,
           targetDurationMs: list.targetDurationMs,
@@ -540,7 +549,7 @@ export function Editor(props: EditorProps) {
         const r = await callAction(
           () =>
             suggestReplacementsAction({
-              items: next,
+              ...sentList(next, latest.current),
               index: next.length - 1,
               identity: props.identity,
               targetDurationMs,
@@ -635,7 +644,8 @@ export function Editor(props: EditorProps) {
       description === saved.description
         ? "optimised"
         : "edited";
-    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items, reason };
+    // Tracks already in the saved version go as references to it (src/lib/item-refs.ts).
+    const update = { id: props.playlistId, expectedVersion: version, name: name.trim(), description, targetDurationMs, items: toItemRefs(items, saved.list.items), reason };
     const idempotencyKey = saveKey.keyFor(update);
     await saveOp.run(() => updatePlaylistAction({ idempotencyKey, ...update }), {
         onSuccess: (data) => {

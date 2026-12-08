@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { AdvancedControls, PlaylistItem, Reference } from "@/lib/playlist-types";
 import { trackKey } from "@/engine/track-text";
 import { applyProposalAction, proposeChangeAction, proposeFromChatGptAction, type Proposal } from "@/server/actions/playlists";
+import { withBaseRefs } from "@/lib/item-refs";
 import { buildBrief } from "@/lib/creative/brief";
 import { HandoffSteps } from "@/components/chatgpt/handoff-steps";
 import { Button } from "@/components/ui/button";
@@ -137,10 +138,12 @@ export function ModesPanel({ playlistId, origin, linked, chatgpt }: { playlistId
   const apply = (target: "this" | "new") => {
     if (!proposal || proposeOp.busy || applyOp.busy) return;
     // One key per press of one choice on one preview; "Try again" after a lost answer reuses it.
-    const key = intent.keyFor({ baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, curation: proposal.curation, target });
+    // Tracks kept from the version the preview started from go as references to it (src/lib/item-refs.ts).
+    const items = withBaseRefs(proposal.items, proposal.baseRefs);
+    const key = intent.keyFor({ baseVersion: proposal.baseVersion, mode: proposal.mode, items, curation: proposal.curation, target });
     setApplying(target);
     setApplied(null);
-    void applyOp.run(() => applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items: proposal.items, target, curation: proposal.curation, idempotencyKey: key }), {
+    void applyOp.run(() => applyProposalAction({ id: playlistId, baseVersion: proposal.baseVersion, mode: proposal.mode, items, target, curation: proposal.curation, idempotencyKey: key }), {
       onSuccess: (data) => {
         intent.settle({ ok: true });
         if (target === "new") {

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import type { IdentityProfile, PlaylistItem } from "@/lib/playlist-types";
-import { generationRequestSchema, identitySchema, itemsSchema, MAX_ITEMS, targetDurationSchema, uuid } from "@/lib/validation";
+import { generationRequestSchema, identitySchema, itemsOrRefsSchema, itemsSchema, MAX_ITEMS, targetDurationSchema, uuid } from "@/lib/validation";
+import { toItemRefs, isItemRef, type ItemOrRef } from "@/lib/item-refs";
 import { formatCount } from "@/lib/format";
 import { buildIdentity, diffPlaylists, type PlaylistDiff } from "@/engine/operations";
 import { GenerationInputError, rebuildPlaylist, refreshPlaylist } from "@/engine/pipeline";
@@ -20,7 +21,7 @@ import { enforceRateLimit, LIMITS } from "../rate-limit";
 import { isUniqueViolation } from "../db/errors";
 import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../allowances";
 import { activeProvider, catalogFor, libraryFor } from "../providers";
-import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
+import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, resolveSentItems, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
 import { once } from "../idempotency";
 import { log } from "../log";
@@ -88,7 +89,8 @@ const updateInput = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().max(300),
   targetDurationMs: targetDurationSchema,
-  items: itemsSchema,
+  // Tracks already in version `expectedVersion` may come as references to it (src/lib/item-refs.ts).
+  items: itemsOrRefsSchema,
   reason: z.enum(["edited", "optimised"]),
 });
 
@@ -101,9 +103,10 @@ export async function updatePlaylistAction(input: unknown): Promise<ActionResult
     const out = await once(user.id, data.idempotencyKey, "update", async () => {
       const playlist = await getOwnedPlaylist(user.id, data.id);
       if (playlist.currentVersion !== data.expectedVersion) throw new ConflictError();
+      const { items, base } = await resolveSentItems(playlist, data.expectedVersion, data.items as ItemOrRef[]);
       const allowance = await allowanceFor(user);
-      checkTarget(data.targetDurationMs, allowance, data.items as PlaylistItem[], playlist.targetDurationMs);
-      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs } });
+      checkTarget(data.targetDurationMs, allowance, items, playlist.targetDurationMs);
+      const version = await addVersion(db(), playlist, items, { reason: data.reason, keep: allowance.limits.versionsKept, patch: { name: data.name, description: data.description, targetDurationMs: data.targetDurationMs }, before: base ?? undefined });
       return { version };
     }, { request: asked(data) });
     revalidatePath(`/playlists/${data.id}`);
@@ -245,13 +248,19 @@ export interface Proposal {
   removedItems: PlaylistItem[];
   notes: string[];
   externalChange: boolean;
+  /**
+   * For each proposed item, its position in version `baseVersion` when it is that version's track
+   * unchanged (src/lib/item-refs.ts), else null. Applying sends those as references.
+   */
+  baseRefs: (number | null)[];
   /** v2 only: the track-to-recording map and rotation memory after this proposal, saved on apply. */
   curation?: { recordings: Record<string, string>; recentlyRemoved: string[] };
 }
 
 /** The tracks a proposal starts from: the latest version, or the music service's copy if it was edited there. */
-async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof getOwnedPlaylist>>): Promise<{ items: PlaylistItem[]; externalChange: boolean; notes: string[] }> {
-  let items = await currentItems(playlist);
+async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof getOwnedPlaylist>>): Promise<{ items: PlaylistItem[]; stored: PlaylistItem[]; externalChange: boolean; notes: string[] }> {
+  const stored = await currentItems(playlist);
+  let items = stored;
   let externalChange = false;
   const notes: string[] = [];
   if (playlist.providerPlaylistId) {
@@ -265,7 +274,12 @@ async function startingPoint(userId: string, playlist: Awaited<ReturnType<typeof
       }
     }
   }
-  return { items, externalChange, notes };
+  return { items, stored, externalChange, notes };
+}
+
+/** Positions in the stored version of the proposed items that are its tracks unchanged (Proposal.baseRefs). */
+function baseRefsOf(proposed: PlaylistItem[], stored: PlaylistItem[]): (number | null)[] {
+  return toItemRefs(proposed, stored).map((x) => (isItemRef(x) ? x.ref : null));
 }
 
 /**
@@ -278,7 +292,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
     await enforceRateLimit(LIMITS.generate, user.id);
     const data = z.object({ id: uuid, mode: z.enum(["preserve", "smart", "rebuild"]), rotationPercent: z.number().int().min(5).max(60).default(15) }).parse(input);
     const playlist = await getOwnedPlaylist(user.id, data.id);
-    const { items, externalChange, notes } = await startingPoint(user.id, playlist);
+    const { items, stored, externalChange, notes } = await startingPoint(user.id, playlist);
     const seed = hashString(`${playlist.id}:${Date.now()}`);
     const flags = await getFeatureFlags();
     const state = flags.curationV2 ? playlist.request?.curation : undefined;
@@ -325,6 +339,7 @@ export async function proposeChangeAction(input: unknown): Promise<ActionResult<
       diff: { added: d.added.length, removed: d.removed.length, moved: d.moved, kept: d.kept.length },
       addedKeys: d.added.map((t) => trackKey(t)),
       removedItems: items.filter((i) => removedKeys.has(trackKey(i.track))),
+      baseRefs: baseRefsOf(proposed, stored),
       notes,
       externalChange,
       ...(curation ? { curation } : {}),
@@ -346,7 +361,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
     const parsed = parseAnswer(data.answer);
     if (!parsed.ok) throw new GenerationInputError(parsed.error);
     const playlist = await getOwnedPlaylist(user.id, data.id);
-    const { items, externalChange, notes } = await startingPoint(user.id, playlist);
+    const { items, stored: storedItems, externalChange, notes } = await startingPoint(user.id, playlist);
     const swappable = items.map((it, i) => (it.locked || it.pinned ? -1 : i)).filter((i) => i >= 0);
     if (!swappable.length) throw new GenerationInputError("Every track in this playlist is locked or pinned, so there is nothing to swap.");
     const wanted = Math.max(1, Math.round((swappable.length * data.rotationPercent) / 100));
@@ -383,6 +398,7 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
       diff: { added: d.added.length, removed: d.removed.length, moved: d.moved, kept: d.kept.length },
       addedKeys: d.added.map((t) => trackKey(t)),
       removedItems,
+      baseRefs: baseRefsOf(proposed, storedItems),
       notes,
       externalChange,
       ...(curation ? { curation } : {}),
@@ -394,23 +410,25 @@ export async function proposeFromChatGptAction(input: unknown): Promise<ActionRe
 export async function applyProposalAction(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
   return run("action.apply", async () => {
     const user = await member();
-    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional() }).parse(input);
+    const data = z.object({ idempotencyKey, id: uuid, baseVersion: z.number().int().min(1), mode: z.enum(["preserve", "smart", "rebuild"]), items: itemsOrRefsSchema.min(1), target: z.enum(["this", "new"]), name: z.string().trim().min(1).max(100).optional(), curation: curationStateSchema.pick({ recordings: true, recentlyRemoved: true }).optional() }).parse(input);
     // One press applies once: a lost answer retried must not add a second version or playlist.
     return once(user.id, data.idempotencyKey, "apply", async () => {
       const playlist = await getOwnedPlaylist(user.id, data.id);
+      // Tracks kept from version `baseVersion` come as references to it (Proposal.baseRefs).
+      const { items, base } = await resolveSentItems(playlist, data.baseVersion, data.items as ItemOrRef[]);
       // v2: the stored intent stays the server's; only the map for tracks in this list is taken from the proposal.
       const stored = playlist.request?.curation;
-      const request = stored && data.curation && playlist.request ? { ...playlist.request, curation: nextCurationState(stored, data.items as PlaylistItem[], data.curation) } : playlist.request;
+      const request = stored && data.curation && playlist.request ? { ...playlist.request, curation: nextCurationState(stored, items, data.curation) } : playlist.request;
       const allowance = await allowanceFor(user);
       const reason = data.mode === "preserve" ? "optimised" : data.mode === "smart" ? "refreshed" : "rebuilt";
       if (data.target === "new") {
         if (!allowance.unlimited && (await savedPlaylistCount(user.id)) >= allowance.limits.savedPlaylists) throw savedPlaylistLimitError(allowance.limits.savedPlaylists);
-        const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items: data.items as PlaylistItem[], identity: playlist.identity, request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
+        const p = await createPlaylistWithinLimit({ userId: user.id, name: data.name ?? `${playlist.name} (${data.mode === "rebuild" ? "rebuilt" : "refreshed"})`, description: playlist.description, origin: "generated", targetDurationMs: playlist.targetDurationMs, items, identity: playlist.identity, request, reason: "generated" }, allowance.unlimited ? null : allowance.limits.savedPlaylists);
         revalidatePath("/playlists");
         return { id: p.id, version: 1 };
       }
       if (playlist.currentVersion !== data.baseVersion) throw new ConflictError();
-      const version = await addVersion(db(), playlist, data.items as PlaylistItem[], { reason, keep: allowance.limits.versionsKept, ...(request !== playlist.request ? { patch: { request } } : {}) });
+      const version = await addVersion(db(), playlist, items, { reason, keep: allowance.limits.versionsKept, before: base ?? undefined, ...(request !== playlist.request ? { patch: { request } } : {}) });
       revalidatePath(`/playlists/${playlist.id}`);
       return { id: playlist.id, version };
     }, { request: asked(data) });
