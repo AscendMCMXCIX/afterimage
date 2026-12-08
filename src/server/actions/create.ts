@@ -17,7 +17,7 @@ import { getOwnedPlaylist, userFeedback } from "../playlists";
 import { guestKey } from "../guest";
 import { getFeatureFlags } from "../settings";
 import { run, type ActionResult } from "./result";
-import { once } from "../idempotency";
+import { NotKeptError, once } from "../idempotency";
 
 /** One press of Generate: a retry with the same key collects the first result (src/server/idempotency.ts). */
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).optional();
@@ -131,7 +131,11 @@ export async function generateAction(input: unknown, onStage?: unknown): Promise
       using another of the day's generations.
     */
     const key = idempotencyKey.safeParse((input as { idempotencyKey?: unknown } | null)?.idempotencyKey);
-    if (who.user && key.success && key.data) return once(who.user.id, key.data, "generate", () => generateOnce(who, allowance, request, report), { request, waitMs: 100_000 });
+    // `collect`: a page reloaded (or killed by iOS) mid-generation asks only for the result kept
+    // under its key, and never generates: nothing kept (or a guest, who has nothing kept) is "not_kept".
+    const collectOnly = (input as { collect?: unknown } | null)?.collect === true;
+    if (who.user && key.success && key.data) return once(who.user.id, key.data, "generate", () => generateOnce(who, allowance, request, report), { request, waitMs: 100_000, collectOnly });
+    if (collectOnly) throw new NotKeptError();
     return generateOnce(who, allowance, request, report);
   });
 }

@@ -7,7 +7,7 @@ import { parseText } from "@/engine/intent";
 import { useRouter } from "next/navigation";
 import type { SearchHit } from "@/server/actions/create";
 import { getResult } from "@/lib/api-client";
-import { cancelGeneration, generationRunning, getFinishedGeneration, getGenerationStage, runGeneration, subscribeGeneration, toStoredDraft } from "./generation-store";
+import { cancelGeneration, generationRunning, getFinishedGeneration, getGenerationStage, resumeGeneration, runGeneration, subscribeGeneration, toStoredDraft } from "./generation-store";
 import { buildBrief } from "@/lib/creative/brief";
 import { HandoffSteps } from "@/components/chatgpt/handoff-steps";
 import { STAGE_LABELS, STAGE_ORDER, type GenerationStage } from "@/lib/generation-stages";
@@ -191,6 +191,12 @@ export function CreateFlow({ signedIn, provider, maxDurationMinutes, genreLabels
   const seenFinished = React.useRef(finished.seq);
   React.useEffect(() => {
     if (generationRunning() && !draft) void follow(null);
+    // One an earlier load started (the page was reloaded, or iOS killed the app) is collected with
+    // its own key, and shown here as it is.
+    else if (!draft)
+      void resumeGeneration({ signedIn }).then((resumed) => {
+        if (resumed && generationRunning()) void follow(null);
+      });
     // Once, on arrival: a later press of Generate starts its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
