@@ -7,7 +7,7 @@ import { hashString } from "@/engine/random";
 import { nextRun } from "@/lib/schedule";
 import { db, schema } from "../db";
 import { catalogFor, libraryFor } from "../providers";
-import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
+import { NotFoundError, addVersion, adoptRemote, currentItems, getOwnedPlaylist, getVersionItems, markPushing, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { allowanceFor, LimitError, recordUsage } from "../allowances";
 import { pgErrorCode } from "../db/errors";
 import { notifyAutomationPaused } from "../notifications";
@@ -126,6 +126,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
         return { status: "retry", message: "Edited on Spotify before the saved refresh was written", retryAfterSeconds: 60, dropPush: true };
       }
       await lease.confirm();
+      await markPushing(db(), current.id, payload.pushVersion);
       const res = await library.replaceItems(current.providerPlaylistId, items.map((i) => i.track.id));
       await markSynced(db(), current.id, res.snapshotId);
       await finish("succeeded", "The saved refresh was written to your playlist.", { toVersion: payload.pushVersion });
@@ -197,6 +198,7 @@ export async function runRefresh(payload: RefreshPayload): Promise<RefreshOutcom
       try {
         // Still ours: if the lease ran out and a Sync took the playlist, this write is skipped and retried.
         await lease.confirm();
+        await markPushing(db(), current.id, version);
         const res = await library.replaceItems(base.providerPlaylistId, out.items.map((i) => i.track.id));
         await markSynced(db(), current.id, res.snapshotId);
       } catch (err) {

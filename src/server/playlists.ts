@@ -210,6 +210,8 @@ export interface SyncState {
   remoteMissing: boolean;
   remoteTracks: Track[] | null;
   snapshotId: string | null;
+  /** The playlist holds the start of the version we were writing when a write was cut off. */
+  unfinishedWrite?: boolean;
 }
 
 /** Reads the provider's current state for a linked playlist and reports whether it changed outside AFTERIMAGE. */
@@ -226,7 +228,21 @@ export async function readRemote(library: UserLibrary, playlist: PlaylistRow): P
   if (remoteTracks.length > MAX_ITEMS) throw tooLong();
   const local = await currentItems(playlist);
   const same = remoteTracks.length === local.length && remoteTracks.every((t, i) => t.id === local[i]!.track.id);
+  if (!same && playlist.pendingPushVersion) {
+    // Our own write was cut off partway (Spotify takes 100 tracks per request): the playlist holds
+    // the start of the version we were writing. That is not an edit made elsewhere: finishing the
+    // write puts it right, where adopting it would drop the rest of the tracks.
+    const pending = await getVersionItems(playlist.id, playlist.pendingPushVersion);
+    if (pending && remoteTracks.length > 0 && remoteTracks.length <= pending.length && remoteTracks.every((t, i) => t.id === pending[i]!.track.id)) {
+      return { linked: true, externalChange: false, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId, unfinishedWrite: true };
+    }
+  }
   return { linked: true, externalChange: !same, remoteMissing: false, remoteTracks, snapshotId: info.snapshotId };
+}
+
+/** Notes the version about to be written to the music service; markSynced clears it once the write is confirmed. */
+export async function markPushing(tx: Tx, playlistId: string, version: number) {
+  await tx.update(schema.playlists).set({ pendingPushVersion: version }).where(eq(schema.playlists.id, playlistId));
 }
 
 /** Merges external edits into AFTERIMAGE's items, keeping our lock/pin flags for tracks that remain. */
@@ -241,7 +257,7 @@ export function adoptRemote(local: PlaylistItem[], remote: Track[]): PlaylistIte
 export async function markSynced(tx: Tx, playlistId: string, snapshotId: string, providerPlaylistId?: string, provider?: PlaylistRow["provider"]) {
   await tx
     .update(schema.playlists)
-    .set({ providerSnapshotId: snapshotId, lastSyncedAt: new Date(), ...(providerPlaylistId ? { providerPlaylistId, provider } : {}) })
+    .set({ providerSnapshotId: snapshotId, lastSyncedAt: new Date(), pendingPushVersion: null, ...(providerPlaylistId ? { providerPlaylistId, provider } : {}) })
     .where(eq(schema.playlists.id, playlistId));
 }
 

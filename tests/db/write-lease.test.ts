@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/server/db";
 import { runRefresh } from "@/server/jobs/refresh";
 import { DemoLibrary } from "@/server/demo/library";
+import { ProviderError } from "@/providers/types";
 import { addVersion, ConflictError } from "@/server/playlists";
 import { exportPlaylistAction, updatePlaylistAction } from "@/server/actions/playlists";
 import { saveAutomationAction } from "@/server/actions/automation";
@@ -228,5 +229,83 @@ describe("database time limits", () => {
       }
     });
     expect(isDbTimeout(err)).toBe(true);
+  });
+});
+
+describe("a write to Spotify cut off partway", () => {
+  let account: DemoAccount;
+  let playlist: PlaylistRow;
+
+  beforeEach(async () => {
+    await setFlags({ automation: true });
+    account = await seedDemoUser();
+    playlist = await exportedPlaylist(account);
+    await automate(account, playlist);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Spotify takes 100 tracks per request: the first request lands, the next is refused. */
+  function cutOffAfter(n: number) {
+    return vi.spyOn(DemoLibrary.prototype, "replaceItems").mockImplementationOnce(async (id: string, ids: string[]) => {
+      const [r] = await db().select().from(schema.demoRemotePlaylists).where(eq(schema.demoRemotePlaylists.id, id));
+      await db().update(schema.demoRemotePlaylists).set({ trackIds: ids.slice(0, n), snapshot: r!.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, id));
+      throw new ProviderError("Spotify is limiting requests right now.", "rate_limited", 30);
+    });
+  }
+
+  async function reasons(): Promise<string[]> {
+    const rows = await db().select({ reason: schema.playlistVersions.reason }).from(schema.playlistVersions).where(eq(schema.playlistVersions.playlistId, playlist.id));
+    return rows.map((r) => r.reason);
+  }
+
+  it("is finished by the resumed refresh, not adopted as edits made elsewhere", async () => {
+    cutOffAfter(3);
+    const first = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
+    expect(first).toMatchObject({ status: "retry", pushVersion: 2 });
+    const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual", pushVersion: 2 });
+    expect(out.status).toBe("succeeded");
+    expect((await remote(playlist.providerPlaylistId!)).trackIds).toEqual((await versionItems(playlist.id, 2)).map((i) => i.track.id));
+    expect(await reasons()).not.toContain("external");
+    expect((await reload(playlist.id)).pendingPushVersion).toBeNull();
+  });
+
+  it("after a Sync, doesn't make the next refresh keep the cut-off list, or the next Sync ask to overwrite", async () => {
+    const now = await reload(playlist.id);
+    const edited = (await versionItems(playlist.id, 1)).slice(1);
+    const saved = await as(account.jar, () => updatePlaylistAction({ idempotencyKey: key(), id: playlist.id, expectedVersion: now.currentVersion, name: now.name, description: now.description, targetDurationMs: now.targetDurationMs, items: edited, reason: "edited" }));
+    expect(saved.ok, saved.ok ? "" : saved.error).toBe(true);
+    cutOffAfter(2);
+    const sync = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    expect(sync).toMatchObject({ ok: false, code: "provider_rate_limited" });
+
+    // Sync again: no "changed outside AFTERIMAGE" for our own half-finished write.
+    const again = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    expect(again.ok, again.ok ? "" : again.error).toBe(true);
+    expect((await remote(playlist.providerPlaylistId!)).trackIds).toEqual(edited.map((i) => i.track.id));
+  });
+
+  it("left by a Sync is finished by the next refresh, which keeps every track", async () => {
+    cutOffAfter(2);
+    const sync = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    expect(sync.ok).toBe(false);
+    const out = await runRefresh({ playlistId: playlist.id, userId: account.user.id, trigger: "manual" });
+    expect(out.status).toBe("succeeded");
+    expect(await reasons()).not.toContain("external");
+    const latest = await reload(playlist.id);
+    expect((await versionItems(playlist.id, latest.currentVersion)).length).toBe((await versionItems(playlist.id, 1)).length);
+  });
+
+  it("still treats real edits on Spotify as edits", async () => {
+    cutOffAfter(2);
+    await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    const r = await remote(playlist.providerPlaylistId!);
+    const v1 = await versionItems(playlist.id, 1);
+    // The person then adds a track of their own, out of order: no longer the start of our version.
+    await db().update(schema.demoRemotePlaylists).set({ trackIds: [v1[3]!.track.id, ...r.trackIds], snapshot: r.snapshot + 1 }).where(eq(schema.demoRemotePlaylists.id, r.id));
+    const res = await as(account.jar, () => exportPlaylistAction({ idempotencyKey: key(), id: playlist.id, target: "linked" }));
+    expect(res).toMatchObject({ ok: false, code: "conflict" });
   });
 });

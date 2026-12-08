@@ -21,7 +21,7 @@ import { isUniqueViolation } from "../db/errors";
 import { allowanceFor, LimitError, savedPlaylistLimitError, recordUsage, releaseAllowance, reserveAllowance, savedPlaylistCount, withAllowance } from "../allowances";
 import { activeProvider, catalogFor, libraryFor } from "../providers";
 import { withWriteLease, type WriteLease } from "../write-lease";
-import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
+import { ConflictError, NotFoundError, addVersion, adoptRemote, createPlaylistWithinLimit, currentItems, getOwnedPlaylist, getVersionItems, markPushing, markSynced, readRemote, rotationMemory, userFeedback } from "../playlists";
 import { run, type ActionResult } from "./result";
 import { once } from "../idempotency";
 import { log } from "../log";
@@ -149,6 +149,7 @@ async function exportOnce(userId: string, data: { id: string; target: "new" | "l
     if (remote.remoteMissing) throw new LimitError("The linked playlist no longer exists on the music service. Save it as a new playlist instead.");
     if (remote.externalChange && !data.overwrite) throw new ConflictError("This playlist was changed outside AFTERIMAGE since it was last synced. Review the changes or choose to overwrite them.");
     await lease.confirm();
+    await markPushing(db(), playlist.id, playlist.currentVersion);
     const res = await library.replaceItems(playlist.providerPlaylistId, items.map((i) => i.track.id));
     await library.updateDetails(playlist.providerPlaylistId, { name: playlist.name, description: playlist.description });
     const fresh = await library.getPlaylist(playlist.providerPlaylistId);
@@ -164,6 +165,7 @@ async function exportOnce(userId: string, data: { id: string; target: "new" | "l
   // playlist is linked, so the next Sync (a new key) updates it instead.
   try {
     await markSynced(db(), playlist.id, created.snapshotId, created.id, library.id);
+    await markPushing(db(), playlist.id, playlist.currentVersion);
     const res = await library.replaceItems(created.id, items.map((i) => i.track.id));
     await markSynced(db(), playlist.id, res.snapshotId, created.id, library.id);
   } catch {

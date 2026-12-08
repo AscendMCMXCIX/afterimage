@@ -118,6 +118,13 @@ export const playlists = pgTable(
     request: jsonb("request").$type<GenerationRequest>(),
     identity: jsonb("identity").$type<IdentityProfile>(),
     currentVersion: integer("current_version").notNull().default(0),
+    /**
+     * The version being written to the music service, until the write is confirmed (markSynced).
+     * A write cut off partway (a rate limit after the first 100 tracks) leaves the Spotify playlist
+     * holding the start of this version under a new snapshot; readRemote then knows it as our own
+     * unfinished write, not edits made elsewhere.
+     */
+    pendingPushVersion: integer("pending_push_version"),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
