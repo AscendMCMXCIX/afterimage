@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { recordSecurityEvent } from "./audit";
+import { errorMessage, log } from "./log";
 
 /*
   Fixed-window rate limiting in Postgres (works across serverless instances without another
@@ -67,11 +68,20 @@ export async function enforceRateLimit(limit: Limit, subject: string): Promise<v
   }
 }
 
-/** Records a security event for an unauthenticated request, at most `securityEvent.max` per IP hash per window. */
+/**
+ * Records a security event for an unauthenticated request, at most `securityEvent.max` per IP hash
+ * per window. Best effort, like recordSecurityEvent: the request is refused either way, so a
+ * database that can't be reached must not turn a 401 or 403 into a 500 (production, 8 December
+ * 2026: a refused scheduler call answered 500 while the database's connections were being reset).
+ */
 export async function recordThrottledSecurityEvent(kind: string, ipKey: string, details?: Record<string, unknown>): Promise<void> {
-  const res = await checkRateLimit(LIMITS.securityEvent, `${kind}:${ipKey}`);
-  if (res.ok) await recordSecurityEvent(kind, { details });
-  else if (res.firstRefusal) await recordSecurityEvent(`${kind}_suppressed`, { details: { ...details, note: "further events from this source are not recorded for 10 minutes" } });
+  try {
+    const res = await checkRateLimit(LIMITS.securityEvent, `${kind}:${ipKey}`);
+    if (res.ok) await recordSecurityEvent(kind, { details });
+    else if (res.firstRefusal) await recordSecurityEvent(`${kind}_suppressed`, { details: { ...details, note: "further events from this source are not recorded for 10 minutes" } });
+  } catch (err) {
+    log.error("security event not recorded", { kind, error: errorMessage(err) });
+  }
 }
 
 export async function purgeRateLimits(): Promise<void> {

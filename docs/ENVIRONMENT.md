@@ -14,7 +14,7 @@ All configuration is read on the server by `src/server/env.ts` and validated onc
 | `TOKEN_ENCRYPTION_KEY_PREVIOUS` | Only while rotating | Lets tokens written with the old key be read. They are re-encrypted with the current key on next use. | See SECURITY.md → Key rotation. |
 | `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client id. | From the Spotify developer dashboard. |
 | `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret. | Secret: set only in `.env.local` or the host's settings. |
-| `SPOTIFY_REDIRECT_URI` | No | Overrides the callback URL. | Must match the dashboard entry exactly. Default `APP_URL/api/auth/callback/spotify`. Production sets it to the first address's callback until the new one is registered (docs/DEPLOYMENT.md, "Addresses"). |
+| `SPOTIFY_REDIRECT_URI` | No | Overrides the callback URL. | Must match the dashboard entry exactly. Default `APP_URL/api/auth/callback/spotify`. Production doesn't set it since 9 December 2026: the default is the registered callback (docs/DEPLOYMENT.md, "Addresses"). |
 | `OWNER_SPOTIFY_USER_IDS` | Production | Spotify user ids that get the owner role at sign-in. | Comma-separated. The only way to become owner; there is no registration or promotion endpoint. |
 | `CRON_SECRET` | Production | Authorises the external scheduler's calls to `/api/cron/tick`. | At least 32 random characters, sent as `Authorization: Bearer …`. Shorter values are refused. Each production build copies it into Supabase Vault for `pg_cron` (`scripts/deploy-setup.ts`), so change it only in Vercel. |
 | `PREVIEW_MODE` | No | `private`: invite-only access, `noindex` on every page. `open`: no gate. | Defaults to private on a deployment and open locally. Opening it is a launch decision for the owner. |

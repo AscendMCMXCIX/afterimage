@@ -73,9 +73,11 @@ describe("database connection encryption", () => {
   });
 
   it("connects as configured to a database on this machine (tests, CI, local development)", () => {
-    for (const url of ["postgres://afterimage:afterimage@127.0.0.1:5432/afterimage_test", "postgres://a:b@localhost/x", "postgres://a:b@db.localhost/x", "postgres://u:p@localhost:5432,127.0.0.1:5433/app"]) {
+    for (const url of ["postgres://afterimage:afterimage@127.0.0.1:5432/afterimage_test", "postgres://a:b@localhost/x", "postgres://a:b@LOCALHOST/x", "postgres://u:p@localhost:5432,127.0.0.1:5433/app"]) {
       expect(tlsOption(url)).toEqual({});
     }
+    // Looked up in DNS, not necessarily this machine.
+    expect(databaseTls("postgres://a:b@db.localhost/x")).toBe("require");
   });
 
   it("the app's pool asks the database for TLS before anything else", async () => {
