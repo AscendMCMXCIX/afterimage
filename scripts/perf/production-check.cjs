@@ -123,7 +123,7 @@ async function passCheckpoint(p) {
         const loc = s.headers()['location'] || '';
         let q = new URLSearchParams();
         try { q = new URL(loc).searchParams; } catch {}
-        const okAuth = loc.startsWith('https://accounts.spotify.com/authorize') && /^https:\/\/afterimage-(phi|playlists)\.vercel\.app\/api\/auth\/callback\/spotify$/.test(q.get('redirect_uri') || '') && q.get('code_challenge_method') === 'S256' && (q.get('state') || '').length >= 16;
+        const okAuth = loc.startsWith('https://accounts.spotify.com/authorize') && q.get('redirect_uri') === BASE + '/api/auth/callback/spotify' && q.get('code_challenge_method') === 'S256' && (q.get('state') || '').length >= 16;
         check(`[${name}] Spotify sign-in redirect`, okAuth, `status=${s.status()} host=${loc ? new URL(loc).host : '(none)'} redirect_uri=${q.get('redirect_uri')} pkce=${q.get('code_challenge_method')} state_len=${(q.get('state') || '').length} scope="${q.get('scope')}"`);
         const cookieAttrs = s.headersArray().filter((h) => h.name.toLowerCase() === 'set-cookie').map((h) => h.value.split(';').map((x) => x.trim()).map((x, i) => (i === 0 ? x.split('=')[0] : x.split('=')[0])).join(';'));
         check(`[${name}] oauth cookie attributes`, cookieAttrs.some((c) => /^__Host-ai_oauth;/.test(c) && /Secure/i.test(c) && /HttpOnly/i.test(c)), cookieAttrs.join(' | '));
